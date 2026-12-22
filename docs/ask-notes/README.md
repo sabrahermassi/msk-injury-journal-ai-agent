@@ -160,7 +160,7 @@ uv run --env-file .env python -m app.ask_notes.evaluation.answers
 
 **Since Project 4.1:** answers come from Project 3's search (weighted 0.7 + MiniLM, [best_search.py](../../app/ask_notes/best_search.py)) with no 0.65 cutoff in that benchmark: MiniLM's scores aren't cosine, and on 80 synthetic notes it got 47 of 66 answers right with no cutoff, against 41 for vector search with the 0.65 cutoff ([benchmark](../redesign/benchmark.md)). A MiniLM score cutoff of -10.0 was added later and measured separately ([PDF spec](../redesign/pdf-ingestion-spec.md#rerank-cutoff-measured)). "Not in the notes" now comes from the model's `found: false` and the quote check. The 0.65 cosine check stays for overruling "out of scope", and for the agent's searchNotes list.
 
-**Ask tab removed in Project 4.1:** questions go through the agent, whose askNotes tool runs the same `ask()`: input check, search, answer, quote check. The Ask page, `/retrieve`, `/ask`, `/ask/stream` and the streaming code are gone; they stay in the [p2-ask-notes tag](https://github.com/sabrahermassi/injury-journal-ai-agent/tree/p2-ask-notes).
+**Ask tab removed in Project 4.1:** questions go through the agent, whose askNotes tool runs the same `ask()`: input check, search, answer, quote check. The Ask page, `/retrieve`, `/ask`, `/ask/stream` and the streaming code are gone; they stay in the [p2-ask-notes tag](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p2-ask-notes).
 
 ## Run locally
 
