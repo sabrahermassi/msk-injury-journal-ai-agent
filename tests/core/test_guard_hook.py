@@ -45,6 +45,10 @@ def run(repo: Path, tool: str, **given: str) -> int:
     "git switch main\ngit push",
     "git push --force origin feature",
     "git push -f",
+    "git push -fu origin feature",
+    "git push -uf origin feature",
+    "git push -df origin feature",
+    "git push -qd origin feature",
     "git push --force-with-lease=feature origin feature",
     "git push origin +feature",
     "git push --delete origin feature",
@@ -65,6 +69,8 @@ def test_it_refuses_pushes_to_main_force_pushes_deletes_and_merges(repo: Path, c
 
 @pytest.mark.parametrize("command", [
     "git push -u origin feature",
+    "git push -qu origin feature",
+    "git push -ofd origin feature",
     "git push",
     "git push origin feature:main-menu",
     "git switch main && git pull --ff-only && git switch -c feature-2 main",

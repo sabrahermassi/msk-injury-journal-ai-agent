@@ -55,7 +55,9 @@ def program(words):
 
 
 def push_refusal(args, branch):
-    flags = {a.split("=")[0] for a in args if a.startswith("-")}
+    flags = {a.split("=")[0] for a in args if a.startswith("--")}
+    groups = [a[1:].split("o")[0] for a in args if re.match(r"-[^-]", a)]  # -fu is -f and -u; what follows -o is its value
+    flags |= {"-" + letter for group in groups for letter in group}
     if flags & FORCE or "--force-with-lease" in flags:
         return "a force push, or a push of every branch"
     if flags & DELETE:
