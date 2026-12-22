@@ -1,6 +1,6 @@
 # Project 1: Semantic search
 
-Search injury notes by meaning, and filter by the fields an LLM extracted from each note. Finished version: tag [p1-semantic-search](https://github.com/sabrahermassi/injury-journal-ai-agent/tree/p1-semantic-search).
+Search injury notes by meaning, and filter by the fields an LLM extracted from each note. Finished version: tag [p1-semantic-search](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p1-semantic-search).
 
 > **Since Project 4.1** the Search page, `/search`, `/body-parts` and their TS routes are gone: the [Journal](../journal/README.md) browses the Postgres notes with the same filters. `/extract` and `/index` stay. The old code is in the tag above.
 
