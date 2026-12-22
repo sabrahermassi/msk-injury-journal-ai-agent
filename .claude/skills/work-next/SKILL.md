@@ -55,7 +55,6 @@ The **base** is the branch of the last finished PR of the stack, or `main` if th
    - **Dead code:** run `/hygiene`. Remove only what this change left behind. Older dead code goes in the report. Don't add `knip.json` or change `tsconfig.json`: for Python, look for unused code by reading the diff.
    - **Review:** run `/self-review`, and give it the "Check against" list in `.claude/skills/pr-review/SKILL.md` too. It runs `/security-review` itself when the change needs it.
    - **Fix:** every HIGH and MEDIUM this change caused, once you have checked it against the code. LOW and older problems go in the report. A fix that is on the "Needs you" list is NEEDS YOU.
-   - **Docs:** follow `.claude/skills/docs-check/SKILL.md`, but compare with the base, not `main`, and skip its "Wait" step and the hub. Fix every doc line this change made wrong, and add what its docs now miss, in the same commit. The code is right and the doc follows it, but if the doc states a decision or a rule and the code breaks it, that is NEEDS YOU. Docs that were already wrong go in the report. Do this again when a review round changes what the code does.
    - Run the checks again.
 6. **Commit and push.** First check that I still approve it: `gh issue view <n> --json state,labels`. If the issue is closed or lost `code-ready`, don't push and don't open a PR: tell me, and the issues that depend on it wait. Stage files by name. One commit, `type: summary`.
 7. **Open the PR.** Its base is the base above. The body holds: what changed, `Closes #<n>`, the check results, and `Stacked on #<PR>: merge that one first` when it is stacked.
@@ -65,21 +64,24 @@ The **base** is the branch of the last finished PR of the stack, or `main` if th
    - Wrong, minor or outside the issue: no code change.
    - Reply to every thread once, with the commit or the reason, and resolve it if its concern is gone. Never write an `@name` in a reply.
    - Start another round only if the last one found a P0 or P1. No answer in 15 minutes: say so in the report and go on.
-10. **Report** as a PR comment and in the session. It must be readable in under a minute: plain English, no `@name`, no file names, no function names, no implementation details. Exactly these parts, in this order:
+10. **Docs, once the review rounds are over.** Follow `.claude/skills/docs-check/SKILL.md`, but compare with the base, not `main`, and skip its "Wait" step and the hub.
+    - Fix every doc line this PR made wrong, and add what the docs now miss about it. The doc follows the code, but if the code breaks a decision or a rule in a doc, that is NEEDS YOU. Docs that were already wrong go in the report.
+    - Commit the docs on their own, `docs: summary`, push, and wait for CI as in step 8. No new review round for it. Nothing stale: no commit.
+11. **Report** as a PR comment and in the session. It must be readable in under a minute: plain English, no `@name`, no file names, no function names, no implementation details. Exactly these parts, in this order:
     - **Problem:** one line. What was wrong before, and what it meant for the user.
     - **Fixed:** one line. What is true now.
     - **Skipped, and why:** one short bullet each, review comments included, or "Nothing".
     - **Gaps:** what the issue asked for that is not done or could not be checked, one short bullet each, or "None".
     - **Before you merge:** what I have to do by hand, or "Nothing".
-11. **Next issue.** Do not wait for me.
+12. **Next issue.** Do not wait for me.
 
-A PR is finished when CI and the local checks pass, no P0 or P1 is open and the report is posted.
+A PR is finished when CI and the local checks pass, no P0 or P1 is open, the docs match the code and the report is posted.
 
 **A change that needs an eval** (the issue says so, or "Required after edits" in `CLAUDE.md` does, whatever the issue says): run it on a database ending in `_eval`, put the numbers before and after in the PR, then stop with NEEDS YOU. I decide whether to keep the change before the next issue builds on it.
 
 ## End
 
-When no issue of the stack is left, read every PR of the stack once more for late comments and handle them as in step 9. Then list the PRs in merge order, bottom first, with one line each, and the issues that wait for me.
+When no issue of the stack is left, read every PR of the stack once more for late comments and handle them as in step 9, then step 10 again if the code changed. Then list the PRs in merge order, bottom first, with one line each, and the issues that wait for me.
 
 ## After I merge
 
