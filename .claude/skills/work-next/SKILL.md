@@ -57,11 +57,12 @@ Then:
    - Wrong, minor or outside the issue: no code change.
    - Reply to every thread once, with the commit or the reason, and resolve it if its concern is gone. Never write an `@name` in a reply.
    - Start another round only if the last one found a P0 or P1. No answer in 15 minutes: say so in the report and go on.
-10. **Report** as a PR comment and in the session, short bullets in plain English, no `@name`:
-    - **Changed**
-    - **Fixed from review**
-    - **Skipped, and why**
-    - **You need to do before merging** (or "Nothing")
+10. **Report** as a PR comment and in the session. It must be readable in under a minute: plain English, no `@name`, no file names, no function names, no implementation details. Exactly these parts, in this order:
+    - **Problem:** one line. What was wrong before, and what it meant for the user.
+    - **Fixed:** one line. What is true now.
+    - **Skipped, and why:** one short bullet each, review comments included, or "Nothing".
+    - **Gaps:** what the issue asked for that is not done or could not be checked, one short bullet each, or "None".
+    - **Before you merge:** what I have to do by hand, or "Nothing".
 11. **Next issue.** Do not wait for me.
 
 A PR is finished when CI and the local checks pass, no P0 or P1 is open and the report is posted.
