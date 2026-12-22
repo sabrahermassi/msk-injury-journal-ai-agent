@@ -51,7 +51,11 @@ The **base** is the branch of the last finished PR of the stack, or `main` if th
 2. **Branch.** `task/<n>-<short-name>`, from the base.
 3. **Build.** Only what the issue lists. Something else that is wrong goes in the report, not in the diff. New functions get tests, and tests fake the models. Update the doc lines the issue names.
 4. **Check.** The commands in `CLAUDE.md` for every part you changed, run at the same time when they don't depend on each other. CI does not run the TS and web checks, so the local result is the only one: put it in the PR. A visible change also needs a screenshot from the running app, with synthetic notes only.
-5. **Review your own diff** with `.claude/skills/pr-review`, against the base. Fix what is real, then run the checks again.
+5. **Review your own diff before the commit**, against the base, uncommitted and new files included. If a skill below is missing, stop and tell me.
+   - **Dead code:** run `/hygiene`. Remove only what this change left behind. Older dead code goes in the report. Don't add `knip.json` or change `tsconfig.json`: for Python, look for unused code by reading the diff.
+   - **Review:** run `/self-review`, and give it the "Check against" list in `.claude/skills/pr-review/SKILL.md` too. It runs `/security-review` itself when the change needs it.
+   - **Fix:** every HIGH and MEDIUM this change caused, once you have checked it against the code. LOW and older problems go in the report. A fix that is on the "Needs you" list is NEEDS YOU.
+   - Run the checks again.
 6. **Commit and push.** First check that I still approve it: `gh issue view <n> --json state,labels`. If the issue is closed or lost `code-ready`, don't push and don't open a PR: tell me, and the issues that depend on it wait. Stage files by name. One commit, `type: summary`.
 7. **Open the PR.** Its base is the base above. The body holds: what changed, `Closes #<n>`, the check results, and `Stacked on #<PR>: merge that one first` when it is stacked.
 8. **CI.** Wait with `gh pr checks <PR> --watch`. Fix a failure the PR caused. A failure that is also on `main` is not yours: NEEDS YOU.
