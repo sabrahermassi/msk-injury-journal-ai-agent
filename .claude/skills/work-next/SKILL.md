@@ -62,7 +62,7 @@ Then:
 
 The **base** is the branch of the last finished PR of the stack, or `main` if there is none. An issue whose PR is not finished is never the base.
 
-1. **Read.** Switch to the base first. Read the issue, the files it names and their direct callers. Code beats the issue: if the problem is not there any more, comment that (once, not on every run) and go to the next one, with no branch. The base already holds that fix, so the issues that depend on it can be built.
+1. **Read.** Switch to the base first. Read the issue, the files it names and their direct callers. Then read the doc sections that match the change (the table in `.claude/skills/docs-check/SKILL.md`; grep for the section, read only that part) and follow the decisions in them. If the issue and a decision in a doc disagree, that is NEEDS YOU, unless the issue says it changes that decision. Code beats the issue: if the problem is not there any more, comment that (once, not on every run) and go to the next one, with no branch. The base already holds that fix, so the issues that depend on it can be built.
 2. **Branch.** `task/<n>-<short-name>`, from the base.
 3. **Build.** Only what the issue lists. Something else that is wrong goes in the report, not in the diff. New functions get tests, and tests fake the models. Update the doc lines the issue names.
 4. **Check.** The commands in `CLAUDE.md` for every part you changed, run at the same time when they don't depend on each other. CI does not run the TS and web checks, so the local result is the only one: put it in the PR. A visible change also needs a screenshot from the running app, with synthetic notes only.
