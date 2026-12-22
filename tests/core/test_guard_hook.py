@@ -134,6 +134,38 @@ def test_it_refuses_a_workflow_edit_and_allows_other_files(repo: Path) -> None:
     assert run(repo, "Edit", file_path=str(repo / "app/api.py")) == 0
 
 
+@pytest.mark.parametrize("path", [
+    ".claude/hooks/guard.py",
+    ".claude/hooks/new.py",
+    ".claude/skills/../hooks/guard.py",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+])
+def test_it_refuses_an_edit_of_the_guard_and_its_settings(repo: Path, path: str) -> None:
+    assert run(repo, "Edit", file_path=f"{repo}/{path}") == 2
+    assert run(repo, "Write", file_path=f"{repo}/{path}") == 2
+
+
+@pytest.mark.parametrize("path", [".claude/skills/work-next/SKILL.md", "app/settings.json", "web/src/hooks/useNotes.ts"])
+def test_it_allows_an_edit_of_files_with_similar_names(repo: Path, path: str) -> None:
+    assert run(repo, "Edit", file_path=f"{repo}/{path}") == 0
+
+
+@pytest.mark.parametrize("path", [".claude/hooks/guard.py", ".claude/settings.json"])
+def test_a_changed_guard_or_setting_cannot_be_committed(repo: Path, path: str) -> None:
+    assert run(repo, "Bash", command=f"echo x > {path} && git add . && git commit -m x") == 2
+    (repo / path).parent.mkdir(parents=True)
+    (repo / path).write_text("x\n", encoding="utf-8")
+    assert run(repo, "Bash", command="git add .claude") == 2
+    assert run(repo / "web", "Bash", command="git commit -am x") == 2
+
+
+def test_a_changed_skill_can_be_committed(repo: Path) -> None:
+    (repo / ".claude/skills/x").mkdir(parents=True)
+    (repo / ".claude/skills/x/SKILL.md").write_text("x\n", encoding="utf-8")
+    assert run(repo, "Bash", command="git add .claude/skills/x/SKILL.md && git commit -m x") == 0
+
+
 def test_a_workflow_changed_by_a_shell_command_cannot_be_committed(repo: Path) -> None:
     assert run(repo, "Bash", command="git commit -m x") == 0
     (repo / ".github/workflows").mkdir(parents=True)

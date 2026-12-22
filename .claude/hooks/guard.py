@@ -1,7 +1,8 @@
 """Runs before every Bash, Edit and Write call of Claude Code (see .claude/settings.json). Exit code 2 refuses the call.
 
 It refuses: a push to main, a force push, deleting a remote branch, merging a pull request, and a change to
-.github/workflows/. To change a workflow on purpose, the owner edits it, or removes this hook from settings.json for a while.
+.github/workflows/, .claude/hooks/ or .claude/settings*.json. To change one of those on purpose, the owner edits it, or
+removes this hook from settings.json for a while.
 
 It reads the command as text, so it stops mistakes, not a command built to get around it. The real protection of main is
 the branch rule on GitHub. Standard library only, and it runs on the Mac's own Python 3.9.
@@ -14,7 +15,9 @@ import shlex
 import subprocess
 import sys
 
-WORKFLOWS = ".github/workflows"
+PROTECTED = re.compile(r"\.github/workflows|\.claude/hooks|\.claude/settings[^/\s]*\.json")  # what a command or a path names
+PROTECTED_FILES = [":(top)" + path for path in (".github/workflows", ".claude/hooks", ".claude/settings*.json")]  # the same, for git
+PROTECTED_NAMES = ".github/workflows/, .claude/hooks/ or .claude/settings*.json"
 FORCE = {"-f", "--force", "--force-if-includes", "--mirror", "--all"}
 DELETE = {"-d", "--delete"}
 READERS = {"cat", "ls", "head", "tail", "grep", "rg", "wc"}
@@ -102,8 +105,8 @@ def bash_refusal(command, cwd):
         return None
     folders = [cwd or os.getcwd()]  # every folder a later command may run in: the shell can skip a `cd`, or it can fail
     moved = False  # an earlier command may have changed the folder or the branch
-    # True when an earlier command in the same line, or a script in a heredoc, names the workflows folder: it may write there
-    names_workflows = any(WORKFLOWS in m.group() and SCRIPT.search(command[:m.start()].rpartition("\n")[2]) for m in HEREDOC.finditer(command))
+    # True when an earlier command in the same line, or a script in a heredoc, names a protected file: it may write there
+    names_protected = any(PROTECTED.search(m.group()) and SCRIPT.search(command[:m.start()].rpartition("\n")[2]) for m in HEREDOC.finditer(command))
     for words in filter(None, map(program, found)):
         if words[0] == "cd":
             path = next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~")
@@ -132,10 +135,10 @@ def bash_refusal(command, cwd):
                 if None in here:
                     return UNCLEAR + "a commit in a folder it cannot work out. Write the folder's full path"
                 for folder in here:
-                    merging = git(folder, "rev-parse", "-q", "--verify", "MERGE_HEAD")  # main's own workflow changes may come in with a merge
-                    if not merging and (names_workflows or git(folder, "status", "--porcelain", "--", ":(top)" + WORKFLOWS)):
-                        return "committing a change to .github/workflows/"
-        names_workflows = names_workflows or (any(WORKFLOWS in word for word in words) and not only_reads(words))
+                    merging = git(folder, "rev-parse", "-q", "--verify", "MERGE_HEAD")  # main's own changes to them may come in with a merge
+                    if not merging and (names_protected or git(folder, "status", "--porcelain", "--", *PROTECTED_FILES)):
+                        return "committing a change to " + PROTECTED_NAMES
+        names_protected = names_protected or (any(PROTECTED.search(word) for word in words) and not only_reads(words))
     return None
 
 
@@ -143,8 +146,8 @@ def refusal(call):
     tool, given = call.get("tool_name"), call.get("tool_input") or {}
     if tool == "Bash":
         return bash_refusal(given.get("command") or "", call.get("cwd"))
-    if WORKFLOWS + "/" in (given.get("file_path") or ""):
-        return "editing .github/workflows/"
+    if PROTECTED.search(os.path.normpath(given.get("file_path") or "")):
+        return "editing " + PROTECTED_NAMES
     return None
 
 
