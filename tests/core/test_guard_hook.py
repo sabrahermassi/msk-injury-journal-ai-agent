@@ -52,6 +52,7 @@ def run(repo: Path, tool: str, **given: str) -> int:
     "cat <<EOF > note.md && git push origin main\nbody\nEOF",
     "git switch main && cd web && git push",
     "cd $SOMEWHERE && git push",
+    "cd $SOMEWHERE && git commit -m x",
     "gh pr merge 12 --merge",
     "gh api -X PUT repos/o/r/pulls/12/merge",
 ])
@@ -83,9 +84,18 @@ def test_a_plain_push_is_refused_on_main(repo: Path) -> None:
     assert run(repo.parent / "main-folder", "Bash", command="git push") == 2
 
 
-@pytest.mark.parametrize("command", ["git -C ../main-folder push origin", "cd ../main-folder && git push origin"])
+@pytest.mark.parametrize("command", [
+    "git -C ../main-folder push origin",
+    "cd ../main-folder && git push origin",
+    "(cd ../main-folder && git push origin)",
+])
 def test_a_push_is_checked_against_the_folder_it_runs_in(repo: Path, command: str) -> None:
     assert run(repo, "Bash", command=command) == 2
+
+
+def test_a_cd_inside_brackets_ends_with_them(repo: Path) -> None:
+    assert run(repo.parent / "main-folder", "Bash", command="(cd ../feature-folder && ls); git push") == 2
+    assert run(repo, "Bash", command="(cd ../main-folder && ls); git push") == 0
 
 
 @pytest.mark.parametrize("command", ["git checkout README.md && git push", "git checkout feature README.md && git push"])
@@ -119,3 +129,10 @@ def test_a_workflow_changed_by_a_shell_command_cannot_be_committed(repo: Path) -
 def test_a_workflow_written_and_committed_in_one_command_is_refused(repo: Path) -> None:
     command = "mkdir -p .github/workflows && echo x > .github/workflows/new.yml && git add . && git commit -m x"
     assert run(repo, "Bash", command=command) == 2
+
+
+def test_a_heredoc_script_that_names_the_workflows_folder_cannot_be_committed_with(repo: Path) -> None:
+    body = "open('.github/workflows/new.yml', 'w').write('x')"
+    assert run(repo, "Bash", command=f"python3 - <<'END'\n{body}\nEND\ngit add . && git commit -m x") == 2
+    message = "docs: say who edits .github/workflows"
+    assert run(repo, "Bash", command=f"cat > note.md <<'END'\n{message}\nEND\ngit commit -F note.md") == 0

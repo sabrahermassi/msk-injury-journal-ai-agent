@@ -19,6 +19,7 @@ FORCE = {"-f", "--force", "--force-if-includes", "--mirror", "--all"}
 DELETE = {"-d", "--delete"}
 CREATE = {"-b", "-B", "--orphan"}  # git checkout flags that make a new branch
 HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*)\n.*?^\s*\3\s*$", re.DOTALL | re.MULTILINE)  # its text is data, its first line is a command
+SCRIPT = re.compile(r"\b(python[\d.]*|bash|sh|zsh|node|ruby|perl)\b")  # programs that run a heredoc's text
 
 
 def git(cwd, *args):
@@ -27,7 +28,8 @@ def git(cwd, *args):
 
 
 def commands(text):
-    """Each simple command of a shell line, as words. Quoted text stays one word, so a message about a push is no push."""
+    """Each simple command of a shell line, as words, and each `(` and `)` on its own. Quoted text stays one word, so a
+    message about a push is no push."""
     lexer = shlex.shlex(HEREDOC.sub(r"\1\n", text).replace("\\\n", " ").replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     lexer.commenters = ""
@@ -37,6 +39,7 @@ def commands(text):
             if words:
                 yield words
             words = []
+            yield from ([sign] for sign in word if sign in "()")
         else:
             words.append(word)
     if words:
@@ -98,10 +101,16 @@ def bash_refusal(command, cwd):
         found = list(commands(command))
     except ValueError:  # quotes that don't close: the shell would refuse it too
         return None
-    start = folder = cwd or os.getcwd()
+    folder = cwd or os.getcwd()
+    outside = []  # the folders to go back to: a `cd` inside ( ) ends with it
     switched = {}  # worktree -> the branch an earlier command in the same line switched to
-    names_workflows = False  # an earlier command in the same line names the workflows folder, so it may write there
+    # True when an earlier command in the same line, or a script in a heredoc, names the workflows folder: it may write there
+    names_workflows = any(WORKFLOWS in m.group() and SCRIPT.search(command[:m.start()].rpartition("\n")[2]) for m in HEREDOC.finditer(command))
     for words in map(program, found):
+        if words == ["("]:
+            outside.append(folder)
+        if words == [")"] and outside:
+            folder = outside.pop()
         if words[:1] == ["cd"]:
             folder = move(folder, next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~"))
         if words[:1] == ["gh"]:
@@ -129,7 +138,8 @@ def bash_refusal(command, cwd):
                 if reason:
                     return reason
             if action in ("add", "commit"):
-                here = here or start
+                if not here:
+                    return "a commit in a folder the guard cannot work out (write the folder's full path)"
                 merging = git(here, "rev-parse", "-q", "--verify", "MERGE_HEAD")  # main's own workflow changes may come in with a merge
                 if not merging and (names_workflows or git(here, "status", "--porcelain", "--", ":(top)" + WORKFLOWS)):
                     return "committing a change to .github/workflows/"
