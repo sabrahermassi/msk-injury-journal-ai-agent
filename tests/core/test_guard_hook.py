@@ -54,6 +54,9 @@ def run(repo: Path, tool: str, **given: str) -> int:
     "cd $SOMEWHERE && git push",
     "cd $SOMEWHERE && git commit -m x",
     "gh pr merge 12 --merge",
+    "gh -R o/r pr merge 12",
+    "gh pr --repo o/r merge 12",
+    "gh pr --repo=o/r merge 12",
     "gh api -X PUT repos/o/r/pulls/12/merge",
 ])
 def test_it_refuses_pushes_to_main_force_pushes_deletes_and_merges(repo: Path, command: str) -> None:
@@ -74,6 +77,7 @@ def test_it_refuses_pushes_to_main_force_pushes_deletes_and_merges(repo: Path, c
     "gh pr create --base main --head feature",
     "gh api -X PUT repos/o/r/pulls/12/update-branch",
     "gh pr checks 12",
+    "gh pr -R o/r checks 12",
     "echo 'an open quote",
 ])
 def test_it_allows_the_commands_the_loop_needs(repo: Path, command: str) -> None:

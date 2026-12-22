@@ -115,7 +115,8 @@ def bash_refusal(command, cwd):
             folder = move(folder, next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~"))
         if words[:1] == ["gh"]:
             line = " ".join(words)
-            if words[1:3] == ["pr", "merge"] or (words[1:2] == ["api"] and re.search(r"pulls/\d+/merge\b|/merges\b|mergePullRequest", line)):
+            names = [w for before, w in zip(words, words[1:]) if not w.startswith("-") and before not in ("-R", "--repo")]  # gh pr -R owner/repo merge
+            if names[:2] == ["pr", "merge"] or (names[:1] == ["api"] and re.search(r"pulls/\d+/merge\b|/merges\b|mergePullRequest", line)):
                 return "merging a pull request"
         if words[:1] == ["git"]:
             here, rest = folder, words[1:]
