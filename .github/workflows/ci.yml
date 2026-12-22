@@ -54,7 +54,9 @@ jobs:
       # Python: every pinned package in uv.lock, checked against known advisories. uvx runs pip-audit in its own
       # environment, so it is not a dependency of the project.
       - run: uv export --frozen --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
-      - run: uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
+      # CVE-2026-137940 (pillow, moderate) is ignored: no fixed version exists yet (13.0.0 is the newest), and the flaw is in
+      # ImageMath, which neither this app nor its packages use. Remove the ignore once a fixed pillow is out, and update pillow.
+      - run: uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --ignore-vuln CVE-2026-137940
       # Node: the lock files, high and critical advisories only.
       - run: npm audit --package-lock-only --audit-level=high
         working-directory: api
