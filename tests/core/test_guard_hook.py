@@ -73,7 +73,9 @@ def test_it_refuses_pushes_to_main_force_pushes_deletes_and_merges(repo: Path, c
     "cat > note.md <<'END'\ngit push origin main\nEND\ngit push origin feature",
     "cd $SOMEWHERE && git push origin feature",
     'cd "$(git rev-parse --show-toplevel)" && git push',
-    "git checkout README.md && git push",
+    "git checkout -- README.md && git push",
+    "git switch feature && git push -u origin feature",
+    "git diff -- .github/workflows && git add README.md",
     "gh pr create --base main --head feature",
     "gh api -X PUT repos/o/r/pulls/12/update-branch",
     "gh pr checks 12",
@@ -99,11 +101,16 @@ def test_a_push_is_checked_against_the_folder_it_runs_in(repo: Path, command: st
 
 def test_a_cd_inside_brackets_ends_with_them(repo: Path) -> None:
     assert run(repo.parent / "main-folder", "Bash", command="(cd ../feature-folder && ls); git push") == 2
-    assert run(repo, "Bash", command="(cd ../main-folder && ls); git push") == 0
 
 
-@pytest.mark.parametrize("command", ["git checkout README.md && git push", "git checkout feature README.md && git push"])
-def test_restoring_a_file_does_not_count_as_leaving_main(repo: Path, command: str) -> None:
+@pytest.mark.parametrize("command", [
+    "git checkout README.md && git push",
+    "git checkout feature README.md && git push",
+    "git switch missing; git push origin",
+    "git switch feature || git push origin",
+    "git diff --quiet && cd ../feature-folder; git push origin",
+])
+def test_a_switch_or_a_cd_that_may_not_happen_does_not_count_as_leaving_main(repo: Path, command: str) -> None:
     assert run(repo.parent / "main-folder", "Bash", command=command) == 2
 
 
@@ -127,6 +134,7 @@ def test_a_workflow_changed_by_a_shell_command_cannot_be_committed(repo: Path) -
     (repo / ".github/workflows/ci.yml").write_text("on: push\n", encoding="utf-8")
     assert run(repo, "Bash", command="git add .github") == 2
     assert run(repo / "web", "Bash", command="git add ../.github/workflows/ci.yml") == 2
+    assert run(repo, "Bash", command="false && cd ../main-folder; git add .") == 2
     assert run(repo, "Bash", command="git commit -m x") == 2
 
 

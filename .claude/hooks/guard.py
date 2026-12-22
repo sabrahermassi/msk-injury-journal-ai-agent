@@ -17,7 +17,10 @@ import sys
 WORKFLOWS = ".github/workflows"
 FORCE = {"-f", "--force", "--force-if-includes", "--mirror", "--all"}
 DELETE = {"-d", "--delete"}
-CREATE = {"-b", "-B", "--orphan"}  # git checkout flags that make a new branch
+READERS = {"cat", "ls", "head", "tail", "grep", "rg", "wc"}
+GIT_READERS = {"diff", "log", "show", "status", "blame", "grep", "ls-files"}
+TOPLEVEL = "$(git rev-parse --show-toplevel)"  # a cd to it stays on the same branch
+UNCLEAR = "the guard cannot check "  # a refusal that says how to write the command instead
 HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*)\n.*?^\s*\3\s*$", re.DOTALL | re.MULTILINE)  # its text is data, its first line is a command
 SCRIPT = re.compile(r"\b(python[\d.]*|bash|sh|zsh|node|ruby|perl)\b")  # programs that run a heredoc's text
 
@@ -28,8 +31,7 @@ def git(cwd, *args):
 
 
 def commands(text):
-    """Each simple command of a shell line, as words, and each `(` and `)` on its own. Quoted text stays one word, so a
-    message about a push is no push."""
+    """Each simple command of a shell line, as words. Quoted text stays one word, so a message about a push is no push."""
     lexer = shlex.shlex(HEREDOC.sub(r"\1\n", text).replace("\\\n", " ").replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     lexer.commenters = ""
@@ -39,7 +41,6 @@ def commands(text):
             if words:
                 yield words
             words = []
-            yield from ([sign] for sign in word if sign in "()")
         else:
             words.append(word)
     if words:
@@ -69,31 +70,27 @@ def push_refusal(args, branch):
         target = target or source
         if target in ("HEAD", "@"):
             if branch is None:
-                return "a push from a folder the guard cannot work out (name the branch in the push)"
+                return UNCLEAR + "a push that does not name its branch, after a cd or a branch switch. Name the branch in the push"
             target = branch
         if target.replace("refs/heads/", "") == "main":
             return "a push to main"
     return None
 
 
-def move(folder, path):
-    """The folder after `cd path` or `git -C path`. None when the text does not say which one, such as `cd $DIR`."""
-    if path == "$(git rev-parse --show-toplevel)":
-        return git(folder, "rev-parse", "--show-toplevel") or None if folder else None
-    path = os.path.expanduser(path)
-    if not folder and not os.path.isabs(path):
-        return None
-    there = os.path.join(folder or "/", path)
-    return os.path.realpath(there) if os.path.isdir(there) else None
+def move(folders, path):
+    """The folders `cd path` or `git -C path` may lead to. [None] when the text does not say which, such as `cd $DIR`."""
+    if path == TOPLEVEL:
+        found = [git(folder, "rev-parse", "--show-toplevel") for folder in folders if folder]
+    else:
+        path = os.path.expanduser(path)
+        found = [os.path.join(folder or "/", path) for folder in folders if folder or os.path.isabs(path)]
+    return [os.path.realpath(folder) for folder in found if folder and os.path.isdir(folder)] or [None]
 
 
-def restores_files(folder, args, names):
-    """True for `git checkout README.md` and `git checkout main README.md`: they leave the branch as it is."""
-    if not folder or CREATE & set(args):
-        return False
-    if git(folder, "rev-parse", "-q", "--verify", "refs/heads/" + names[0]):
-        names = names[1:]
-    return any(git(folder, "ls-files", "--", name) for name in names)
+def only_reads(words):
+    """True for a command such as `git diff` or `cat` that writes no file."""
+    reads = words[0] in READERS or (words[0] == "git" and words[1:2] and words[1] in GIT_READERS)
+    return bool(reads) and not any(">" in word for word in words)
 
 
 def bash_refusal(command, cwd):
@@ -101,50 +98,42 @@ def bash_refusal(command, cwd):
         found = list(commands(command))
     except ValueError:  # quotes that don't close: the shell would refuse it too
         return None
-    folder = cwd or os.getcwd()
-    outside = []  # the folders to go back to: a `cd` inside ( ) ends with it
-    switched = {}  # worktree -> the branch an earlier command in the same line switched to
+    folders = [cwd or os.getcwd()]  # every folder a later command may run in: the shell can skip a `cd`, or it can fail
+    moved = False  # an earlier command may have changed the folder or the branch
     # True when an earlier command in the same line, or a script in a heredoc, names the workflows folder: it may write there
     names_workflows = any(WORKFLOWS in m.group() and SCRIPT.search(command[:m.start()].rpartition("\n")[2]) for m in HEREDOC.finditer(command))
-    for words in map(program, found):
-        if words == ["("]:
-            outside.append(folder)
-        if words == [")"] and outside:
-            folder = outside.pop()
-        if words[:1] == ["cd"]:
-            folder = move(folder, next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~"))
-        if words[:1] == ["gh"]:
+    for words in filter(None, map(program, found)):
+        if words[0] == "cd":
+            path = next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~")
+            folders = folders + move(folders, path)
+            moved = moved or path != TOPLEVEL
+        if words[0] == "gh":
             line = " ".join(words)
             names = [w for before, w in zip(words, words[1:]) if not w.startswith("-") and before not in ("-R", "--repo")]  # gh pr -R owner/repo merge
             if names[:2] == ["pr", "merge"] or (names[:1] == ["api"] and re.search(r"pulls/\d+/merge\b|/merges\b|mergePullRequest", line)):
                 return "merging a pull request"
-        if words[:1] == ["git"]:
-            here, rest = folder, words[1:]
+        if words[0] == "git":
+            here, rest = folders, words[1:]
             while rest and rest[0].startswith("-"):  # git -C folder, git -c name=value
                 if rest[0] == "-C" and len(rest) > 1:
                     here = move(here, rest[1])
                 rest = rest[2:] if rest[0] in ("-C", "-c") else rest[1:]
             action, args = (rest[0], rest[1:]) if rest else ("", [])
-            if action in ("switch", "checkout", "push"):
-                worktree = git(here, "rev-parse", "--show-toplevel") if here else None
             if action in ("switch", "checkout") and "--" not in args:
-                names = [a for a in args if not a.startswith("-")]
-                if names and not (action == "checkout" and restores_files(here, args, names)):
-                    switched[worktree] = names[0]  # the branch a later push in the same line would use
+                moved = True
             if action == "push":
-                branch = switched.get(worktree)
-                if branch is None and here:
-                    branch = git(here, "branch", "--show-current")
+                branch = None if moved or not here[0] else git(here[0], "branch", "--show-current")
                 reason = push_refusal(args, branch)
                 if reason:
                     return reason
             if action in ("add", "commit"):
-                if not here:
-                    return "a commit in a folder the guard cannot work out (write the folder's full path)"
-                merging = git(here, "rev-parse", "-q", "--verify", "MERGE_HEAD")  # main's own workflow changes may come in with a merge
-                if not merging and (names_workflows or git(here, "status", "--porcelain", "--", ":(top)" + WORKFLOWS)):
-                    return "committing a change to .github/workflows/"
-        names_workflows = names_workflows or any(WORKFLOWS in word for word in words)
+                if None in here:
+                    return UNCLEAR + "a commit in a folder it cannot work out. Write the folder's full path"
+                for folder in here:
+                    merging = git(folder, "rev-parse", "-q", "--verify", "MERGE_HEAD")  # main's own workflow changes may come in with a merge
+                    if not merging and (names_workflows or git(folder, "status", "--porcelain", "--", ":(top)" + WORKFLOWS)):
+                        return "committing a change to .github/workflows/"
+        names_workflows = names_workflows or (any(WORKFLOWS in word for word in words) and not only_reads(words))
     return None
 
 
@@ -163,5 +152,6 @@ if __name__ == "__main__":
     except Exception as error:  # any exit code but 2 lets the call run, so a check that fails must refuse it
         reason = "the check itself failed (" + type(error).__name__ + ")"
     if reason:
-        print("Blocked by .claude/hooks/guard.py: " + reason + ". Do not get around it: stop and tell the owner.", file=sys.stderr)
+        advice = "." if reason.startswith(UNCLEAR) else ". Do not get around it: stop and tell the owner."
+        print("Blocked by .claude/hooks/guard.py: " + reason + advice, file=sys.stderr)
         sys.exit(2)
