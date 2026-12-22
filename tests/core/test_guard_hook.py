@@ -1,0 +1,81 @@
+"""The Claude Code guard (.claude/hooks/guard.py): run as the real script, with the JSON Claude Code sends it."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+GUARD = Path(__file__).resolve().parents[2] / ".claude" / "hooks" / "guard.py"
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """An empty git folder on a feature branch."""
+    subprocess.run(["git", "init", "-q", "-b", "feature", str(tmp_path)], check=True)
+    return tmp_path
+
+
+def run(repo: Path, tool: str, **given: str) -> int:
+    call = json.dumps({"tool_name": tool, "tool_input": given, "cwd": str(repo)})
+    return subprocess.run([sys.executable, str(GUARD)], input=call, text=True, capture_output=True, timeout=20).returncode
+
+
+@pytest.mark.parametrize("command", [
+    "git push origin main",
+    "git push -u origin main",
+    "git push origin HEAD:main",
+    "git push origin feature:refs/heads/main",
+    "rtk git push origin main",
+    "git -C . push origin main",
+    "cd . && git push origin main",
+    "git switch main && git push",
+    "git switch main\ngit push",
+    "git push --force origin feature",
+    "git push -f",
+    "git push --force-with-lease=feature origin feature",
+    "git push origin +feature",
+    "git push --delete origin feature",
+    "git push origin :feature",
+    "gh pr merge 12 --merge",
+    "gh api -X PUT repos/o/r/pulls/12/merge",
+])
+def test_it_refuses_pushes_to_main_force_pushes_deletes_and_merges(repo: Path, command: str) -> None:
+    assert run(repo, "Bash", command=command) == 2
+
+
+@pytest.mark.parametrize("command", [
+    "git push -u origin feature",
+    "git push",
+    "git push origin feature:main-menu",
+    "git switch main && git pull --ff-only && git switch -c feature-2 main",
+    "git merge origin/main",
+    "git commit -m 'never git push origin main'",
+    "cat > note.md <<'END'\ngit push origin main\nEND\ngit push origin feature",
+    "gh pr create --base main --head feature",
+    "gh api -X PUT repos/o/r/pulls/12/update-branch",
+    "gh pr checks 12",
+    "echo 'an open quote",
+])
+def test_it_allows_the_commands_the_loop_needs(repo: Path, command: str) -> None:
+    assert run(repo, "Bash", command=command) == 0
+
+
+def test_a_plain_push_is_refused_on_main(repo: Path) -> None:
+    subprocess.run(["git", "symbolic-ref", "HEAD", "refs/heads/main"], cwd=repo, check=True)
+    assert run(repo, "Bash", command="git push") == 2
+
+
+def test_it_refuses_a_workflow_edit_and_allows_other_files(repo: Path) -> None:
+    assert run(repo, "Edit", file_path=str(repo / ".github/workflows/ci.yml")) == 2
+    assert run(repo, "Write", file_path=str(repo / ".github/workflows/new.yml")) == 2
+    assert run(repo, "Edit", file_path=str(repo / "app/api.py")) == 0
+
+
+def test_a_workflow_changed_by_a_shell_command_cannot_be_committed(repo: Path) -> None:
+    assert run(repo, "Bash", command="git commit -m x") == 0
+    (repo / ".github/workflows").mkdir(parents=True)
+    (repo / ".github/workflows/ci.yml").write_text("on: push\n", encoding="utf-8")
+    assert run(repo, "Bash", command="git add .github") == 2
+    assert run(repo, "Bash", command="git commit -m x") == 2
