@@ -1,6 +1,7 @@
 """The Claude Code guard (.claude/hooks/guard.py): run as the real script, with the JSON Claude Code sends it."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -12,9 +13,19 @@ GUARD = Path(__file__).resolve().parents[2] / ".claude" / "hooks" / "guard.py"
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    """An empty git folder on a feature branch."""
-    subprocess.run(["git", "init", "-q", "-b", "feature", str(tmp_path)], check=True)
-    return tmp_path
+    """A git folder on a feature branch, with one commit, a `web` folder, and `main` checked out in a second worktree."""
+    folder = tmp_path / "feature-folder"
+    (folder / "web").mkdir(parents=True)
+    (folder / "README.md").write_text("hello\n", encoding="utf-8")
+    for args in (
+        ["init", "-q", "-b", "main"],
+        ["add", "README.md"],
+        ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "first"],
+        ["switch", "-q", "-c", "feature"],
+        ["worktree", "add", "-q", str(tmp_path / "main-folder"), "main"],
+    ):
+        subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True)
+    return folder
 
 
 def run(repo: Path, tool: str, **given: str) -> int:
@@ -38,6 +49,9 @@ def run(repo: Path, tool: str, **given: str) -> int:
     "git push origin +feature",
     "git push --delete origin feature",
     "git push origin :feature",
+    "cat <<EOF > note.md && git push origin main\nbody\nEOF",
+    "git switch main && cd web && git push",
+    "cd $SOMEWHERE && git push",
     "gh pr merge 12 --merge",
     "gh api -X PUT repos/o/r/pulls/12/merge",
 ])
@@ -53,6 +67,9 @@ def test_it_refuses_pushes_to_main_force_pushes_deletes_and_merges(repo: Path, c
     "git merge origin/main",
     "git commit -m 'never git push origin main'",
     "cat > note.md <<'END'\ngit push origin main\nEND\ngit push origin feature",
+    "cd $SOMEWHERE && git push origin feature",
+    'cd "$(git rev-parse --show-toplevel)" && git push',
+    "git checkout README.md && git push",
     "gh pr create --base main --head feature",
     "gh api -X PUT repos/o/r/pulls/12/update-branch",
     "gh pr checks 12",
@@ -63,8 +80,25 @@ def test_it_allows_the_commands_the_loop_needs(repo: Path, command: str) -> None
 
 
 def test_a_plain_push_is_refused_on_main(repo: Path) -> None:
-    subprocess.run(["git", "symbolic-ref", "HEAD", "refs/heads/main"], cwd=repo, check=True)
-    assert run(repo, "Bash", command="git push") == 2
+    assert run(repo.parent / "main-folder", "Bash", command="git push") == 2
+
+
+@pytest.mark.parametrize("command", ["git -C ../main-folder push origin", "cd ../main-folder && git push origin"])
+def test_a_push_is_checked_against_the_folder_it_runs_in(repo: Path, command: str) -> None:
+    assert run(repo, "Bash", command=command) == 2
+
+
+@pytest.mark.parametrize("command", ["git checkout README.md && git push", "git checkout feature README.md && git push"])
+def test_restoring_a_file_does_not_count_as_leaving_main(repo: Path, command: str) -> None:
+    assert run(repo.parent / "main-folder", "Bash", command=command) == 2
+
+
+def test_it_refuses_when_its_own_check_fails(repo: Path) -> None:
+    call = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push origin feature"}, "cwd": str(repo)})
+    no_git = {**os.environ, "PATH": str(repo)}
+    done = subprocess.run([sys.executable, str(GUARD)], input=call, text=True, capture_output=True, timeout=20, env=no_git)
+    assert done.returncode == 2
+    assert "the check itself failed" in done.stderr
 
 
 def test_it_refuses_a_workflow_edit_and_allows_other_files(repo: Path) -> None:
@@ -78,4 +112,10 @@ def test_a_workflow_changed_by_a_shell_command_cannot_be_committed(repo: Path) -
     (repo / ".github/workflows").mkdir(parents=True)
     (repo / ".github/workflows/ci.yml").write_text("on: push\n", encoding="utf-8")
     assert run(repo, "Bash", command="git add .github") == 2
+    assert run(repo / "web", "Bash", command="git add ../.github/workflows/ci.yml") == 2
     assert run(repo, "Bash", command="git commit -m x") == 2
+
+
+def test_a_workflow_written_and_committed_in_one_command_is_refused(repo: Path) -> None:
+    command = "mkdir -p .github/workflows && echo x > .github/workflows/new.yml && git add . && git commit -m x"
+    assert run(repo, "Bash", command=command) == 2
