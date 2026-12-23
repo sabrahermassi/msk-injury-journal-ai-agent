@@ -5,7 +5,9 @@ from urllib.parse import urlsplit
 
 # A link or email address in the answer that the user didn't type themselves. A planted
 # instruction's usual goal is to get the user to click something, or to leak data in a link's address.
-LINK = re.compile(r"!\[|\bhttps?://\S+|\bwww\.\S+|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.IGNORECASE)
+# A lookahead, so a link inside another one, as in [a](b), is checked by itself. "//host" is a link too.
+LINK = re.compile(
+    r"(?=(!\[|https?://\S+|(?<![a-z0-9])www\.\S+|(?<![:/\w])//[\w\[]\S*|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+))", re.IGNORECASE)
 
 def site(link: str) -> str | None:
     """The host of a web link, lowercase and without www.: "https://www.Example.com/a?b" -> "example.com".

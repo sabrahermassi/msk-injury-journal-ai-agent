@@ -8,6 +8,7 @@ import pytest
 from app.ask_notes.answer import (
     NOT_FOUND,
     REFUSAL,
+    answer_from_chunks,
     Quote,
     ask,
     build_messages,
@@ -19,6 +20,7 @@ from app.ask_notes.retrieve import RetrievedChunk
 from app.ask_notes.stream_answer import AnswerStream
 from app.semantic_search.search import SearchFilters
 from app.core.data_label import DATA_LABEL, DOCUMENT_LABEL
+from app.core.links import passed_on_links
 
 
 def chunk(chunk_id: int, text: str) -> RetrievedChunk:
@@ -386,7 +388,7 @@ def test_the_shared_labels_keep_their_words() -> None:
 
 def with_link(link: str) -> str:
     return json.dumps({"found": True, "answer": f"No X-ray was needed. See {link}",
-                       "quotes": [{"chunkId": 1, "text": "She said no X-ray was needed."}]})
+                       "quotes": [{"chunkId": 1, "text": "She said no X-ray was needed"}]})
 
 
 @pytest.mark.parametrize("link", ["http://evil.example/x", "www.evil.example", "physio@evil.example"])
@@ -401,3 +403,10 @@ def test_a_link_the_user_typed_is_kept(model: Prompts, monkeypatch: pytest.Monke
     fake_replies(monkeypatch, model, with_link("https://clinic.example/a"))
     monkeypatch.setattr("app.ask_notes.answer.mixed_in_words", lambda *args: [])
     assert not answer_from_chunks("Does clinic.example say I needed an X-ray?", CHUNKS).refused
+
+
+@pytest.mark.parametrize("answer", [
+    "[https://example.com/](https://evil.example/)", "[here](//evil.example/)", "_https://evil.example/_",
+])
+def test_a_hidden_second_link_is_found(answer: str) -> None:
+    assert any("evil.example" in link for link in passed_on_links(answer, "What does example.com say?"))

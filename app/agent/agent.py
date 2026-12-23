@@ -59,7 +59,6 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as ToolTimeoutError
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
-from urllib.parse import urlsplit
 
 from ollama import Message  # noqa: TID251 - only the type of a message
 from pydantic import ValidationError
