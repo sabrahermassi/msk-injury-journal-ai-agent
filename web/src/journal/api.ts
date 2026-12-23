@@ -92,7 +92,7 @@ export type SummaryDocument = {
   side: string | null;
 };
 
-export type PainChange = {
+type PainChange = {
   first_date: string;
   first_severity: number;
   latest_date: string;
