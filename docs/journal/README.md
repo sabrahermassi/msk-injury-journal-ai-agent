@@ -20,7 +20,8 @@ old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent
 - **Filters are plain SQL**: body part matches when it contains the text, any case ("knee" also finds
   "Right knee"); severity is a minimum (6 includes 7); From and To include both dates. No
   language model guesses them, unlike the agent's searchNotes, which has no date filter and reads the
-  filters from your words. A note without a date never matches a date filter.
+  filters from your words. A note without a date never matches a date filter. The page filters your PDFs
+  itself, with the same body part and date rules.
 - **No notes show until your first search.** The page first opens with the chart and the filters; press
   Search. The results then stay, also when you leave the Journal and come back, until your next search.
 - **No text and no filter**: nothing is sent; the page says "Type something to search for, or pick a

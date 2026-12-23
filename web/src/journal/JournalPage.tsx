@@ -7,7 +7,8 @@ import { messageFor } from "../server-message";
 import { fetchBodyParts, fetchNotes, type JournalFilters, type JournalNote } from "./api";
 import "./JournalPage.css";
 
-// Project 4.1: how you've been feeling (the chart), then search your notes in Postgres, with exact filters (no language model guesses them).
+// Project 4.1: how you've been feeling (the chart), then search your notes in Postgres, with plain filters (no language model guesses them).
+// Body part matches part of the name, in any case, for notes and documents: "knee" finds "right knee".
 // No results show until you search. No text: newest first. Text: the notes that match it, best first
 // (the agent's search: BM25 + vector, then MiniLM). No text and no filter: a message, no request.
 // Project 4.2: documents (PDFs) show in the same list, by date, when no text is typed and no minimum severity is set: they are
@@ -112,18 +113,16 @@ export default function JournalPage({ visit }: { visit: number }) {
   const chosenBodyPart = allBodyParts.includes(bodyPart) ? bodyPart : "";
 
   // The documents that pass the search last submitted, from the documents as they are now.
-  const shownDocuments = useMemo(
-    () =>
-      documentFilters === null
-        ? []
-        : documents.filter(
-            (document) =>
-              (!documentFilters.body_part || document.body_part === documentFilters.body_part) &&
-              (!documentFilters.date_from || (document.doc_date !== null && document.doc_date >= documentFilters.date_from)) &&
-              (!documentFilters.date_to || (document.doc_date !== null && document.doc_date <= documentFilters.date_to)),
-          ),
-    [documents, documentFilters],
-  );
+  const shownDocuments = useMemo(() => {
+    if (documentFilters === null) return [];
+    const part = documentFilters.body_part?.toLowerCase();
+    return documents.filter(
+      (document) =>
+        (!part || document.body_part?.toLowerCase().includes(part)) &&
+        (!documentFilters.date_from || (document.doc_date !== null && document.doc_date >= documentFilters.date_from)) &&
+        (!documentFilters.date_to || (document.doc_date !== null && document.doc_date <= documentFilters.date_to)),
+    );
+  }, [documents, documentFilters]);
 
   // Show the notes for what is typed and the filters that are set (only those are sent).
   function showNotes() {
@@ -161,7 +160,7 @@ export default function JournalPage({ visit }: { visit: number }) {
     <main>
       <header className="page-head">
         <h1>Journal</h1>
-        <p>See how you've been feeling, then search your notes. Type something to find the notes about it, best match first, or pick a filter for the newest notes that pass it. Filters are exact.</p>
+        <p>See how you've been feeling, then search your notes. Type something to find the notes about it, best match first, or pick a filter for the newest notes that pass it. Body part also finds longer names, so knee finds right knee.</p>
       </header>
 
       <Timeline version={visit} />
