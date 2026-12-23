@@ -107,7 +107,7 @@ def clean_title(name: str | None) -> str:
 
 def saved_document(sha: str, embed_model: str, user_id: str) -> tuple[Document, int] | None:
     """The document with this hash and how many chunks it has for this embedding model, or None."""
-    with connect() as conn:
+    with connect(read_limits=True) as conn:
         row = conn.execute(
             f"SELECT {COLUMNS}, (SELECT count(*) FROM chunks c WHERE c.document_id = d.id AND c.embed_model = %s)"
             " FROM documents d WHERE d.user_id = %s AND d.file_hash = %s",
