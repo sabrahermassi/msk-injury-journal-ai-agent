@@ -453,7 +453,10 @@ NOTE_NUMBER = re.compile(r"\b([Nn])ote(s?)\s+(\d+(?:(?:\s*,\s*|\s+and\s+)\d+)*)\
 # An open "(" not closed yet (a tag is short: up to 80 characters), "note 12" or "Notes 7 and" at the end,
 # or a last word that could become "note" ("no", "Not").
 MAYBE_TAG = re.compile(
-    r"\s*\([^)]{0,80}$|\b[Nn]otes?(?:\s+\d+(?:(?:\s*,\s*|\s+and\s+)\d*)*)?\s*,?\s*(?:and\s*)?$|\b(?:[Nn]|[Nn]o|[Nn]ot)$"
+    r"\s*\([^)]{0,80}$"
+    # each "," or "and" needs its number: with an optional one, 16 commas in a row took 9 seconds (SonarQube S5852)
+    r"|\b[Nn]otes?(?:\s+\d+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)\d+)*)?\s*,?\s*(?:and\s*)?$"
+    r"|\b(?:[Nn]|[Nn]o|[Nn]ot)$"
 )
 
 
