@@ -76,6 +76,7 @@ The eval questions, expected answers and targets are fixed: `tests/test_fixed_ev
 
 - One branch per milestone, or one small branch per issue, stacked, in the `/work-next` loop. Commit messages: `type: summary` (feat, fix, docs, chore, refactor).
 - A PR for a GitHub issue links it in the description: `Closes #<number>` if the PR finishes the issue, `Part of #<number>` if something is left to do after the merge.
+- A PR for an issue in a stack starts its title with the issue's tag, for example `[SLOP5]` or `[A2]`. No stack: no tag.
 - A new GitHub issue is assigned to the owner: `gh issue create --assignee @me`.
 - A review checklist for a branch or PR is in `.claude/skills/pr-review`.
 
