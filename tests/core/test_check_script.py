@@ -1,4 +1,4 @@
-"""scripts/check.sh runs every check, even after one fails. uv and npm are replaced by fakes: nothing real runs."""
+"""scripts/check.sh runs every check, even after one fails. uv, npm and unused.sh are fakes: nothing real runs."""
 
 import os
 import shutil
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parents[2] / "scripts" / "check.sh"
-CHECKS = ("pytest", "mypy", "ruff", "api-tests", "api-types", "web-build", "web-lint", "web-browser")
+CHECKS = ("pytest", "mypy", "ruff", "unused", "api-tests", "api-types", "web-build", "web-lint", "web-browser")
 FAKE = """#!/bin/sh
 echo "$(basename "$PWD") $(basename "$0") $*" >> "$CALLS"
 case "$*" in *"$FAIL_ON"*) echo "it broke"; exit 1;; esac
@@ -21,9 +21,9 @@ def run_checks(tmp_path: Path, fail_on: str = "nothing") -> tuple[subprocess.Com
     for folder in (repo / "scripts", repo / "api", repo / "web", fakes):
         folder.mkdir(parents=True)
     shutil.copy(SCRIPT, repo / "scripts")
-    for name in ("uv", "npm"):
-        (fakes / name).write_text(FAKE, encoding="utf-8")
-        (fakes / name).chmod(0o755)
+    for fake in (fakes / "uv", fakes / "npm", repo / "scripts" / "unused.sh"):
+        fake.write_text(FAKE, encoding="utf-8")
+        fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{fakes}:{os.environ['PATH']}", "CALLS": str(calls), "FAIL_ON": fail_on}
     done = subprocess.run([repo / "scripts" / "check.sh"], env=env, capture_output=True, text=True, timeout=30)
     return done, calls.read_text(encoding="utf-8")
