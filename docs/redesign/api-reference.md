@@ -21,7 +21,7 @@ flowchart LR
 - **No login.** Every endpoint works on the user `demo`. Login comes in Project 4.2.
 - **Other websites may not call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. No Origin is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
 - **Same limits on both hops.** Text limits are written twice, in Zod and in Pydantic, and `api/tests/python-contract.test.ts` checks they match. The TS API rejects first, so Python's errors rarely reach the page.
-- **Every call to Python has a time limit**, except the agent stream (see "Known gaps"). When it runs out, the TS API answers `504` with `{"error": ...}`, and the page shows the text. The limits are in `api/src/config.ts`: 30 s for reads and field fixes, 90 s for the highlights, 120 s for a PDF upload, 130 s for the Journal's text search, 180 s for saving a note and for Confirm.
+- **Every call to Python has a time limit**, except the agent stream (see "Known gaps"). When it runs out, the TS API answers `504` with `{"error": ...}`, and the page shows the text. The limits are in `api/src/config.ts`: 30 s for reads, field fixes and deletes, 90 s for the highlights, 120 s for a PDF upload, 130 s for the Journal's text search, 180 s for saving a note and for Confirm.
 
 ## The TS API (what the page calls)
 
@@ -41,6 +41,7 @@ flowchart LR
 | `GET /api/documents` | List the saved documents with their fields | `GET /documents` |
 | `PUT /api/documents/:id/fields` | Correct a document's extracted fields | `PUT /documents/{document_id}/fields` |
 | `GET /api/documents/:id/file` | The saved PDF, to open at a cited page | `GET /documents/{document_id}/file` |
+| `DELETE /api/documents/:id` | Delete a saved PDF for good | `DELETE /documents/{document_id}` |
 
 ### `POST /api/agent/stream`
 
@@ -256,6 +257,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `GET /documents` (built) | none | `200`, `{documents: [...]}` | TS API |
 | `PUT /documents/{document_id}/fields` (built) | as `/api/documents/:id/fields` | `200`, the document | TS API |
 | `GET /documents/{document_id}/file` (built) | none | `200`, the PDF bytes | TS API |
+| `DELETE /documents/{document_id}` (built) | none | `204`, no body | TS API |
 
 **How Python answers errors.** The body is `{"detail": ...}`, with one exception: an unhandled exception (`500`) gets Starlette's default plain-text answer, `Internal Server Error`, not JSON. A client must not assume every error body parses as JSON.
 
@@ -265,7 +267,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `404` | `GET /notes/{id}` or `PUT /notes/{id}/fields`: no such note for this user. `POST /agent/confirm`: no pending proposal with this key. |
 | `413` | The body is larger than 1,000,000 bytes. A declared `Content-Length` over the limit is refused before the body is read. Without one, the body is read and counted until it goes over the limit. `POST /documents` is the exception: it allows about 10 MB and answers the coded `too_large` body in both cases. |
 | `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. `POST /documents` is the exception: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
-| `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). The database can't be reached (any endpoint, except the upload's `save_failed`). `POST /agent/confirm`: the write failed. |
+| `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). The database can't be reached (any endpoint, except the upload's `save_failed`). `POST /agent/confirm`: the write failed. `DELETE /documents/{document_id}`: the file could not be removed, so nothing was deleted. |
 | `500` | Anything else. |
 
 - Every request body rejects unknown fields (`StrictRequest`), so a misspelled field is an error, not ignored.
@@ -315,6 +317,14 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 - **Errors:** `400` `{"error": "Invalid document id."}`. `404` `{"error": "Document not found."}` when there is no such document for this user, and `{"error": "The file is missing. Upload it again."}` when the row exists but the file does not (the next upload of the same file writes it again). `503` and `502` as above.
 - **The path never comes from the request:** the file is found from the `documents` row, never from a name or path the client sends.
 
+### `DELETE /api/documents/:id` and `DELETE /documents/{document_id}`
+
+- **Request:** `id` in the path, a whole number of at least 1. No body.
+- **What it does:** deletes the document, its chunks and its file, for good. There is no undo. Then every open web chat forgets its earlier messages, its summary and a waiting question, so the agent can't repeat what was deleted. Waiting Confirm cards stay.
+- **Success:** `204`, no body.
+- **Errors:** `400` `{"error": "Invalid document id."}`. `404` `{"error": "Document not found."}` when there is no such document for this user. `503` `{"error": "This PDF was not deleted, because its file could not be removed. Try again."}`: everything is still there. `503` with Python's message when the database can't be reached. `502` `{"error": "Deleting this document failed. Try again."}`. Deleting again is always safe. The page treats a `404` as deleted, because the answer to an earlier try may have been lost.
+- A delete that fails clears no chat.
+
 ### Citations from a PDF (changes the `done` event's `citations`)
 
 `askNotes` keeps its contract: the same request and the same events. Its sources are now notes **and** document pages.
@@ -342,7 +352,7 @@ One list for the whole app. The page shows the `error` text as it is.
 | `502` | TS API | Python can't be reached, failed, or answered something the schema does not allow. | Start the AI service, then try again. |
 | `504` | TS API | Python did not answer within the call's time limit: `{"error": "The AI service took too long to answer. Try again. If it happens again, restart the AI service."}`. Saving a note, Confirm and the highlights have their own text, above. | Try again. If it happens again, restart the AI service. |
 | `504` | TS API | A PDF upload took longer than 120 seconds. Python may still finish and save it. `{"error": "Reading this PDF took too long. It may still finish: check your documents, then try again."}` | Check the document list. Uploading the same file again says "already saved". |
-| `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, a model is not installed (`The embedding model is not installed. Run: ollama pull nomic-embed-text`, with the real name), or a confirmed write failed (nothing saved). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502` except the upload, and the page shows it. A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start the database or Ollama, or run the `ollama pull` command, whichever the message names, or press Confirm again. It can't save twice. |
+| `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, a model is not installed (`The embedding model is not installed. Run: ollama pull nomic-embed-text`, with the real name), a confirmed write failed (nothing saved), or a PDF's file could not be removed (nothing deleted). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502` except the upload, and the page shows it. A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start the database or Ollama, or run the `ollama pull` command, whichever the message names, or press Confirm again. It can't save twice. |
 | `500` | Python | An unexpected bug. The TS API turns it into `502`, except `save_failed` on a PDF upload, which keeps its `500` and its `code`. | Report it, with the `X-Request-ID` if there is one. |
 | `error` event | Agent stream | The run failed after the stream started. | Ask again. |
 

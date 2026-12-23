@@ -8,6 +8,7 @@ import logging
 import os
 import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -15,11 +16,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from app.agent import router as agent_router
 from app.api import app
 from app.ask_notes import ingest_document as ingest
 from app.ask_notes.ingest_document import (
     Document,
     DocumentFieldValues,
+    FileNotDeleted,
+    delete_document,
     document_file,
     file_hash,
     fix_document_fields,
@@ -29,6 +33,7 @@ from app.ask_notes.ingest_document import (
 from app.ask_notes.pdf_check import REFUSALS, PdfRefused, PdfText
 from app.ask_notes.documents_router import LONG_MAX, NAME_MAX
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed
+from app.ask_notes.retrieve import retrieve
 from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
 from app.core.model_call import ModelUnavailableError
@@ -301,6 +306,32 @@ def test_the_file_route_says_not_found_or_file_missing_and_rejects_a_bad_id(monk
 
 # ---------- with Postgres ----------
 
+@pytest.fixture
+def forgotten(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """One entry each time the chats are told to forget."""
+    calls: list[str] = []
+    monkeypatch.setattr(agent_router.conversations, "forget_memories", lambda: calls.append("forgot"))
+    return calls
+
+
+def test_the_delete_route_answers_204_and_the_chats_forget(monkeypatch: pytest.MonkeyPatch, forgotten: list[str]) -> None:
+    monkeypatch.setattr("app.ask_notes.documents_router.delete_document", lambda document_id, user_id: document_id == 3)
+    response = client.delete("/documents/3")
+    assert response.status_code == 204 and response.content == b"" and forgotten == ["forgot"]
+
+
+def test_a_delete_that_fails_clears_no_chat(monkeypatch: pytest.MonkeyPatch, forgotten: list[str]) -> None:
+    def stuck(document_id: int, user_id: str) -> bool:
+        raise FileNotDeleted
+
+    monkeypatch.setattr("app.ask_notes.documents_router.delete_document", lambda document_id, user_id: False)
+    assert client.delete("/documents/4").status_code == 404 and client.delete("/documents/0").status_code == 422
+    monkeypatch.setattr("app.ask_notes.documents_router.delete_document", stuck)
+    response = client.delete("/documents/3")
+    assert response.status_code == 503 and "was not deleted" in response.json()["detail"] and "Try again" in response.json()["detail"]
+    assert forgotten == []
+
+
 needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 
 
@@ -435,3 +466,74 @@ def test_the_logs_hold_ids_and_counts_never_the_title_or_the_text(
     chunk_text = rows("SELECT text FROM chunks WHERE document_id = %s LIMIT 1", saved.document.id)[0][0]
     assert "secret-title" not in caplog.text and "secret-scan" not in caplog.text and chunk_text[:40] not in caplog.text
     assert "Dr. Priya Venn" not in caplog.text and "meniscus" not in caplog.text
+
+
+# ---------- delete ----------
+
+def saved_rows(document_id: int) -> tuple[int, int]:
+    """How many rows the document and its chunks have."""
+    return (rows("SELECT count(*) FROM documents WHERE id = %s", document_id)[0][0],
+            rows("SELECT count(*) FROM chunks WHERE document_id = %s", document_id)[0][0])
+
+
+@needs_db
+def test_a_deleted_document_takes_its_chunks_and_its_file_and_can_be_uploaded_again(
+    models: Models, user: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr("app.ask_notes.retrieve.embed_query", lambda text, model: [1.0] + [0.0] * 767)
+    first = ingest_document(pdf(), "knee.pdf", MODEL, user).document
+    assert retrieve("knee", MODEL, user_id=user, documents=True)  # search finds it before the delete
+    with caplog.at_level(logging.INFO):
+        assert delete_document(first.id, user)
+    assert f"document {first.id} deleted" in caplog.text and "knee.pdf" not in caplog.text
+    assert saved_rows(first.id) == (0, 0) and list(ingest.DOCS_DIR.iterdir()) == []
+    assert list_documents(user) == [] and retrieve("knee", MODEL, user_id=user, documents=True) == []
+    assert not delete_document(first.id, user)  # already gone
+
+    again = ingest_document(pdf(), "knee.pdf", MODEL, user)
+    assert again.created and again.document.id != first.id and ingest.final_path(file_hash(pdf())).is_file()
+
+
+@needs_db
+def test_another_users_document_stays_and_a_shared_file_goes_with_its_last_document(models: Models, user: str, other_user: str) -> None:
+    mine, theirs = (ingest_document(pdf(), "knee.pdf", MODEL, owner).document for owner in (user, other_user))
+    path = ingest.final_path(file_hash(pdf()))
+    assert not delete_document(theirs.id, user)
+    assert saved_rows(theirs.id)[0] == 1 and path.is_file()
+
+    assert delete_document(mine.id, user)
+    assert saved_rows(theirs.id)[1] > 0 and document_file(theirs.id, other_user) == path
+    assert delete_document(theirs.id, other_user) and not path.exists()
+
+
+@needs_db
+def test_two_users_deleting_a_shared_file_together_leave_no_file(models: Models, user: str, other_user: str) -> None:
+    owners = (user, other_user)
+    ids = [ingest_document(pdf(), "knee.pdf", MODEL, owner).document.id for owner in owners]
+    with ThreadPoolExecutor(2) as pool:
+        assert list(pool.map(delete_document, ids, owners)) == [True, True]
+    assert list(ingest.DOCS_DIR.iterdir()) == []
+
+
+@needs_db
+def test_a_file_that_cannot_be_removed_keeps_everything_and_a_second_try_works(
+    models: Models, user: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = ingest_document(pdf(), "knee.pdf", MODEL, user)
+
+    def refuse(self: Path, missing_ok: bool = False) -> None:
+        raise PermissionError(str(self))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", refuse)
+        with pytest.raises(FileNotDeleted):
+            delete_document(result.document.id, user)
+    assert saved_rows(result.document.id) == (1, result.chunks) and ingest.final_path(file_hash(pdf())).is_file()
+    assert delete_document(result.document.id, user) and list(ingest.DOCS_DIR.iterdir()) == []
+
+
+@needs_db
+def test_a_missing_file_does_not_stop_a_delete(models: Models, user: str) -> None:
+    saved = ingest_document(pdf(), "knee.pdf", MODEL, user).document
+    ingest.final_path(file_hash(pdf())).unlink()
+    assert delete_document(saved.id, user) and saved_rows(saved.id) == (0, 0)

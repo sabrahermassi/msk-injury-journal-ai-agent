@@ -38,7 +38,7 @@ export default function UploadPage({ visit }: { visit: number }) {
   const [attempt, setAttempt] = useState(0); // "Try again" adds one
   const busy = uploads.some((upload) => upload.status === "waiting" || upload.status === "reading");
   const nextKey = useRef(0);
-  const fixes = useRef(0); // goes up with each saved correction: a list asked for before it is older than the correction
+  const fixes = useRef(0); // goes up with each saved correction and each delete: a list asked for before it is out of date
 
   useEffect(() => {
     let current = true; // false once a newer request started: a late, older answer is ignored
@@ -47,7 +47,7 @@ export default function UploadPage({ visit }: { visit: number }) {
       .then((found) => {
         if (!current) return;
         if (fixes.current !== askedAt) {
-          setAttempt((n) => n + 1); // a correction was saved while this list was on its way: ask again, never show it
+          setAttempt((n) => n + 1); // a correction or a delete was saved while this list was on its way: ask again, never show it
           return;
         }
         setDocuments(found);
@@ -145,6 +145,10 @@ export default function UploadPage({ visit }: { visit: number }) {
               onChanged={(fixed) => {
                 fixes.current += 1;
                 setDocuments((all) => all && all.map((doc) => (doc.id === fixed.id ? fixed : doc)));
+              }}
+              onDeleted={() => {
+                fixes.current += 1;
+                setDocuments((all) => all && all.filter((doc) => doc.id !== document.id));
               }}
             />
           ))}

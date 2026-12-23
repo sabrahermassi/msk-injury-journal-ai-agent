@@ -1,10 +1,19 @@
 import { useState, type FormEvent } from "react";
 import { DOC_TYPE_LABELS, documentFileUrl, fixDocumentFields, FixRefused, shortDate, type DocType, type SavedDocument } from "./api";
+import DeleteButton from "../DeleteButton";
 import { messageFor } from "../server-message";
 
 // One saved document: what was read from it, a link that opens the PDF, and the 8 fields to fix.
 // A wrong field otherwise ends up silently in the Journal's filters, like a note's fields.
-export default function DocumentCard({ document, onChanged }: { document: SavedDocument; onChanged: (fixed: SavedDocument) => void }) {
+export default function DocumentCard({
+  document,
+  onChanged,
+  onDeleted,
+}: {
+  document: SavedDocument;
+  onChanged: (fixed: SavedDocument) => void;
+  onDeleted: () => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -59,6 +68,7 @@ export default function DocumentCard({ document, onChanged }: { document: SavedD
               Check fields
             </button>
           )}
+          {!editing && <DeleteButton url={`/api/documents/${document.id}`} what="PDF" onDeleted={onDeleted} />}
         </div>
       </div>
 

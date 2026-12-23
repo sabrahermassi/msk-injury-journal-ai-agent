@@ -271,6 +271,11 @@ button.secondary:hover:not(:disabled) {
   background: var(--sage);
 }
 
+button.danger {
+  border-color: var(--error);
+  color: var(--error);
+}
+
 button:disabled,
 input:disabled,
 select:disabled,
@@ -351,6 +356,28 @@ button.retry {
   margin-left: 8px;
   padding: 0 12px;
   font-size: 13px;
+}
+
+/* The second click before a delete, in place of the Delete button. */
+.delete-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 260px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.delete-confirm p {
+  margin: 0;
+}
+
+.delete-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .visually-hidden {

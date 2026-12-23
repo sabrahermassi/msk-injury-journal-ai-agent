@@ -159,7 +159,12 @@ By field, first 2 pages, after the code checks:
 - **Two uploads of the same file at the same moment** both pass the hash check, because neither has committed yet. Both do the work, and the unique rule `(user_id, file_hash)` lets exactly one commit (`INSERT ... ON CONFLICT DO NOTHING`). The other sees that no row was inserted, deletes its temporary file, and returns the saved document with `created: false`. The cost is one wasted extraction and embedding on a rare double click, which one local user can afford.
 - **Re-reading with a better parser** replaces the document's chunks in one transaction. Generations (a new version live beside the old) come in Project 4.2.
 - **The original file name is stored as text and never used as a path.** The path is always built from the hash.
-- **Deleting a document** deletes its chunks (`ON DELETE CASCADE`) and then its file.
+- **Deleting a document** (`DELETE /documents/{id}`) removes its row, its chunks (`ON DELETE CASCADE`) and its file, for good. **Built.**
+  - One transaction: delete the row, delete the file, then commit. If the file can't be removed, everything is rolled back, and the answer says it was not deleted and to try again. No PDF stays on disk with no row.
+  - A file that is already missing is not an error. So if the commit fails after the file is gone, deleting again works.
+  - Two users can own the same file, because its name is its hash. It is removed only with its last document, and a lock on the hash makes two deletes of the same file take turns.
+  - After a delete, every open web chat forgets its memory (see the [agent README](../agent/README.md)).
+  - **Known limits.** "No other document uses it" is checked in the database the service runs on: another database that shares `data/docs/` is not checked. A delete at the same instant as an upload of the same file can leave the file without its row, or the row without its file; uploading the file again, then deleting it, repairs both.
 - **No health text in logs.** The query log and the application logs hold ids and numbers, never PDF text. A test must prove it before this ships, as it does for notes.
 
 ## Refusals

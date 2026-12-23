@@ -32,6 +32,7 @@ const ROUTES: [string, () => request.Test][] = [
   ["the documents", () => request(app).get("/api/documents")],
   ["fixing a document", () => request(app).put("/api/documents/3/fields").send(FIELDS)],
   ["a document's file", () => request(app).get("/api/documents/3/file")],
+  ["deleting a document", () => request(app).delete("/api/documents/3")],
 ];
 
 describe.each(ROUTES)("When Python fails on %s", (_name, call) => {

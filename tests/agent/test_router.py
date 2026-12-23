@@ -850,3 +850,48 @@ def test_an_advice_refusal_is_logged_as_refused_and_out_of_scope() -> None:
 
     trace = traced(ADVICE)
     assert (trace.outcome, trace.scope) == ("refused", "out_of_scope")
+
+
+def test_after_a_delete_every_chat_starts_with_no_earlier_messages(monkeypatch: pytest.MonkeyPatch) -> None:
+    agent = FakeAgent()
+    use(monkeypatch, agent)
+    chats = [str(uuid.uuid4()), str(uuid.uuid4())]
+    for chat in chats:
+        ask("My knee hurts", chat)
+        memory = agent_router.conversations.get(chat).memory
+        memory.summary, memory.said_earlier, memory.warned = "About a knee.", ["My knee"], True
+    agent.histories.clear()
+    app.state.forget_chats()  # what the note and PDF delete routes call
+    for chat in chats:
+        ask("What did I say?", chat)
+        assert agent_router.conversations.get(chat).memory.warned  # the medical warning is about safety: it stays
+    assert agent.histories == [[], []]
+
+
+def test_after_a_delete_a_waiting_confirm_card_still_saves(monkeypatch: pytest.MonkeyPatch) -> None:
+    confirm = FakeConfirm(WriteResult("Saved your note.", "ran"))
+    conversation_id, key = propose(monkeypatch, confirm)
+    app.state.forget_chats()
+    assert decide(conversation_id, key).json()["outcome"] == "ran" and len(confirm.calls) == 1
+
+
+def test_after_a_delete_a_waiting_question_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[PausedRun | None] = []
+    monkeypatch.setattr(agent_router, "run_agent", asking_agent([], seen))
+    conversation_id = str(uuid.uuid4())
+    ask("How bad was it?", conversation_id)
+    app.state.forget_chats()
+    ask("My knee", conversation_id)
+    assert seen == [None, None]
+
+
+def test_a_delete_does_not_wait_for_a_busy_chat() -> None:
+    """The chat's lock is held while the model writes a summary, which can take a minute."""
+    conversation = agent_router.conversations.get("busy")
+    conversation.memory.summary = "About a knee."
+    with conversation.lock:
+        worker = threading.Thread(target=app.state.forget_chats, daemon=True)
+        worker.start()
+        worker.join(5)
+        assert not worker.is_alive()
+    assert conversation.memory.summary == ""

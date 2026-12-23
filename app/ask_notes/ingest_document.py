@@ -1,4 +1,4 @@
-"""Project 4.2, Medical PDFs: save a document, list it, fix its fields, find its file.
+"""Project 4.2, Medical PDFs: save a document, list it, fix its fields, find its file, delete it.
 
 `ingest_document` is the upload, step by step, from docs/redesign/pdf-ingestion-spec.md ("The upload, step by step"): the
 cheap checks, the same-hash check, the text check and layout (in a child process), the chunks, the 8 fields, the vectors, then one
@@ -281,6 +281,34 @@ def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: 
              fields.body_part, fields.doc_type, document_id, user_id),
         ).fetchone()
     return to_document(row) if row else None
+
+
+class FileNotDeleted(Exception):
+    """The PDF's file could not be removed, so nothing was deleted."""
+
+
+def delete_document(document_id: int, user_id: str) -> bool:
+    """Delete one of this user's documents, its chunks (ON DELETE CASCADE) and its file. False if it isn't theirs.
+
+    The file goes before the commit: if it can't be removed, the row comes back (FileNotDeleted), so no PDF stays on disk
+    without a row. If the commit fails after that, deleting again works, because a missing file is not an error."""
+    with connect() as conn:
+        row = conn.execute("DELETE FROM documents WHERE id = %s AND user_id = %s RETURNING file_hash", (document_id, user_id)).fetchone()
+        if row is None:
+            return False
+        sha = str(row[0])
+        # One delete of this file at a time: two users deleting it together would each see the other's row and both keep the file.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (sha,))
+        # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.
+        shared = conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone()
+        if shared is None:
+            try:
+                final_path(sha).unlink(missing_ok=True)
+            except OSError as error:
+                logger.error("document %s not deleted, its file could not be removed: %s", document_id, type(error).__name__)
+                raise FileNotDeleted from error
+    logger.info("document %s deleted", document_id)
+    return True
 
 
 def document_file(document_id: int, user_id: str) -> Path | None | Literal["missing"]:

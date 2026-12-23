@@ -68,6 +68,12 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["agent"])
 conversations = Conversations()
 
+
+def forget_chats() -> None:
+    """Every open web chat forgets its memory. app/api.py hands this to the delete routes of the earlier projects."""
+    conversations.forget_memories()
+
+
 MAX_TRACE_CHARS = 2000  # a tool result longer than this is cut in the trace (the model still gets all of it)
 FAILED = "The agent failed. Try again."
 
