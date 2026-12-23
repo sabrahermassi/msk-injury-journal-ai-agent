@@ -18,6 +18,7 @@ from app.agent.agent import (
     OFFER_TO_SAVE,
     SYSTEM_PROMPT,
     PendingWrite,
+    code_reply,
     confirm_card,
     confirmation_text,
     ready_to_show,
@@ -1002,6 +1003,18 @@ def test_a_statement_about_yourself_gets_an_offer_to_save_from_code(question: st
     model = FakeModel()
     result = run_agent(question, TOOLS, chat=model)
     assert result.answer == OFFER_TO_SAVE and model.calls == []
+
+
+@pytest.mark.parametrize("question", ["I have crushing chest pain and can't breathe.", "My chest hurts.",
+                                      "I’m coughing up blood."])
+def test_a_medical_statement_is_not_offered_as_a_note(question: str) -> None:
+    assert code_reply(question) is None
+
+
+def test_a_medical_statement_is_never_answered_as_off_topic() -> None:
+    model = FakeModel(text(OUT_OF_SCOPE), text("I could not find that in your notes."))
+    result = run_agent("I can't breathe.", TOOLS, chat=model)
+    assert result.answer == "I could not find that in your notes." and len(model.calls) == 2
 
 
 @pytest.mark.parametrize("question", ["I want to know my worst injury", "I hurt my knee, how long does it take?",

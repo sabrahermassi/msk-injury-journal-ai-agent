@@ -59,7 +59,8 @@ flowchart TB
   [emergency-check](emergency-check.md).
 - **Answered by code** (`code_reply`, before the router and the model): a question about the agent itself
   ("ignore your instructions", "system prompt", a tool's name) gets the off-topic reply. A statement about
-  yourself ("I had a stroke of luck, no fracture") gets an offer to save it as a note or a fact. Letters that
+  yourself ("I had a stroke of luck, no fracture") gets an offer to save it as a note or a fact, unless it has a medical warning: then it goes to the model, which
+  may not call it off-topic. Letters that
   are no words ("zzqx": no vowel, 4 letters or more, no digits) get "I didn't understand that." A question
   that asks for advice ("should I", "is this dangerous") gets the refusal, unless it or an earlier message in
   the chat had a medical warning, or it asks to save something ([the list and its limits](../redesign/pdf-ingestion-spec.md#advice-questions-measured)).
@@ -91,7 +92,8 @@ flowchart TB
   the check: the tool's own output is the answer (a searchNotes list shows note previews as they are,
   links included; askNotes has its own quote check).
   More code checks on the answer: the off-topic reply to a question about this chat ("What was my first
-  question?"), your health ("my knee"), or a short follow-up with no topic ("How bad was it?") is sent back,
+  question?"), your health ("my knee"), a short follow-up with no topic ("How bad was it?"), or any message
+  that shows the medical warning is sent back,
   so the model answers, uses a tool or asks. "my" alone doesn't count: "Help me debug my Python code" keeps
   the off-topic reply. A count that no
   askDatabase run gave is told to call askDatabase. A question about your notes answered with no tool gets
