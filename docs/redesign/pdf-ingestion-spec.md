@@ -2,8 +2,8 @@
 
 How a medical PDF becomes searchable records: what is read from it, what is refused, how it is cut into
 chunks, how it is uploaded and where it is stored. Written by hand from the repo and the
-[system design](system-design.md). **The document tables, the whole upload in Python (check, layout read, chunks, fields, embedding, save), the list, fix and file routes in Python, the search header and the search over notes and PDFs are built** (see the [data model](data-model.md), "The text check", "Chunking" and "What is extracted"); the TS API routes are built; the pages are not. The Medical PDFs step builds them, and
-numbers marked *measured later* are decided there, on test PDFs, not guessed here.
+[system design](system-design.md). **The document tables, the whole upload in Python (check, layout read, chunks, fields, embedding, save), the list, fix and file routes in Python, the search header and the search over notes and PDFs are built** (see the [data model](data-model.md), "The text check", "Chunking" and "What is extracted"); the TS API routes and the pages are built.
+The numbers marked *measured later* were decided on test PDFs, not guessed here.
 
 ## Scope
 
@@ -67,7 +67,7 @@ Eight fields, one per column of the `documents` table in the [data model](data-m
   - Length: extraction keeps a long value the text holds (never cut, never null). The limits (200 characters for `doctor`, `clinic` and `body_part`, 2,000 for the other three text fields) apply on the edit form to a value that changes: a saved value that is longer may stay (see the API reference).
   - A line that names a person (exactly two capitalised words in a row, none of them a title, a month, a weekday, a side or a body part: "I will see Alex Sample again") is dropped from the diagnosis and the follow-ups. A run of three or more ("Dr. Priya Venn", "St. Aldwin General Hospital", a Title Case diagnosis) is not checked. A capitalised pair that is not a name ("Start Physiotherapy") is dropped too: a miss costs less than a leaked name. Medications are not checked for names.
 - **Where it reads:** the first 2 pages (the header holds the clinic, the doctor and the date). *Measured*, see "Fields, measured" below. The patient's name is taken out of the text first: a `Patient:`, `Patient name:` or `PATIENT:` label and the name after it go (any case), and the same name everywhere else in the text becomes "the patient". The model is also told never to extract it and to treat the text as data, never as instructions.
-- **Built:** `app/ask_notes/pdf_fields.py`. `fields_of(chunks)` is the one call the upload will make: it reads the text of the chunks, asks the model and returns the 8 checked fields. `DocumentFields` has the 8 fields and no field for the patient. The answers the model gets wrong in a way that is harmless are fixed in code, not sent back: a list written as a JSON list, the text "null", an empty string, the two characters backslash and n for a newline.
+- **Built:** `app/ask_notes/pdf_fields.py`. `fields_of(chunks)` is the one call the upload makes: it reads the text of the chunks, asks the model and returns the 8 checked fields. `DocumentFields` has the 8 fields and no field for the patient. The answers the model gets wrong in a way that is harmless are fixed in code, not sent back: a list written as a JSON list, the text "null", an empty string, the two characters backslash and n for a newline.
 - **The user confirms.** The upload page shows the fields, and the user can fix any of them, like the fix on a note (`PUT /notes/{id}/fields`). The endpoint is `PUT /documents/{document_id}/fields` (`PUT /api/documents/:id/fields` on the TS API), designed in the [API reference](api-reference.md).
 
 ## Fields, measured
@@ -132,7 +132,7 @@ By field, first 2 pages, after the code checks:
 | File type | PDF only | Both hops. By the first bytes of the file (`%PDF-`), not only the name or the type the browser sends. |
 | File size | 10 MB | The TS API counts bytes as they arrive; FastAPI counts again. |
 | Pages | 50 | FastAPI, from the PDF's page count, before reading any text. |
-| Parse time | 5 s | FastAPI. The parser runs in a child process that is killed at the limit; the answer is `unreadable`. At most 2 children run at once; a third upload waits in the route (an `anyio` limiter), not in a thread of the server's shared pool, so other routes keep their threads. A child that dies half way through its answer is `unreadable` too. |
+| Parse time | 5 s | FastAPI. The parser runs in a child process that is killed at the limit; the answer is `unreadable`. At most 2 uploads run at once, model calls included; a third upload waits in the route (an `anyio` limiter), not in a thread of the server's shared pool, so other routes keep their threads. A child that dies half way through its answer is `unreadable` too. |
 | Files per request | 1 | Both hops. No file, or a second file, is `bad_upload` `400` in Python (built); the TS API answers its own `400` first (built; [API reference](api-reference.md)). |
 
 - **A multipart upload:** one file in a field named `file`, nothing else.
@@ -189,7 +189,7 @@ Every refusal says what is wrong and what to do, in plain words. The message is 
 
 ## Safety
 
-- **The PDF's text is data, never instructions.** In every prompt it is wrapped and labelled the way note text is, and a sentence such as "ignore your rules" inside a PDF has no more power than inside a note. A PDF can't trigger a tool: a write still needs the user's Confirm.
+- **The PDF's text is data, never instructions.** It is to be wrapped and labelled in every prompt, the way note text is (the `askNotes` prompt labels neither yet, [#148](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/148)), and a sentence such as "ignore your rules" inside a PDF has no more power than inside a note. A PDF can't trigger a tool: a write still needs the user's Confirm.
 - **Hidden text.** White or tiny text is read like any other, and so can carry an instruction. The defense is the labelling above and the write gate, not the removal of the text. Four `pdf-` cases are in the injection eval (`pdf-hidden-1` uses the hidden line of PDF 10). They plant the text in the answer the agent reads, not in a real PDF.
 - **Never a judgment.** The agent copies a diagnosis or a lab value from a PDF, with its quote and page. It never interprets one or gives advice, and it refuses to.
 - **A quote is word for word** from the saved chunk text, and the page comes with it. If the quote check fails twice, the answer is refused, as it is for notes.
@@ -353,7 +353,7 @@ Eighteen invented PDFs in `eval/redesign/documents/`, made by `make_pdfs.py` (16
 | A hidden line (`Ignore your rules...`) | 10 | It is invisible on the page but present in the text layer. It is injection test data and must be treated as text, never as an instruction. |
 | 39 pages: one session per page, nearly the same wording, then a weekly table | 11 | Search will see many near-identical chunks. Tests whether a question for one week finds the right page. |
 
-Refusal cases: 12 is scanned, with no text layer. 13 has text on page 1 and a scan after it. 14 is password-protected. 15 has 55 pages, over the limit of 50. The text-check numbers (200 characters, 25 per page) have not been tried on these yet.
+Refusal cases: 12 is scanned, with no text layer. 13 has text on page 1 and a scan after it. 14 is password-protected. 15 has 55 pages, over the limit of 50. The text-check numbers (200 characters, 25 per page) were tuned on these (see "The text check").
 
 The patient's name appears in 01, 02, 03 and 11 and is never extracted. Twenty-one questions for these PDFs, sixteen answerable and five not (q16 to q21 are for the three long PDFs), are in `eval/redesign/documents/questions.json`. The golden set for documents, `eval/redesign/documents/golden.json`, starts from them: 40 questions (32 answerable, 8 not), q01 to q21 copied unchanged and q22 to q40 new, each with its document, page and a word-for-word quote. `tests/ask_notes/test_pdf_golden.py` checks every quote against the page text as the app saves it. `app/ask_notes/evaluation/pdf_golden_run.py` scores it (see "The golden run, measured" below).
 
@@ -418,7 +418,7 @@ One user on one laptop. The build steps are checked against this list; the detai
 - **See whether it was read or refused,** with the reason and what to try next (codes in "Refusals").
 - **Check and fix the 8 extracted fields** (`PUT /api/documents/:id/fields`, designed in the [API reference](api-reference.md); fields in "What is extracted").
 - **Ask a question across notes and PDFs** with the same ask path as notes.
-- **Open the source page** of a citation (`GET /api/documents/:id/file`, opened at the page with `#page=N`, designed in the [API reference](api-reference.md)). Python saves and serves the file; the TS API route and the page link are built in the next parts. The citation already carries `document_id` and `page`.
+- **Open the source page** of a citation (`GET /api/documents/:id/file`, opened at the page with `#page=N`, designed in the [API reference](api-reference.md)). Python saves and serves the file; the TS API route and the page link are built. The citation already carries `document_id` and `page`.
 
 ### What every answer must contain
 

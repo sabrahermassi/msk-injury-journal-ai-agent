@@ -2,7 +2,7 @@
 
 Every endpoint of the app, on both hops, with its request, its answer and its errors. Written by hand
 from the route code (`api/src/*/routes.ts`, `api/src/*/schemas.ts`, `app/*/router.py`, `app/api.py`) and
-the [system design](system-design.md). Endpoints marked **planned** are designed here and not built yet.
+the [system design](system-design.md).
 
 ## Overview
 
@@ -274,18 +274,16 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 - Every request body rejects unknown fields (`StrictRequest`), so a misspelled field is an error, not ignored.
 - On the agent stream, a failure after the start becomes an `error` event, as on the TS API.
 
-## Planned endpoints
+## Document endpoints
 
-Designed in the [system design](system-design.md), not built. Their exact limits and messages are set in the Medical PDFs and Doctor summary steps.
-
-The document routes are designed here from the [PDF ingestion spec](pdf-ingestion-spec.md) and the [data model](data-model.md). Each exists on both hops: the page calls `/api/documents...` on the TS API, which calls the same path without `/api` on Python. Limits that the spec marks *measured later* are set in the Medical PDFs step.
+The document routes are designed here from the [PDF ingestion spec](pdf-ingestion-spec.md) and the [data model](data-model.md). Each exists on both hops: the page calls `/api/documents...` on the TS API, which calls the same path without `/api` on Python.
 
 **The document** (used by the upload, the list and the fix): `id`, `title` (the original file name, shown as the title), `page_count`, and the 8 extracted fields: `doc_date` (`YYYY-MM-DD` or null), `doctor`, `clinic`, `diagnosis`, `medications`, `follow_ups`, `body_part` (text or null) and `doc_type` (`report`, `letter`, `lab_result` or null). The 8 fields never hold the patient's name, but the title is the file name, so it holds the name if the file name does.
 
 ### `POST /api/documents` and `POST /documents`
 
 - **Request:** a multipart upload with one PDF in a field named `file`, and nothing else. The TS API counts the bytes as they arrive (10 MB) and checks the first bytes (`%PDF-`) before passing the file on; Python checks again.
-- **What it does:** everything inside the request, no queue: same-hash check, page count, text check, parse, extract the fields, chunk, embed, save (the steps in the spec's "The upload, step by step"). It can take up to the 2 minutes the system design allows for 50 pages, so the TS API's timeout for this route is longer than for the others (120 seconds, `DOCUMENT_UPLOAD_TIMEOUT_MS` in `api/src/config.ts`), and the page shows "processing a PDF" while it waits.
+- **What it does:** everything inside the request, no queue: same-hash check, page count, text check, parse, extract the fields, chunk, embed, save (the steps in the spec's "The upload, step by step"). It can take up to the 2 minutes the system design allows for 50 pages, so the TS API's timeout for this route is longer than for the others (120 seconds, `DOCUMENT_UPLOAD_TIMEOUT_MS` in `api/src/config.ts`), and the upload page shows "Reading this PDF… it can take up to 2 minutes" while it waits.
 - **Success:** `200`, `{"document": {...}, "created": true, "chunks": 9, "blank_pages": []}`. `blank_pages` lists the pages (from 1) of a partly scanned file that have no text, so are not searchable, and the page warns about them. A repeat upload (`created: false`) lists them again, found from the file just sent, so the warning is not lost when the first answer never arrived. `document` is the same object the list and the fix return (`id`, `title`, `page_count` and the 8 fields), so the page has one shape to read. `created` is false when the same file was already saved (found by its hash): the saved document comes back, only the text check runs again (for `blank_pages`), and nothing new is added. The exception is a document with no chunks for the current `EMBED_MODEL`: it is read and embedded again, and `created` is still false.
 - **Errors:** each refusal has a status, a `code` and a message, written once in the spec's "Refusals" (`not_pdf` 415, `too_large` 413, `too_many_pages` 422, `no_text` 422, `empty` 422, `unreadable` 422, `bad_upload` 400, `fields_failed` 503, `model_down` 503, `save_failed` 500). Python's body is `{"detail": {"code": "...", "message": "..."}}`, and the TS API passes it on only when it matches that shape. Python never answers `502` here: on the TS API `502` stays "the AI service is not available". No file, or more than one, is `bad_upload` `400` with the message "Upload exactly one PDF file." Python answers it in the same coded body (built). The TS API checks first and answers the same coded body as Python, so the page reads one shape. It also answers `not_pdf`, `too_large` and `empty` itself, with the coded body, before Python sees the file.
 - **Built:** Python's `POST /documents` runs the whole upload and saves the document (`app/ask_notes/ingest_document.py`). The TS API route (`api/src/documents/routes.ts`) reads the multipart body with Node's own `Response.formData()` over a stream that counts the bytes (no new dependency), checks one file in `file`, `%PDF-` and 10 MB, and sends a new form to Python. **Measured** (3 fake PDFs, real models, `injury_eval`): 39 pages 8.2 s, 2 pages 6.3 s, 1 page 3.5 s; the 120 s timeout is about 15 times the longest, because one model call alone may wait 60 s and retry once.
@@ -299,7 +297,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 
 ### `PUT /api/documents/:id/fields` and `PUT /documents/{document_id}/fields`
 
-- **Request:** `id` in the path, a whole number of at least 1. The body has all 8 fields, all required, and null means unknown (a missing field would clear it, so leaving one out is an error), the same rule as a note's fields. `doc_date` is a real date as `YYYY-MM-DD`; `doc_type` is `report`, `letter`, `lab_result` or null; the text fields have a length limit set in the Medical PDFs step, written in Zod and in Pydantic like the note limits. Unknown fields are rejected.
+- **Request:** `id` in the path, a whole number of at least 1. The body has all 8 fields, all required, and null means unknown (a missing field would clear it, so leaving one out is an error), the same rule as a note's fields. `doc_date` is a real date as `YYYY-MM-DD`; `doc_type` is `report`, `letter`, `lab_result` or null; a changed text field has a length limit (200 characters for `doctor`, `clinic` and `body_part`, 2,000 for the others), checked in Python only; a longer value that is already saved may stay. Unknown fields are rejected.
 - **What it changes:** only these 8 fields. The hash, the file, the chunks and the vectors stay as they are.
 - **Success:** `200`, the corrected document.
 - **Built in Python:** the text limits are 200 characters for `doctor`, `clinic` and `body_part`, and 2,000 for `diagnosis`, `medications` and `follow_ups`. The limit applies to a value that changes: a value already saved that is longer (from before the limit) is kept when another field is edited, and a longer new value is `422` with `{"detail": {"code": "too_long", "message": ...}}`, which the TS API answers as `400` with `{"error": message}`. The TS API checks no length, because only Python knows the saved value. Text of only spaces is saved as null, a NUL character is refused, an unknown key is `422`. Python's `404` body is `{"detail": "Document not found."}`.
@@ -316,7 +314,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 
 - **What "open a page" means:** the page has no saved text of its own (the data model keeps the chunks, the page number and the section title, not the page text). So the route returns the saved PDF, and the web page opens it at the cited page with `#page=N` after the URL, which the browser's PDF viewer understands. No page is rendered on the server, so no library is needed.
 - **Request:** `id` in the path, a whole number of at least 1.
-- **Success:** `200`, the file bytes, `Content-Type: application/pdf`, `Content-Disposition: inline; filename="document-<id>.pdf"` (never the original file name), and `X-Content-Type-Options: nosniff`. The file is only ever served as `application/pdf`, to be opened by the browser's own PDF viewer, which runs a PDF's scripts in its own sandbox. A `Content-Security-Policy: sandbox` header is not set, because it can stop some browsers' viewers from opening a PDF at all (not tested yet): the Medical PDFs step tests it in the browsers the owner uses, and if it works it is added; if not, the file is served as a download and the `#page=N` jump is lost.
+- **Success:** `200`, the file bytes, `Content-Type: application/pdf`, `Content-Disposition: inline; filename="document-<id>.pdf"` (never the original file name), and `X-Content-Type-Options: nosniff`. The file is only ever served as `application/pdf`, to be opened by the browser's own PDF viewer, which runs a PDF's scripts in its own sandbox. A `Content-Security-Policy: sandbox` header is not set, because it is known to stop Chrome's own PDF viewer. Tested in Chrome: a citation opens the PDF at its page without the header (D32 in the [threat model](threat-model.md)).
 - **Errors:** `400` `{"error": "Invalid document id."}`. `404` `{"error": "Document not found."}` when there is no such document for this user, and `{"error": "The file is missing. Upload it again."}` when the row exists but the file does not (the next upload of the same file writes it again). `503` and `502` as above.
 - **The path never comes from the request:** the file is found from the `documents` row, never from a name or path the client sends.
 
@@ -328,7 +326,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 - **A PDF citation** has `document_id` in place of `note_id`, and no `start` or `end`: `document_id`, `chunk_id`, `page`, `section_title`, `quote`, and for display `title` and `doc_date`. The `quote` is word for word from the saved chunk text.
 - **How a client tells them apart:** a citation has `note_id` or `document_id`, never both. The Zod schema is a union on that. The page opens a note citation with `GET /api/notes/:id`, and a PDF citation with `GET /api/documents/:id/file#page=N`.
 - **A mixed answer** (note and PDF) carries both shapes in one list.
-- **Built:** `Citation` in `app/ask_notes/answer.py` has both shapes and is written out with the keys of its own kind only. The Zod union is in `api/src/agent/schemas.ts`. The page's open link comes with the page.
+- **Built:** `Citation` in `app/ask_notes/answer.py` has both shapes and is written out with the keys of its own kind only. The Zod union is in `api/src/agent/schemas.ts`. The page's open link is built.
 
 There is no `/report` route. The doctor summary replaced it: see `GET /api/journal/summary` above.
 

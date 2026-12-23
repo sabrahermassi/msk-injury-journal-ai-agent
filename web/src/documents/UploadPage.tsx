@@ -24,7 +24,7 @@ function blankPagesNote(pages: number[]): string {
 }
 
 function resultMessage(result: UploadResult): string {
-  const first = result.created ? `${result.chunks} sections made searchable.` : "This file was saved before, so nothing new was added.";
+  const first = result.created ? `${result.chunks} sections made searchable.` : "This file was saved before.";
   return first + blankPagesNote(result.blank_pages);
 }
 

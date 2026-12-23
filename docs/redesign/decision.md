@@ -9,6 +9,9 @@ Project 4.1, step 1, "Choose and justify". Based on the numbers in [benchmark.md
 0.3 / 0.7, MiniLM reranks 20 chunks down to 5, no 0.65 cutoff. Already connected
 ([best_search.py](../../app/ask_notes/best_search.py)).
 
+Since the Medical PDFs step, the answer drops chunks MiniLM scores under -10.0, unless a named doctor or date narrowed
+the search ([measured](pdf-ingestion-spec.md#rerank-cutoff-measured)).
+
 Nothing else changes: no new columns, no summary table, pgvector stays.
 
 ## Why
