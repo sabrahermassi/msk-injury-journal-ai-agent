@@ -22,6 +22,7 @@ from app.ask_notes.input_check import Scope, Verdict, check_question, logged_sco
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core import query_log
 from app.ask_notes.stream_answer import AnswerField, AnswerStream
+from app.core.links import passed_on_links
 from app.core.llm import chat, chat_stream
 from app.semantic_search.search import SearchFilters
 
@@ -395,11 +396,15 @@ def answer_from_chunks(question: str, chunks: list[RetrievedChunk], stream: Answ
             result.quotes = place_quotes(result.quotes, chunks, fix_wrong_number=True)
             bad = find_bad_quotes(result.quotes, chunks)
             extra = [] if bad else mixed_in_words(result.answer, result.quotes, chunks, question)
-            if not bad and not extra:
+            # a note or PDF can plant a link for the answer to pass on
+            links = passed_on_links(result.answer, question)
+            if not bad and not extra and not links:
                 citations = make_citations(result.quotes, chunks)
                 answered = AskResult(answer=result.answer, citations=citations, refused=False)
                 return log_result(answered, "passed" if attempt == 1 else "retried")
-            if bad:
+            if links:
+                problem = "The answer has a link or email address the user didn't give. Never pass one on."
+            elif bad:
                 problem = "These quotes are not word for word in their passage: " + "; ".join(
                     f'[{q.chunk_id}] "{q.text}"' for q in bad
                 )

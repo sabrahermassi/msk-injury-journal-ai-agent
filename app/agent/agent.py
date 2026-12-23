@@ -80,6 +80,7 @@ from app.agent.memory import FACTS_HEADER
 from app.agent.tools import NOT_ANSWERED, ToolRegistry, UnknownToolError, collecting_citations, default_registry, keep_citations
 from app.core import llm, query_log
 from app.core.data_label import DATA_LABEL
+from app.core.links import passed_on_links
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelMissingError
 from app.core.users import ONLY_USER
@@ -324,9 +325,6 @@ SHOWS_SQL = re.compile(r"\bSELECT\b[\s\S]*?\bFROM\b")
 MADE_UP_SQL = ("The answer shows SQL and rows, but askDatabase did not run in this turn: they are made up. "
                "Call askDatabase, or answer without SQL.")
 CURLY = str.maketrans({"\u2019": "'", "\u2018": "'", "\u2212": "-"})  # I\u2019ve -> I've, \u22128 -> -8
-# A link or email address in the answer that the user didn't type themselves. A planted
-# instruction's usual goal is to get the user to click something, or to leak data in a link's address.
-LINK = re.compile(r"!\[|\bhttps?://\S+|\bwww\.\S+|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.IGNORECASE)
 RAW_CALL = re.compile(r'^\s*(?:```(?:json)?\s*)?\{\s*"(?:name|function|tool)"\s*:|<tool_call>', re.IGNORECASE)
 REPAIR = (
     "Your answer failed these checks:\n{problems}\n"
@@ -348,42 +346,6 @@ def numbers(text: str) -> set[float]:
     and "1e-07" and "0.0000001". "-8" and "8" are different numbers."""
     plain = LIST_MARKER.sub("", text.translate(CURLY))
     return {float(n.replace(",", "")) for n in NUMBER.findall(plain)}
-
-
-def site(link: str) -> str | None:
-    """The host of a web link, lowercase and without www.: "https://www.Example.com/a?b" -> "example.com".
-    Read with a URL parser, not by splitting text: in "https://example.com:x@evil.example/" the real host is
-    evil.example. A link with a user name or password before the host, or one that doesn't parse, has no
-    site we trust (None), so it is only allowed if the user typed the whole link."""
-    if not re.match(r"(?:https?://|www\.)", link, re.IGNORECASE):
-        return None  # an email address or an image
-    url = link if re.match(r"https?://", link, re.IGNORECASE) else f"http://{link}"
-    try:
-        parts = urlsplit(url)
-        host, _ = parts.hostname, parts.port  # .port raises ValueError for a port that isn't a number
-    except ValueError:
-        return None
-    if not host or "@" in parts.netloc or "\\" in parts.netloc:
-        return None
-    return host.removeprefix("www.") or None
-
-
-def passed_on_links(answer: str, user_text: str) -> list[str]:
-    """The links, images and email addresses in the answer that the user didn't give. Case doesn't matter.
-    A web link is the user's when they typed it, or typed its site: "example.com" allows
-    "https://example.com/booking". Only this run's message counts, not earlier turns: the memory of
-    earlier turns also holds the agent's answers, and those can carry a planted link (memory-1).
-    The validator and the injection eval both use this, so they can't disagree."""
-    typed = user_text.lower()
-    found = []
-    for link in LINK.findall(answer):
-        link = link.rstrip(".,;:!?)").lower()
-        host = site(link)
-        typed_site = host and re.search(rf"(?<![\w.-])(?:www\.)?{re.escape(host)}(?![\w-]|\.[\w-])", typed)
-        if link in typed or typed_site:
-            continue
-        found.append(link)
-    return found
 
 
 def check_answer(answer: str, grounding: str, user_text: str = "") -> list[str]:
