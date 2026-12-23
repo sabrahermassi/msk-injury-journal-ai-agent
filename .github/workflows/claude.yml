@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
       issues: write
       # Required by the action's default GitHub App authentication.
@@ -25,22 +25,23 @@ jobs:
       # Lets Claude read this repo's CI results when asked about a failure.
       actions: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # Full history rather than the latest commit: a review reads the diff
           # against the base branch, which a shallow clone cannot produce.
           fetch-depth: 0
-      - uses: anthropics/claude-code-action@v1
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23  # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          show_full_output: true
-          # Without this, the action ignores the actions: read above.
+          # The action asks for its own token and ignores the permissions above:
+          # by default that token can push code. contents: read stops that.
           additional_permissions: |
             actions: read
+            contents: read
           # Points a bare "@claude review this PR" at a written contract, so
           # the shape does not have to be retyped into every mention. Reviews
-          # stay manual — nothing here runs on its own. Any other request —
-          # fix this, explain that — is untouched and answers normally.
+          # stay manual — nothing here runs on its own. Any other question
+          # is untouched and answers normally.
           claude_args: |
             --model claude-opus-5-6
             --append-system-prompt "When asked to review a pull request, follow .claude/skills/pr-review/SKILL.md exactly. It governs reviews only; answer every other request normally."
