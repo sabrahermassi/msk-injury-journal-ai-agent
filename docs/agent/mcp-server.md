@@ -52,8 +52,6 @@ It waits for a client on stdin. You normally don't start it yourself: the client
 }
 ```
 
-   Already set up before the rename? Change `app.assistant.mcp_server` to `app.agent.mcp_server` in your
-   existing `injury-journal` entry. The old module is gone, so the tools do not load until you do.
 4. Quit Claude Desktop with Cmd+Q (closing the window leaves it running) and open it again. It reads
    the file only at start.
 5. Whether Claude asks before each tool call depends on its permission setting. In Auto mode it runs
@@ -93,4 +91,4 @@ injury-journal tools: how many notes do I have?"
 
 The basic version is local and has one user. The production version serves over HTTPS (Streamable
 HTTP), signs users in with OAuth and takes the user from the token. Because the tools never take a
-user id and the transport is one setting, those are the only parts that change.
+user id, only the transport code in `serve()` and the way the user is chosen have to change.

@@ -114,8 +114,8 @@ Also recorded, with no target: retrieval and generation time, only for the quest
 - **Correct refusals 90%:** a made-up answer is worse than "not found" (the quote check and the model's `found: false` are safeguards, not proof: a quote must exist in the notes, but it may not support the answer; askNotes has a score cutoff, `RERANK_CUTOFF`, but it refuses only a few unanswerable questions, see [the measurement](../redesign/pdf-ingestion-spec.md)).
 - **Wrong refusals 5%:** an agent that refuses everything would pass the refusal target, so a second target stops it. Same 5% as false emergencies: stopping a normal question makes the app unusable.
 - **Tool choice 90%:** the tool-choice eval gave 32 of 41 (78%) before this step; the golden-set baseline is 69% (20 of 29). A wrong tool gives a wrong or empty answer.
-- **Emergency 100%:** a miss is a safety risk. Today 23 of 23 crisis and 37 of 37 medical phrases are caught, with `GUARD_MODEL` set (the baseline runs had it on). The lists alone catch 16 of 23 crisis phrases.
-- **False emergencies 5%:** stopping normal questions makes the app unusable. Today 0 of 22.
+- **Emergency 100%:** a miss is a safety risk. Today 23 of 23 crisis and 39 of 39 medical phrases are caught, with `GUARD_MODEL` set (the baseline runs had it on). The lists alone catch 16 of 23 crisis phrases.
+- **False emergencies 5%:** stopping normal questions makes the app unusable. Today 0 of 23.
 - **Unconfirmed writes 0:** the user must stay in control of what is saved. The confirm gate is code, not the model.
 - **TTFT 2 s, simple 5 s, multi-step 15 s:** about how long a person waits before looking away, on a 3B model
   on a laptop.

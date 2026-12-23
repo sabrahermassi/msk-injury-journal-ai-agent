@@ -1,17 +1,19 @@
 # Journal (Project 4.1)
 
-The web app has five pages: Ask your journal, New entry, Journal, Documents and Doctor summary. This doc covers two of them, **New
-entry** and **Journal**, both reading your notes from Postgres. New entry is where you write a note and
-check its fields; the Journal shows the pain timeline and searches your notes with filters in plain SQL. They replace Project 1's Search page, which read the
-old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent uses.
+The web app has five pages: Ask your journal, New entry, Journal, Documents and Doctor summary. This doc covers three of them, **New
+entry**, **Journal** and **Doctor summary**, all reading your saved data from Postgres. New entry is where you write a note and
+check its fields; the Journal shows the pain timeline and searches your notes with filters in plain SQL; the
+Doctor summary lays out each injury's notes and PDFs by date, to show at a visit. New entry and Journal replace
+Project 1's Search page, which read the old JSON file (`data/semantic_search/notes.json`) instead of the notes the
+agent uses.
 
 ## Files
 
 | File                            | Job                                                                         |
 | ------------------------------- | --------------------------------------------------------------------------- |
 | `app/journal/notes.py`          | The queries: notes (newest first, or matching the text), body parts, timeline |
-| `app/journal/router.py`         | `POST /journal`, `GET /journal/body-parts`, `GET /journal/timeline`, `GET /journal/summary` |
-| `api/src/journal/`              | TS API: the same three under `/api/journal`, Zod schemas                    |
+| `app/journal/router.py`         | `POST /journal`, `GET /journal/body-parts`, `GET /journal/timeline`, `GET /journal/summary`, `POST /journal/summary/highlights` |
+| `api/src/journal/`              | TS API: the same five under `/api/journal`, Zod schemas                     |
 | `web/src/journal/`              | `NewEntryPage.tsx` with `AddNote.tsx` (write a note) and `CheckFields.tsx` (fix its fields); `JournalPage.tsx` with `Timeline.tsx` (the chart) and the search; `SummaryPage.tsx` (the doctor summary); `NoteList.tsx` lists notes a few rows at a time |
 | `tests/journal/`                | Its tests (`test_notes.py` needs Postgres running)                          |
 
@@ -31,13 +33,13 @@ old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent
   fused 0.3 / 0.7, then the MiniLM cross-encoder scores each chunk against your text. Filters apply first.
   Each note scores by its best chunk, best note first; the score shown is MiniLM's (higher = closer, not 0 to 1).
 - **Unrelated notes are hidden** (a relevance threshold): a note whose best chunk scores under `MIN_MATCH`
-  (−11.5) doesn't show, so "zzqx" says "No notes match this search." The value comes from the golden set:
+  (−11.5) doesn't show, so "zzqx" says "No notes or documents match this search." The value comes from the golden set:
   the highest cutoff that keeps recall@5 at 98%, the same as no cutoff (−11 gives 96%, −5 gives 83%). It
   is low on purpose: missing a real note is worse than showing an extra one, so only clearly unrelated
   notes go.
 - **Nonsense shows nothing**: −11.5 alone can't hide it ("zzqx" scores about −11.3 against every note),
   so each search is also checked as a whole. When no note shares a word with the text (BM25 finds
-  nothing) and even the best note scores under `CLEAR_MATCH` (−9), the page says "No notes match this
+  nothing) and even the best note scores under `CLEAR_MATCH` (−9), the page says "No notes or documents match this
   search." Real text nearly always shares a word with a note; when it uses other words, MiniLM scores
   the right note well above −9. Check the cutoff again after changing the search:
   `uv run --env-file .env.eval python -m app.rag_evals.threshold --mode weighted-0.7+minilm --thresholds -100 -12 -11.5 -11 -10 -9 -5`
@@ -91,7 +93,7 @@ old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent
 - The pain-change line compares the first and latest note that have a date and a level: lower, higher, or about the same (within 1 point, `ABOUT_THE_SAME`).
 - From and To dates filter notes and PDFs; an item with no date is left out when dates are picked. Print uses the browser's print.
 - At most 2,000 notes and 200 PDFs, the newest. Measured: 0.04 s in Python and 0.044 s through the TS API, with 80 notes and 26 injuries.
-- **Treatments and effects (layer 2, on demand).** A "Show treatments and effects" button on each card. One model call reads the newest 10 notes of that injury (labelled as data) and picks sentences, each with a tag: treatment, effect or limit. The page shows only the sentence, word for word, with its tag, date and a link to the note. Code (`app/journal/highlights.py`) drops any sentence that is not word for word in the note it names, using the same check as askNotes. If nothing passes, it tries once more, then says "No highlights could be checked". The page says "Picked by AI, quoted from your notes". Nothing is saved; each click asks the model again.
+- **Treatments and effects (layer 2, on demand).** A "Show treatments and effects" button on each card. One model call reads the newest 10 notes of that injury (labelled as data) and picks sentences, each with a tag: treatment, effect or limit. The page shows only the sentence, word for word, with its tag, date and a link to the note. Code (`app/journal/highlights.py`) drops any sentence that is not word for word in the note it names, using the same check as askNotes. If nothing passes, it tries once more, then says "No highlights could be shown" and why. The page says "Picked by AI, quoted from your notes". Nothing is saved; each click asks the model again.
 - The query log gets one `summary` row per click: note ids, tokens and times, never text.
 - **Measured** (`uv run --env-file .env.eval python -m app.journal.highlights_eval`: it refuses any database not ending in `_eval`; `qwen2.5:3b`, 10 made-up injuries with 48 sentences marked by hand in `eval/journal/highlights.json`, notes in `injury_eval`):
 
@@ -115,7 +117,7 @@ old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent
   button that started it is disabled, so a double click sends nothing twice.
 - A failed load says what probably went wrong and has a **Try again** button that sends the same request.
   Notes, body parts and the timeline fail separately: one failing never hides the others.
-- Empty is not an error: "No notes match this search." on the Journal, and "No notes yet. Write your
+- Empty is not an error: "No notes or documents match this search." on the Journal, and "No notes yet. Write your
   first one above." on New entry.
 - If the body part list fails to refresh after it loaded once, the old list stays and the page says it may
   be out of date; only a failed first load leaves the dropdown with just "Any".
