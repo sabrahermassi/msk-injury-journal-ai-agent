@@ -212,6 +212,22 @@ uv run --env-file .env.eval python -m app.rag_evals.load_notes
 
 Open http://localhost:5173.
 
+**Who may call the app.** There is no login, so both services refuse a request that comes from another website. Two optional settings change the lists, with the same names in both services:
+
+| Setting | Default | What it holds |
+| --- | --- | --- |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | The names the services may be opened under, without a port |
+| `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | The web pages that may call them |
+
+A setting replaces its default list, so repeat the defaults you still need. An empty setting means the default. For example, to add your own domain:
+
+```
+ALLOWED_HOSTS=localhost,127.0.0.1,journal.example.com
+ALLOWED_ORIGINS=http://localhost:5173,https://journal.example.com
+```
+
+The AI service reads them from `.env`. The TS API does not read `.env`, so set them in its terminal too. `API_HOST=0.0.0.0` alone does not open the app to other devices: the address must also be in `ALLOWED_HOSTS`.
+
 ## Commands
 
 | Command                                        | What it does                              |

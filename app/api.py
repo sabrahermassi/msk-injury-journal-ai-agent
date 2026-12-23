@@ -11,6 +11,7 @@ from app.ask_notes.documents_router import UPLOAD_LIMIT
 from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
+from app.core.allowed_callers import AllowedCallersOnly
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import BodySizeLimit
 from app.core.redact import install_log_redaction
@@ -33,6 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 # One Python service for every project: each project adds its own router here.
 app = FastAPI(title="Injury AI service", lifespan=lifespan)
 app.add_middleware(BodySizeLimit, path_limits={"/documents": UPLOAD_LIMIT})  # refuse huge bodies before they are read; a PDF upload may be 10 MB
+app.add_middleware(AllowedCallersOnly)  # added last, so it runs first: a foreign website is refused before anything reads its body
 app.include_router(semantic_search_router)
 app.include_router(ask_notes_router)
 app.include_router(documents_router)

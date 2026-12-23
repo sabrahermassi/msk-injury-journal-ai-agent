@@ -10,7 +10,7 @@ from app.api import app
 from app.journal.notes import JournalNote, TimelinePoint
 from app.semantic_search.search import SearchFilters
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 NOTE = JournalNote(id=5, text="knee pain after running", body_part="knee", severity=4,
                    note_date=date(2026, 3, 3), score=None)
 

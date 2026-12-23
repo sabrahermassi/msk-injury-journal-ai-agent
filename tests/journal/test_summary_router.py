@@ -6,7 +6,7 @@ from app.api import app
 from app.journal import router
 from app.journal.summary import Summary
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 def test_the_dates_reach_the_summary(monkeypatch) -> None:  # type: ignore[no-untyped-def]

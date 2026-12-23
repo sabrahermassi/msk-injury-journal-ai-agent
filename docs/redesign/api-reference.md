@@ -19,6 +19,7 @@ flowchart LR
 - **AI service** (FastAPI, `:8000`): does the work. It checks every request again with Pydantic.
 - **All bodies are JSON**, except the agent stream (Server-Sent Events), the PDF upload (multipart) and the saved PDF file.
 - **No login.** Every endpoint works on the user `demo`. Login comes in Project 4.2.
+- **Only the app's own page may call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. No Origin is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
 - **Same limits on both hops.** Text limits are written twice, in Zod and in Pydantic, and `api/tests/python-contract.test.ts` checks they match. The TS API rejects first, so Python's errors rarely reach the page.
 
 ## The TS API (what the page calls)
@@ -227,7 +228,7 @@ This is the only journal route that calls a model. It makes one call, and a seco
 
 ## The AI service (what the TS API calls)
 
-FastAPI answers on `:8000`. The page never calls it directly. The test page `/docs` lists the same endpoints.
+FastAPI answers on `:8000`. The page never calls it directly. The test page `/docs` lists the same endpoints; its "Try it out" buttons work for `GET` only, because a save from that page has a foreign Origin (`403`).
 
 | Method and path | Request | Success | Called by |
 | --- | --- | --- | --- |
@@ -327,6 +328,7 @@ One list for the whole app. The page shows the `error` text as it is.
 | Status | Where | Meaning | What the user can do |
 | --- | --- | --- | --- |
 | `400` | TS API | The request is wrong: the body fails the schema, or an id is not a number. `issues` lists the problems. | Fix the input. A bug in the page if it comes from a normal click. |
+| `403` | TS API, Python | The request comes from a foreign website: its Host or Origin is not in the allowed list. Refused before the body is read. The TS API sends `{"error": ...}`, Python `{"detail": ...}`. | Open the app at `http://localhost:5173`, or add the address to `ALLOWED_HOSTS` or `ALLOWED_ORIGINS`. |
 | `404` | TS API, Python | The note, the document or the pending save does not exist for this user. | Reload, or ask again. |
 | `413` | Python | The body is over 1 MB. The TS API's own JSON limit is 100 KB, so this rarely gets through. | Send less. A PDF upload has its own 10 MB limit, with code `too_large`. |
 | `415`, `413`, `422`, `503`, `500` with a `code` | TS API, Python | A PDF upload was refused: `not_pdf`, `too_large`, `too_many_pages`, `no_text`, `empty`, `unreadable`, `fields_failed`, `model_down` or `save_failed`. The page chooses its text from the `code`. Table in the [PDF ingestion spec](pdf-ingestion-spec.md). | What the message says, for example upload a PDF with selectable text. |

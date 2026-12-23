@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.api import app
 from app.ask_notes.ingest import Note, NoteFields
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 @pytest.fixture

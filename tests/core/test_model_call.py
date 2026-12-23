@@ -114,7 +114,7 @@ def test_endpoint_answers_503_when_the_model_is_down(monkeypatch: pytest.MonkeyP
         raise ModelUnavailableError("The language model is not responding. Is Ollama running?")
 
     monkeypatch.setattr("app.semantic_search.router.extract", model_down)
-    response = TestClient(app).post("/extract", json={"note": "knee pain"})
+    response = TestClient(app, base_url="http://localhost").post("/extract", json={"note": "knee pain"})
     assert response.status_code == 503
     assert response.json() == {"detail": "The language model is not responding. Is Ollama running?"}
 
