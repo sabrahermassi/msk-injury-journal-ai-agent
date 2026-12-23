@@ -119,6 +119,7 @@ How the owner wants a session to behave.
 - A command list starts with `cd "$(git rev-parse --show-toplevel)"`, has no `#` comments, and works from any state: start from `main`, pull, then branch. Never put a needed step after the commands that use it.
 - Check the real state of the branch (`git log`) before telling the owner how to apply a change. Don't repeat a step that is already done.
 - Review flow for each PR: CodeRabbit or the Claude reviewer, then one fix commit on the open PR, then merge. After the reviewers have commented, run `/fix-review`: it reads the comments, reports them as high, medium and low, and fixes only what I approve.
+- `@claude review this PR` runs on Sonnet. Add `with opus` to the comment to run it on Opus.
 
 **Course hub**
 - The course hub is a separate page that another session maintains. Don't edit it. If it needs a change, write the owner a short prompt to paste there. The owner pastes the hub step being worked on. Don't try to read the hub.
