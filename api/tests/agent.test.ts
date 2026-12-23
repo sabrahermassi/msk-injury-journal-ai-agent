@@ -1,7 +1,7 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
-import type { AgentClient } from "../src/agent/python-client.js";
+import { agentClient, type AgentClient } from "../src/agent/python-client.js";
 import type { AgentRequest, ConfirmRequest } from "../src/agent/schemas.js";
 
 const CONVERSATION = "3f1c2b8a-5d4e-4f6a-9b7c-1a2b3c4d5e6f";
@@ -30,6 +30,12 @@ function fakePython(events: unknown[], confirmAnswer = { status: 200, body: {} a
     async confirm(confirmRequest) {
       confirmed.push(confirmRequest);
       return confirmAnswer;
+    },
+    async facts() {
+      return { facts: [{ id: 4, text: "I am left-handed." }] };
+    },
+    async forgetFact(id) {
+      return id === 4;
     },
   };
 }
@@ -265,5 +271,30 @@ describe("Agent API", () => {
       .send({ conversation_id: CONVERSATION, key: KEY, decision: "confirm" });
     expect(response.status).toBe(502);
     expect(response.body).toEqual({ error: "The AI service is not available." });
+  });
+});
+
+describe("Facts API", () => {
+  it("lists the facts", async () => {
+    const response = await request(app(fakePython([]))).get("/api/facts");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ facts: [{ id: 4, text: "I am left-handed." }] });
+  });
+
+  it("answers 502 when Python's list has another shape", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ facts: [{ id: "4" }] }), { status: 200 })));
+    expect((await request(app(agentClient)).get("/api/facts")).status).toBe(502);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("deletes a fact with 204, 404 for an unknown one, 400 for a bad id", async () => {
+    const python = fakePython([]);
+    expect((await request(app(python)).delete("/api/facts/4")).status).toBe(204);
+    const unknown = await request(app(python)).delete("/api/facts/5");
+    expect(unknown.status).toBe(404);
+    expect(unknown.body).toEqual({ error: "Fact not found." });
+    expect((await request(app(python)).delete("/api/facts/0")).status).toBe(400);
   });
 });

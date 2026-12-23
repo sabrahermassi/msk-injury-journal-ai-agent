@@ -53,6 +53,9 @@ function fakePython(overrides: Partial<DocumentsClient> = {}): Fake {
       if (id === 3) return { bytes: new Uint8Array(PDF) };
       return { missing: id === 4 ? "file" : "document" };
     },
+    async remove(id) {
+      return id === 3;
+    },
     ...overrides,
   };
 }
@@ -282,5 +285,23 @@ describe("GET /api/documents/:id/file", () => {
       },
     });
     expect((await request(app(python)).get("/api/documents/3/file")).status).toBe(502);
+  });
+});
+
+describe("DELETE /api/documents/:id", () => {
+  it("answers 204 with no body, 404 for an unknown document", async () => {
+    const deleted = await request(app(fakePython())).delete("/api/documents/3");
+    expect(deleted.status).toBe(204);
+    expect(deleted.text).toBe("");
+    const unknown = await request(app(fakePython())).delete("/api/documents/9");
+    expect(unknown.status).toBe(404);
+    expect(unknown.body).toEqual({ error: "Document not found." });
+  });
+
+  it.each(["abc", "0", "-1", "1.5"])("refuses the id %s and does not call Python", async (id) => {
+    const asked: number[] = [];
+    const python = fakePython({ remove: async (asking) => asked.push(asking) > 0 });
+    expect((await request(app(python)).delete(`/api/documents/${id}`)).status).toBe(400);
+    expect(asked).toEqual([]);
   });
 });

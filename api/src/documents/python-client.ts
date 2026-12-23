@@ -1,4 +1,5 @@
 import { DOCUMENT_UPLOAD_TIMEOUT_MS, READ_TIMEOUT_MS } from "../config.js";
+import { deleteInPython } from "../delete-route.js";
 import { errorBody, failed } from "../python-errors.js";
 import {
   Document,
@@ -32,6 +33,7 @@ export interface DocumentsClient {
   list(): Promise<Document[]>;
   fixFields(id: number, fields: DocumentFieldsRequest): Promise<Document | null>; // null: not this user's document
   file(id: number): Promise<DocumentFile>;
+  remove(id: number): Promise<boolean>; // false: not this user's document
 }
 
 export const documentsClient: DocumentsClient = {
@@ -77,4 +79,5 @@ export const documentsClient: DocumentsClient = {
     if (!response.ok) return failed(response, `/documents/${id}/file`);
     return { bytes: new Uint8Array(await response.arrayBuffer()) };
   },
+  remove: (id) => deleteInPython(PYTHON_URL, `/documents/${id}`),
 };

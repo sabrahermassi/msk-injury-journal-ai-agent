@@ -6,6 +6,8 @@ POST /agent/stream   ask a question. Server-Sent Events, one per step as it happ
                          emergency comes first when the question has a medical emergency word: the warning
                          the page shows above the answer.
 POST /agent/confirm  Confirm or Cancel a write the agent proposed, by its idempotency key.
+GET /facts           the facts this user asked the agent to remember.
+DELETE /facts/{id}   delete one for good.
 
 Each question gets one query log row (feature "agent", ids and numbers only). Its id goes back in the
 X-Request-ID header, so a bad answer can be traced to its row.
@@ -43,6 +45,7 @@ from app.agent.agent import (
 )
 from app.agent.chat import LEFT_PENDING, NOT_RUN, NOT_SAVED, recall
 from app.agent.conversations import Conversation, Conversations, Proposal
+from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.hybrid import run_hybrid
 from app.agent.memory import CANCELLED, for_memory
 from app.agent.tools import collecting_citations, default_registry
@@ -67,6 +70,12 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["agent"])
 conversations = Conversations()
+
+
+def forget_chats() -> None:
+    """Every open web chat forgets its memory. app/api.py hands this to the delete routes of the earlier projects."""
+    conversations.forget_memories()
+
 
 MAX_TRACE_CHARS = 2000  # a tool result longer than this is cut in the trace (the model still gets all of it)
 FAILED = "The agent failed. Try again."
@@ -121,6 +130,10 @@ class ConfirmResult(BaseModel):
     details: str | None = None  # a confirmed query: the SQL and the rows, folded under the message
 
 
+class FactList(BaseModel):
+    facts: list[Fact]
+
+
 def for_trace(event: Event) -> Event:
     if event["type"] == "tool" and len(event["result"]) > MAX_TRACE_CHARS:
         return {**event, "result": event["result"][:MAX_TRACE_CHARS] + " …(cut)"}
@@ -144,16 +157,13 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
     crisis = crisis_result(question)
     if crisis is not None:
         with conversation.lock:
-            conversation.paused = None  # a pending question is dropped: this needs help now
-            conversation.turn += 1
+            conversation.next_turn()  # a pending question is dropped: this needs help now
             # Not kept in memory: these words never reach the model, not even in a later question's history.
         return crisis
     level = emergency_level(question)
     with conversation.lock:
-        paused = still_waiting(conversation.paused, question)
-        conversation.paused = None
-        conversation.turn += 1
-        turn = conversation.turn  # a newer message in this conversation makes this one stale
+        waiting, turn = conversation.next_turn()  # a newer message in this conversation makes this one stale
+        paused = still_waiting(waiting, question)
         conversation.memory.warned |= level == "medical"
         warned = conversation.memory.warned
         history = [] if paused else conversation.memory.context(recall(question, user_id))
@@ -181,19 +191,14 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
             remembered = with_sources(remembered, result.citations)
     except Exception:
         if paused is not None:  # the run failed, not the user: keep the question so a retry still answers it
-            with conversation.lock:
-                if conversation.turn == turn:  # no newer message has started since this one
-                    conversation.paused = paused
+            conversation.keep_question(paused, turn)
         raise
     if paused is not None and result.paused is None and result.stop_reason == "time_budget":
         # the reply ran out of time, not the user: keep the question so "Ask again" still answers it
-        with conversation.lock:
-            if conversation.turn == turn:
-                conversation.paused = paused
+        conversation.keep_question(paused, turn)
     if result.paused is not None:
+        conversation.keep_question(result.paused, turn)  # an older run never overwrites a newer one's question
         with conversation.lock:
-            if conversation.turn == turn:  # an older run must not overwrite a newer one's question
-                conversation.paused = result.paused
             conversation.memory.add(question, remembered)
     elif result.pending is not None:
         conversation.proposals[result.pending.key] = Proposal(result.pending, question)
@@ -327,9 +332,22 @@ def finish(conversation: Conversation, key: str, proposal: Proposal, message: st
            outcome: Literal["ran", "replayed", "cancelled", "left_pending", "refused"],
            details: str | None = None) -> ConfirmResult:
     """The user decided: forget the proposal and remember the real outcome, like the terminal chat."""
-    if conversation.proposals.pop(key, None) is not None:  # a double click only remembers it once
+    if conversation.proposals.pop(key, None) is not None and proposal.question is not None:  # a double click only remembers it once
         with conversation.lock:
             # memory keeps the SQL and the columns too: "3 · 8" alone loses which average is which
             kept = CANCELLED if outcome == "cancelled" else f"{message}\n{details}" if details else message
             conversation.memory.add(proposal.question, kept)
     return ConfirmResult(message=message, outcome=outcome, details=details)
+
+
+@router.get("/facts")
+def list_facts_endpoint() -> FactList:
+    return FactList(facts=list_facts(ONLY_USER))
+
+
+@router.delete("/facts/{fact_id}", status_code=204)
+def forget_fact_endpoint(fact_id: int) -> None:
+    """Delete a fact for good. 404 if it isn't yours. The chats forget too: one could still repeat it."""
+    if not forget_fact(fact_id, ONLY_USER):
+        raise HTTPException(status_code=404, detail="Fact not found.")
+    forget_chats()

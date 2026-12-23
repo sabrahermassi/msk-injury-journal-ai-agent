@@ -24,6 +24,13 @@ function App() {
   const [documentsVisit, setDocumentsVisit] = useState(0); // the same for the Documents page
   const [summaryVisit, setSummaryVisit] = useState(0); // and for the Doctor summary
 
+  // Notes deleted on New entry or in the Journal. Kept here because the Journal keeps its results while it is hidden.
+  const [deletedNotes, setDeletedNotes] = useState<ReadonlySet<number>>(new Set());
+
+  function noteDeleted(noteId: number) {
+    setDeletedNotes((all) => new Set(all).add(noteId));
+  }
+
   function go(to: Page) {
     if (to === "journal" && page !== "journal") setJournalVisit((n) => n + 1);
     if (to === "documents" && page !== "documents") setDocumentsVisit((n) => n + 1);
@@ -94,11 +101,11 @@ function App() {
         </div>
         {page === "new" && (
           <div className="page">
-            <NewEntryPage />
+            <NewEntryPage deleted={deletedNotes} onDeleted={noteDeleted} />
           </div>
         )}
         <div className="page" hidden={page !== "journal"}>
-          <JournalPage visit={journalVisit} />
+          <JournalPage visit={journalVisit} deleted={deletedNotes} onDeleted={noteDeleted} />
         </div>
         <div className="page" hidden={page !== "documents"}>
           <UploadPage visit={documentsVisit} />

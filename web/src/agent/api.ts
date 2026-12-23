@@ -1,6 +1,8 @@
 // Project 4 step 8: the shapes the TS API sends back, and the two calls the Agent page makes.
 // Project 4.1: the answer comes with the quotes it rests on (citations).
 
+import { failure } from "../server-message";
+
 // empty: the reply had no text and no tool call, and what happened next (fix list #11)
 export type ModelCallEvent = {
   type: "model_call";
@@ -99,6 +101,15 @@ export type ConfirmResult = {
   outcome: "ran" | "replayed" | "still_running" | "cancelled" | "left_pending" | "refused";
   details?: string | null; // a query you ran: the SQL and the rows, folded under the message
 };
+
+// A fact the user asked the agent to remember.
+export type Fact = { id: number; text: string };
+
+export async function fetchFacts(): Promise<Fact[]> {
+  const response = await fetch("/api/facts");
+  if (!response.ok) throw await failure(response, "Could not load the facts");
+  return (await response.json()).facts;
+}
 
 export const MAX_QUESTION_LENGTH = 2000; // the API rejects longer questions
 

@@ -30,6 +30,7 @@ from app.agent.chat import LEFT_PENDING, NOT_SAVED
 from app.agent.memory import CANCELLED
 from app.agent.tools import ToolRegistry
 from app.agent.conversations import Conversations
+from app.agent.facts import Fact
 from app.agent.writes import STILL_RUNNING, WriteResult
 from app.core import llm, query_log
 from app.core.model_call import ModelUnavailableError
@@ -850,3 +851,86 @@ def test_an_advice_refusal_is_logged_as_refused_and_out_of_scope() -> None:
 
     trace = traced(ADVICE)
     assert (trace.outcome, trace.scope) == ("refused", "out_of_scope")
+
+
+def test_after_a_delete_every_chat_starts_with_no_earlier_messages(monkeypatch: pytest.MonkeyPatch) -> None:
+    agent = FakeAgent()
+    use(monkeypatch, agent)
+    chats = [str(uuid.uuid4()), str(uuid.uuid4())]
+    for chat in chats:
+        ask("My knee hurts", chat)
+        memory = agent_router.conversations.get(chat).memory
+        memory.summary, memory.said_earlier, memory.warned = "About a knee.", ["My knee"], True
+    agent.histories.clear()
+    app.state.forget_chats()  # what the note and PDF delete routes call
+    for chat in chats:
+        ask("What did I say?", chat)
+        assert agent_router.conversations.get(chat).memory.warned  # the medical warning is about safety: it stays
+    assert agent.histories == [[], []]
+
+
+def test_after_a_delete_a_waiting_confirm_card_still_saves(monkeypatch: pytest.MonkeyPatch) -> None:
+    confirm = FakeConfirm(WriteResult("Saved your note.", "ran"))
+    conversation_id, key = propose(monkeypatch, confirm)
+    app.state.forget_chats()
+    assert decide(conversation_id, key).json()["outcome"] == "ran" and len(confirm.calls) == 1
+
+
+def test_after_a_delete_a_waiting_question_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[PausedRun | None] = []
+    monkeypatch.setattr(agent_router, "run_agent", asking_agent([], seen))
+    conversation_id = str(uuid.uuid4())
+    ask("How bad was it?", conversation_id)
+    app.state.forget_chats()
+    ask("My knee", conversation_id)
+    assert seen == [None, None]
+
+
+def test_a_delete_does_not_wait_for_a_busy_chat() -> None:
+    """The chat's lock is held while the model writes a summary, which can take a minute."""
+    conversation = agent_router.conversations.get("busy")
+    conversation.memory.summary = "About a knee."
+    with conversation.lock:
+        worker = threading.Thread(target=app.state.forget_chats, daemon=True)
+        worker.start()
+        worker.join(5)
+        assert not worker.is_alive()
+    assert conversation.memory.summary == ""
+
+
+def test_the_facts_route_lists_this_users_facts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(agent_router, "list_facts", lambda user_id: [Fact(4, "I am left-handed.")] if user_id == ONLY_USER else [])
+    assert client.get("/facts").json() == {"facts": [{"id": 4, "text": "I am left-handed."}]}
+
+
+def test_the_chats_forget_after_a_fact_is_deleted_and_not_after_a_404(monkeypatch: pytest.MonkeyPatch) -> None:
+    agent = FakeAgent()
+    use(monkeypatch, agent)
+    monkeypatch.setattr(agent_router, "forget_fact", lambda fact_id, user_id: fact_id == 4 and user_id == ONLY_USER)
+    chat = str(uuid.uuid4())
+    ask("I am left-handed", chat)
+    assert client.delete("/facts/5").status_code == 404
+    ask("Which hand?", chat)
+    response = client.delete("/facts/4")
+    assert response.status_code == 204 and response.content == b""
+    ask("Which hand?", chat)
+    assert len(agent.histories[1]) == 2 and agent.histories[2] == []
+
+
+@pytest.mark.parametrize("decision", ["confirm", "cancel"])
+def test_a_card_decided_after_a_delete_does_not_bring_its_question_back(decision: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    conversation_id, key = propose(monkeypatch, FakeConfirm(WriteResult("Saved your note.", "ran")))
+    app.state.forget_chats()
+    assert decide(conversation_id, key, decision).status_code == 200
+    assert agent_router.conversations.get(conversation_id).memory.context() == []
+
+
+def test_a_run_that_fails_after_a_delete_does_not_bring_its_question_back() -> None:
+    conversation = agent_router.conversations.get("waiting")
+    question = PausedRun("How bad was it?", [], 1)
+    conversation.paused = question
+    taken, turn = conversation.next_turn()
+    assert taken is question and conversation.paused is None  # taken in the same step as the new turn
+    app.state.forget_chats()
+    conversation.keep_question(question, turn)
+    assert conversation.paused is None

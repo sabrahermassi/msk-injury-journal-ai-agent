@@ -2,9 +2,11 @@
 
 import ast
 import json
+import logging
 import os
 import uuid
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,7 @@ from app.ask_notes import answer, ingest
 from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
 from app.core.users import ONLY_USER
+from app.journal.notes import body_parts, journal_notes, timeline
 from app.semantic_search.extraction.schema import Injury
 
 APP = Path(__file__).parents[1] / "app"
@@ -135,22 +138,29 @@ def test_a_note_saved_for_one_user_is_never_found_by_the_other(two_users: tuple[
 
 
 @needs_db
-def test_another_users_note_can_not_be_opened_or_changed(two_users: tuple[str, str]) -> None:
+def test_another_users_note_can_not_be_opened_changed_or_deleted(two_users: tuple[str, str]) -> None:
     ann, ben = two_users
     note_id = ingest.ingest_note("My knee hurt on the stairs.", MODEL, ann).note_id
     fields = ingest.NoteFields(body_part="ankle", severity=1, note_date=None)
     assert ingest.get_note(note_id, ben) is None and ingest.fix_fields(note_id, fields, ben) is None
+    assert not ingest.delete_note(note_id, ben)
     kept = ingest.get_note(note_id, ann)
     assert kept is not None and kept.body_part == "knee"
 
 
 @needs_db
-def test_a_fact_saved_for_one_user_is_never_recalled_for_the_other(two_users: tuple[str, str]) -> None:
+def test_a_fact_is_recalled_listed_and_deleted_only_by_its_own_user(two_users: tuple[str, str], caplog: pytest.LogCaptureFixture) -> None:
     ann, ben = two_users
     assert confirm(default_registry(ann), "rememberFact", fact="I am left-handed") == "Remembered."
     assert facts.recall_facts("Which hand do I use?", MODEL, ben) == [] and facts.list_facts(ben) == []
     (fact,) = facts.recall_facts("Which hand do I use?", MODEL, ann)
     assert fact.text == "I am left-handed" and not facts.forget_fact(fact.id, ben)
+    assert facts.list_facts(ann) == [fact]  # still there
+
+    with caplog.at_level(logging.INFO):
+        assert facts.forget_fact(fact.id, ann)
+    assert f"fact {fact.id} deleted" in caplog.text and "left-handed" not in caplog.text
+    assert facts.list_facts(ann) == [] and facts.recall_facts("Which hand do I use?", MODEL, ann) == []
 
 
 @needs_db
@@ -163,3 +173,27 @@ def test_the_same_key_from_two_users_saves_once_for_each(two_users: tuple[str, s
     with connect(with_vectors=False) as conn:
         rows = conn.execute("SELECT user_id FROM write_requests WHERE idempotency_key = %s", (key,)).fetchall()
     assert sorted(row[0] for row in rows) == sorted(two_users)
+
+
+@needs_db
+def test_a_deleted_note_is_gone_from_search_and_the_timeline_and_can_be_saved_again(
+    two_users: tuple[str, str], caplog: pytest.LogCaptureFixture
+) -> None:
+    ann, _ = two_users
+    text = "My knee hurt on the stairs."
+    note_id = ingest.ingest_note(text, MODEL, ann).note_id
+    ingest.fix_fields(note_id, ingest.NoteFields(body_part="knee", severity=4, note_date=date(2026, 4, 3)), ann)
+    search = default_registry(ann)
+    assert "stairs" in search.run("searchNotes", {"query": "knee"}) and len(timeline(ann)) == 1
+
+    with caplog.at_level(logging.INFO):
+        assert ingest.delete_note(note_id, ann)
+    assert f"note {note_id} deleted" in caplog.text and "stairs" not in caplog.text
+    with connect(with_vectors=False) as conn:
+        assert conn.execute("SELECT count(*) FROM chunks WHERE note_id = %s", (note_id,)).fetchone() == (0,)
+    assert search.run("searchNotes", {"query": "knee"}) == "No matching notes."
+    assert timeline(ann) == [] and body_parts(ann) == [] and journal_notes(ann) == [] and ingest.get_note(note_id, ann) is None
+    assert not ingest.delete_note(note_id, ann)  # already gone
+
+    again = ingest.ingest_note(text, MODEL, ann)
+    assert again.created and again.note_id != note_id

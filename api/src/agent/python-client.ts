@@ -1,6 +1,8 @@
-import { SAVE_TIMEOUT_MS } from "../config.js";
+import { READ_TIMEOUT_MS, SAVE_TIMEOUT_MS } from "../config.js";
+import { deleteInPython } from "../delete-route.js";
+import { failed } from "../python-errors.js";
 import { readEvents } from "../ask-notes/python-client.js";
-import type { AgentRequest, ConfirmRequest } from "./schemas.js";
+import { FactList, type AgentRequest, type ConfirmRequest } from "./schemas.js";
 
 const PYTHON_URL = process.env.PYTHON_URL ?? "http://localhost:8000";
 
@@ -10,6 +12,8 @@ export interface AgentClient {
   stream(request: AgentRequest, signal: AbortSignal): AsyncIterable<unknown>;
   // Python's status and JSON body: the route checks both.
   confirm(request: ConfirmRequest): Promise<{ status: number; body: unknown }>;
+  facts(): Promise<FactList>;
+  forgetFact(id: number): Promise<boolean>; // false: not this user's fact
 }
 
 export const agentClient: AgentClient = {
@@ -34,4 +38,10 @@ export const agentClient: AgentClient = {
     });
     return { status: response.status, body: await response.json() };
   },
+  async facts() {
+    const response = await fetch(`${PYTHON_URL}/facts`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    if (!response.ok) return failed(response, "/facts");
+    return FactList.parse(await response.json());
+  },
+  forgetFact: (id) => deleteInPython(PYTHON_URL, `/facts/${id}`),
 };

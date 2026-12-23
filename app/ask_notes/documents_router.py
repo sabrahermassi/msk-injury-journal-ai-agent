@@ -4,6 +4,7 @@ POST /documents                      the upload: check, read, extract the fields
 GET  /documents                      this user's documents with their 8 fields
 PUT  /documents/{id}/fields          correct the 8 fields (all required, null = unknown)
 GET  /documents/{id}/file            the saved PDF, to open at a cited page
+DELETE /documents/{id}               delete it for good, with its chunks and its file
 
 The bodies are in docs/redesign/api-reference.md. The file's name and text are never logged or put in an error.
 """
@@ -23,7 +24,9 @@ from starlette.datastructures import UploadFile
 from app.ask_notes.ingest_document import (
     Document,
     DocumentFieldValues,
+    FileNotDeleted,
     UploadResult,
+    delete_document,
     document_file,
     fix_document_fields,
     get_document,
@@ -141,6 +144,18 @@ def fix_fields_endpoint(document_id: DocumentId, request: DocumentFieldsRequest)
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     return document
+
+
+@router.delete("/documents/{document_id}", status_code=204)
+def delete_document_endpoint(document_id: DocumentId, request: Request) -> None:
+    """Delete a document for good. 404 if it isn't yours; 503 if its file can't be removed, and then nothing is deleted."""
+    try:
+        deleted = delete_document(document_id, ONLY_USER)
+    except FileNotDeleted as error:
+        raise HTTPException(status_code=503, detail="This PDF was not deleted, because its file could not be removed. Try again.") from error
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    request.app.state.forget_chats()
 
 
 @router.get("/documents/{document_id}/file")

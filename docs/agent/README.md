@@ -187,6 +187,14 @@ number found anywhere in the grounding passes, even when attached to the wrong t
   notes' own text is shown as written: the id filter only touches text the model wrote.
 - **Memory and pending writes stay on the server** (`conversations.py`), keyed by conversation id, so
   the browser can't plant fake history. The newest 50 conversations are kept; a restart forgets them.
+- **What the agent remembers** is a folded list at the bottom of the Ask page. Each fact has a Delete button, with a second click to
+  confirm; it is final. The list loads when you open it, and again after you confirm a new fact. The terminal chat has `/facts` and
+  `/forget <id>`, but its delete does not clear the web chats: it is another process.
+- **After a delete, every open web chat forgets** (`forget_chats`), whether a note, a PDF or a fact was deleted: its earlier messages, its summary and a waiting question,
+  so the agent can't repeat what was deleted. Waiting Confirm cards stay, but the question they came from is not
+  remembered when you decide, and the text on the page stays until you reload it.
+  Known limits: an answer still being written during the delete can stay in that chat's memory, and the terminal chat is
+  another process, so its memory lasts until you quit it.
 - **The confirm card** is written by code (`confirm_card`): its title, the exact text, hidden characters
   shown as codes, and the button label. Confirm sends only the key, is disabled after one click, and the
   server saves exactly what it showed. A failed save keeps the key, so Confirm again retries it. After

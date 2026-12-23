@@ -1,4 +1,4 @@
-"""Project 4 step 8: the web chat's conversations, kept in this process like the terminal chat's memory.
+"""The web chat's conversations, kept in this process like the terminal chat's memory.
 
 Each browser tab sends a conversation id. Its memory and its proposed writes live here, on the server:
 the browser never sends history or write arguments, so it can't plant fake earlier messages or change
@@ -21,7 +21,7 @@ class Proposal:
     """A write the agent proposed, waiting for the user's Confirm or Cancel."""
 
     pending: PendingWrite
-    question: str  # remembered with the outcome once the user decides
+    question: str | None  # remembered with the outcome once the user decides; None after a delete: nothing is remembered
     waiting: bool = False  # a Confirm got "still running": cancelling now must not say "Not saved."
 
 
@@ -29,9 +29,35 @@ class Proposal:
 class Conversation:
     memory: Memory = field(default_factory=Memory)
     proposals: dict[str, Proposal] = field(default_factory=dict)  # idempotency key -> proposal
-    paused: PausedRun | None = None  # the agent asked a question: the next message answers it (step 10)
+    paused: PausedRun | None = None  # the agent asked a question: the next message answers it
     turn: int = 0  # counts messages: only the newest one may store or restore a paused run
     lock: threading.Lock = field(default_factory=threading.Lock)  # Memory is not thread-safe
+    # For paused and turn. Never held during a model call, unlike `lock`, so a delete can take it at once.
+    state_lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def next_turn(self) -> tuple[PausedRun | None, int]:
+        """A new message takes the waiting question, if any, and older runs may no longer store one. In one step: a delete
+        between the two would let this run put the question back."""
+        with self.state_lock:
+            paused, self.paused = self.paused, None
+            self.turn += 1
+            return paused, self.turn
+
+    def keep_question(self, paused: PausedRun, turn: int) -> None:
+        """Wait for the answer to this question, unless a newer message or a delete came after the run started."""
+        with self.state_lock:
+            if self.turn == turn:
+                self.paused = paused
+
+    def forget(self) -> None:
+        """Drop the memory and the waiting question. Confirm cards stay, without the question they came from, and so does
+        the fact that a medical warning was shown."""
+        # A new Memory, not a cleared one: a summary still being written ends up in the old object.
+        old, self.memory = self.memory, Memory()
+        self.memory.warned |= old.warned
+        for proposal in list(self.proposals.values()):
+            proposal.question = None
+        self.next_turn()
 
 
 class Conversations:
@@ -52,3 +78,11 @@ class Conversations:
     def find(self, conversation_id: str) -> Conversation | None:
         with self.lock:
             return self.items.get(conversation_id)
+
+    def forget_memories(self) -> None:
+        """After a delete: every chat forgets its earlier messages, its summary and a waiting question, so the agent
+        can't repeat what was deleted. It takes no chat's `lock`: a delete must not wait for a summary's model call."""
+        with self.lock:
+            conversations = list(self.items.values())
+        for conversation in conversations:
+            conversation.forget()

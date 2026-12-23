@@ -1,11 +1,11 @@
 import { Router } from "express";
+import { deleteRoute } from "../delete-route.js";
 import { sendFailure } from "../python-errors.js";
 import { NoteFieldsRequest, NoteRequest } from "./schemas.js";
 import type { AskNotesClient } from "./python-client.js";
 
-// Project 2 route: GET /api/notes/:id, one full note for a citation. /api/ask/stream is gone since
-// Project 4.1: questions go through the agent.
-// Project 4.1, Journal: POST /api/notes saves a note; PUT /api/notes/:id/fields corrects its fields.
+// GET /api/notes/:id is one full note, for a citation. POST /api/notes saves a note, PUT /api/notes/:id/fields corrects its
+// fields and DELETE /api/notes/:id deletes it. Questions go through the agent.
 export function askNotesRoutes(python: AskNotesClient): Router {
   const router = Router();
 
@@ -59,6 +59,8 @@ export function askNotesRoutes(python: AskNotesClient): Router {
       sendFailure(res, error, "The notes service is not available.");
     }
   });
+
+  router.delete("/api/notes/:id", deleteRoute("note", (id) => python.remove(id)));
 
   return router;
 }

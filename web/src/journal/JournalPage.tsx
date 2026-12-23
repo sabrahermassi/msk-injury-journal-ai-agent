@@ -17,7 +17,16 @@ import "./JournalPage.css";
 // The page stays mounted while hidden. `visit` goes up each time it is shown (0 = not shown yet):
 // the chart and the dropdown reload, so a note added meanwhile shows up, and the old chart stays on
 // screen until the new data arrives.
-export default function JournalPage({ visit }: { visit: number }) {
+// `deleted`: the ids of the notes deleted on any page. A search that started before a delete can still return one.
+export default function JournalPage({
+  visit,
+  deleted,
+  onDeleted,
+}: {
+  visit: number;
+  deleted: ReadonlySet<number>;
+  onDeleted: (noteId: number) => void;
+}) {
   const [query, setQuery] = useState("");
   const [bodyParts, setBodyParts] = useState<string[]>([]);
   const [bodyPart, setBodyPart] = useState("");
@@ -25,7 +34,8 @@ export default function JournalPage({ visit }: { visit: number }) {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
-  const [notes, setNotes] = useState<JournalNote[] | null>(null); // null = nothing searched yet
+  const [found, setFound] = useState<JournalNote[] | null>(null); // null = nothing searched yet
+  const notes = found && found.filter((note) => !deleted.has(note.id));
   const [documents, setDocuments] = useState<SavedDocument[]>([]); // every saved document, loaded when the page is shown
   const [documentFilters, setDocumentFilters] = useState<JournalFilters | null>(null); // filters of the search last submitted; null = documents are left out of it
   const [documentsError, setDocumentsError] = useState("");
@@ -47,9 +57,9 @@ export default function JournalPage({ visit }: { visit: number }) {
   function load(text: string, filters: JournalFilters): Promise<void> {
     const thisRequest = ++latest.current;
     return fetchNotes(text, filters)
-      .then((found) => {
+      .then((answer) => {
         if (thisRequest !== latest.current) return;
-        setNotes(found);
+        setFound(answer);
         setSearches((n) => n + 1);
       })
       .catch((failure: unknown) => {
@@ -99,6 +109,12 @@ export default function JournalPage({ visit }: { visit: number }) {
       loadDocuments();
     }
   }, [visit]);
+
+  // A deleted note leaves the results, the chart and the dropdown.
+  function handleDeleted(noteId: number) {
+    onDeleted(noteId);
+    loadBodyParts();
+  }
 
   // The dropdown lists the body parts of the notes and of the documents.
   const allBodyParts = useMemo(
@@ -163,7 +179,7 @@ export default function JournalPage({ visit }: { visit: number }) {
         <p>See how you've been feeling, then search your notes. Type something to find the notes about it, best match first, or pick a filter for the newest notes that pass it. Body part also finds longer names, so knee finds right knee.</p>
       </header>
 
-      <Timeline version={visit} />
+      <Timeline version={visit === 0 ? 0 : visit + deleted.size} />
 
       <h2 className="section-title">Search your notes</h2>
 
@@ -230,10 +246,10 @@ export default function JournalPage({ visit }: { visit: number }) {
         <>
           <p className="result-count">
             {notes.length} {notes.length === 1 ? "note" : "notes"}
-            {notes.length === 50 ? " (the first 50)" : ""}
+            {found?.length === 50 ? " (the first 50)" : ""}
             {shownDocuments.length > 0 && `, ${shownDocuments.length} ${shownDocuments.length === 1 ? "document" : "documents"}`}
           </p>
-          <NoteList key={searches} notes={notes} documents={shownDocuments} step={10} />
+          <NoteList key={searches} notes={notes} documents={shownDocuments} step={10} onDeleted={handleDeleted} />
         </>
       )}
       {notes !== null && typedSearch && documents.length > 0 && (

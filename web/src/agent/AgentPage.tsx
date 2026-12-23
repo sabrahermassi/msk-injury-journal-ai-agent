@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { fetchNote, type Note } from "../ask-notes/api";
+import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
 import { documentFileUrl } from "../documents/api";
 import { messageFor } from "../server-message";
 import {
@@ -20,6 +20,7 @@ import {
   type ToolEvent,
   type TraceEvent,
 } from "./api";
+import Facts from "./Facts";
 import "./AgentPage.css";
 
 type Step = ModelCallEvent | ToolEvent | CheckEvent | RouteEvent;
@@ -112,6 +113,7 @@ export default function AgentPage() {
   const [running, setRunning] = useState(false);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [opening, setOpening] = useState<number | null>(null); // the turn whose quote is loading
+  const [factsSaved, setFactsSaved] = useState(0); // goes up when a fact is saved: the list below loads again
   const controller = useRef<AbortController | null>(null);
   const lookup = useRef(0); // number of the latest citation click: older lookups are ignored
 
@@ -124,7 +126,11 @@ export default function AgentPage() {
       const note = await fetchNote(citation.note_id);
       if (thisLookup === lookup.current) setOpened({ turn, note, citation }); // still the latest click
     } catch (failure) {
-      if (thisLookup === lookup.current) update(turn, { error: messageFor(failure, "Could not load that note. Is the AI service running?") });
+      const error =
+        failure instanceof NoteNotFound
+          ? "This note was not found. It may have been deleted."
+          : messageFor(failure, "Could not load that note. Is the AI service running?");
+      if (thisLookup === lookup.current) update(turn, { error });
     } finally {
       if (thisLookup === lookup.current) setOpening(null);
     }
@@ -197,6 +203,7 @@ export default function AgentPage() {
         outcome: result.outcome,
         decided: result.outcome !== "still_running",
       });
+      if (tool === "rememberFact" && (result.outcome === "ran" || result.outcome === "replayed")) setFactsSaved((n) => n + 1);
     } catch (error) {
       // Failed: nothing was saved and the server kept the key, so Confirm again retries it, never twice. Unsure: see UnsureDecision.
       // A retry that fails says nothing about the first Confirm, which may have saved: the "Not sure" stays.
@@ -375,6 +382,8 @@ export default function AgentPage() {
           Ask
         </button>
       </form>
+
+      <Facts version={factsSaved} />
     </main>
   );
 }

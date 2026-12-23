@@ -25,6 +25,9 @@ function fakePython(): Fake {
       fixed.push([id, fields]);
       return id === 5 ? { ...NOTE, ...fields } : null;
     },
+    async remove(id) {
+      return id === 5;
+    },
   };
 }
 
@@ -40,6 +43,15 @@ describe("Notes API", () => {
     expect((await request(app(python)).get("/api/notes/5")).body).toEqual(NOTE);
     expect((await request(app(python)).get("/api/notes/6")).status).toBe(404);
     expect((await request(app(python)).get("/api/notes/abc")).status).toBe(400);
+  });
+
+  it("deletes a note with 204, 404 for an unknown one, 400 for a bad id", async () => {
+    const python = fakePython();
+    expect((await request(app(python)).delete("/api/notes/5")).status).toBe(204);
+    const unknown = await request(app(python)).delete("/api/notes/6");
+    expect(unknown.status).toBe(404);
+    expect(unknown.body).toEqual({ error: "Note not found." });
+    expect((await request(app(python)).delete("/api/notes/abc")).status).toBe(400);
   });
 
   it("saves a note exactly as typed", async () => {

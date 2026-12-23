@@ -1,6 +1,7 @@
 import { Router, type Response as ExpressResponse } from "express";
 import { Readable } from "node:stream";
 import { MAX_UPLOAD_BYTES } from "../config.js";
+import { deleteRoute } from "../delete-route.js";
 import { ranOutOfTime, sendFailure } from "../python-errors.js";
 import { FieldTooLong, UploadRefused, type DocumentsClient } from "./python-client.js";
 import { DocumentFieldsRequest, REFUSALS, type RefusalCode } from "./schemas.js";
@@ -27,7 +28,7 @@ function badUpload(res: ExpressResponse): void {
 
 const startsLikePdf = (bytes: Uint8Array) => PDF_START.every((byte, index) => bytes[index] === byte);
 
-// Project 4.2, Medical PDFs: /api/documents (upload, list), /api/documents/:id/fields and /api/documents/:id/file.
+// Project 4.2, Medical PDFs: /api/documents (upload, list), /api/documents/:id (delete), /api/documents/:id/fields and /api/documents/:id/file.
 export function documentsRoutes(python: DocumentsClient): Router {
   const router = Router();
 
@@ -137,6 +138,8 @@ export function documentsRoutes(python: DocumentsClient): Router {
       sendFailure(res, error, NOT_AVAILABLE);
     }
   });
+
+  router.delete("/api/documents/:id", deleteRoute("document", (id) => python.remove(id)));
 
   router.get("/api/documents/:id/file", async (req, res) => {
     const id = Number(req.params.id);

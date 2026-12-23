@@ -1,13 +1,14 @@
 import { Router, type Response } from "express";
 import { AgentEvent, AgentRequest, ConfirmRequest, ConfirmResult } from "./schemas.js";
-import { PythonError, ranOutOfTime, TOO_SLOW } from "../python-errors.js";
+import { deleteRoute } from "../delete-route.js";
+import { PythonError, ranOutOfTime, sendFailure, TOO_SLOW } from "../python-errors.js";
 import type { AgentClient } from "./python-client.js";
 
 function send(res: Response, event: AgentEvent): void {
   res.write(`data: ${JSON.stringify(event)}\n\n`);
 }
 
-// Project 4 routes: /api/agent/stream (the live trace) and /api/agent/confirm.
+// /api/agent/stream (the live trace), /api/agent/confirm, and /api/facts (list and delete what the agent remembers).
 export function agentRoutes(python: AgentClient): Router {
   const router = Router();
 
@@ -75,6 +76,16 @@ export function agentRoutes(python: AgentClient): Router {
       res.status(502).json({ error: "The AI service is not available." });
     }
   });
+
+  router.get("/api/facts", async (_req, res) => {
+    try {
+      res.json(await python.facts());
+    } catch (error) {
+      sendFailure(res, error, "The AI service is not available.");
+    }
+  });
+
+  router.delete("/api/facts/:id", deleteRoute("fact", (id) => python.forgetFact(id)));
 
   return router;
 }

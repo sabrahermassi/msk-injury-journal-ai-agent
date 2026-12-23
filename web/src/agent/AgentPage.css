@@ -314,6 +314,45 @@ mark {
   border-radius: 8px;
 }
 
+/* What the agent remembers, folded under the ask box. */
+.facts {
+  margin-top: 28px;
+  font-size: 14px;
+}
+
+.facts summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.facts ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+}
+
+.facts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.facts li:first-child {
+  border-top: none;
+}
+
+.fact-text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* The ask box under the chat. */
 main > form.search-row {
   margin-top: 8px;
@@ -327,6 +366,15 @@ main > form.search-row {
   .answer,
   .note {
     max-width: 100%;
+  }
+
+  .facts li {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .fact-text {
+    flex: 1 1 auto;
   }
 }
 
