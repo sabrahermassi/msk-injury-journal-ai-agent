@@ -128,7 +128,7 @@ def check_writer_limited(conn: psycopg.Connection, user: str) -> None:
 
 
 def setup_reader(conn: psycopg.Connection) -> str | None:
-    """The read-only user askDatabase runs as (step 9), from READER_DATABASE_URL in .env.
+    """The read-only user askDatabase runs as, from READER_DATABASE_URL in .env.
 
     It can log in and read the journal view. Nothing else: no table, no write, and every transaction
     is read-only with a time limit. Returns its name, or None when READER_DATABASE_URL is not set.
@@ -179,7 +179,7 @@ def check_reader_isolated(conn: psycopg.Connection, user: str) -> None:
 
 def main() -> None:
     setup_db()
-    print("Database ready: tables notes, chunks, query_log, write_requests and memory_facts, view journal.")
+    print("Database ready: tables notes, documents, chunks, query_log, write_requests and memory_facts, view journal.")
     if not os.environ.get("ADMIN_DATABASE_URL"):  # noqa: TID251 - may be unset
         print("ADMIN_DATABASE_URL is not set: no writer user, so the service still runs as DATABASE_URL's user, "
               "which can also change the schema. Set it to the admin user and DATABASE_URL to a new writer user.")
