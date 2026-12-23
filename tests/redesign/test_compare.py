@@ -148,7 +148,7 @@ def test_a_crash_is_a_wrong_answer_and_the_report_adds_up() -> None:
 
 
 @pytest.mark.parametrize(("argv", "user"), [([], "synthetic"), (["--user", "synthetic-truth"], "synthetic-truth")])
-def test_main_reads_the_chosen_users_notes(monkeypatch: pytest.MonkeyPatch, argv: list[str], user: str) -> None:
+def test_main_reads_the_chosen_users_notes(eval_database: None, monkeypatch: pytest.MonkeyPatch, argv: list[str], user: str) -> None:
     asked: list[str] = []
 
     def no_notes(user_id: str = "synthetic") -> list[str]:

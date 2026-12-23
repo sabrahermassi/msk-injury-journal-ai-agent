@@ -174,7 +174,7 @@ def test_load_saved_and_delete_all_touch_only_the_synthetic_users(monkeypatch: p
     ("argv", "branch"), [([], "save"), (["--check"], "check"), (["--delete"], "delete"), (["--truth"], "truth")]
 )
 def test_main_runs_one_branch(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str], branch: str
+    eval_database: None, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str], branch: str
 ) -> None:
     ran: list[str] = []
     note = make("x", A_TEXT, "2021-01-04", "left knee", 3)
@@ -215,7 +215,7 @@ def test_save_truth_writes_the_true_fields_under_its_own_user(monkeypatch: pytes
     }
 
 
-def test_check_reads_the_user_it_is_given(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_check_reads_the_user_it_is_given(eval_database: None, monkeypatch: pytest.MonkeyPatch) -> None:
     """The golden set's notes belong to demo: --check --user demo compares those."""
     users: list[str] = []
 

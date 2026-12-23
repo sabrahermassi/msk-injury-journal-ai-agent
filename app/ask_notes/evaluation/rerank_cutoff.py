@@ -10,7 +10,7 @@ is the best score of its top 5: the cutoff refuses it when that is under the cut
 Rule (the same as Project 1): the highest cutoff that keeps every good question that was found.
 
 Needs: DATABASE_URL on a database that ends in _eval, the test notes saved (python -m app.rag_evals.load_notes), Ollama, MiniLM.
-Run: uv run --env-file .env python -m app.ask_notes.evaluation.rerank_cutoff
+Run: uv run --env-file .env.eval python -m app.ask_notes.evaluation.rerank_cutoff
 """
 
 import json
@@ -21,10 +21,11 @@ from functools import partial
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
 from app.ask_notes.evaluation.chunk_size import answerable_questions, caching, score
-from app.ask_notes.evaluation.pdf_search import DEPTH, MODEL, as_ranking, delete_documents, load_documents, require_eval_database
+from app.ask_notes.evaluation.pdf_search import DEPTH, MODEL, as_ranking, delete_documents, load_documents
 from app.ask_notes.evaluation.table_chunks import DOCUMENTS, RESULTS, TOP, DocumentQuestion
 from app.ask_notes.exact_path import with_exact_filters
 from app.ask_notes.retrieve import RetrievedChunk
+from app.core.database_guard import require_eval_database
 from app.core.embed import embed_documents
 from app.core.env import require_env
 from app.rag_evals.golden import load_golden, load_notes

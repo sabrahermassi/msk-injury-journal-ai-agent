@@ -8,9 +8,9 @@ too strict also drops right ones. This measures both sides for thresholds 0.2 to
 
 Each question is searched once; every threshold is then applied to the same ranked list.
 Needs Postgres with the test notes saved, and Ollama.
-Run: uv run --env-file .env python -m app.rag_evals.threshold --mode vector
+Run: uv run --env-file .env.eval python -m app.rag_evals.threshold --mode vector
 MiniLM scores are not 0 to 1, so give its thresholds yourself:
-     uv run --env-file .env python -m app.rag_evals.threshold --mode weighted-0.7+minilm --thresholds -9 -7 -5 -3 -1 0 1 3
+     uv run --env-file .env.eval python -m app.rag_evals.threshold --mode weighted-0.7+minilm --thresholds -9 -7 -5 -3 -1 0 1 3
 """
 
 import argparse
@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.ask_notes.retrieve import RetrievedChunk
+from app.core.database_guard import require_eval_database
 from app.core.env import require_env
 from app.rag_evals.golden import GoldenCase, load_golden, load_notes
 from app.rag_evals.harness import resolve_note_ids
@@ -84,6 +85,7 @@ def main() -> None:
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--thresholds", type=float, nargs="+", default=THRESHOLDS, help="minimum scores to try")
     args = parser.parse_args()
+    require_eval_database()
 
     retriever = make_retriever(args.mode, require_env("EMBED_MODEL"))
     note_ids = resolve_note_ids(load_notes())

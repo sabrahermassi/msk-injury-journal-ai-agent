@@ -5,16 +5,16 @@ Each note keeps its truth (date, body part, injury, pain level), so later evals 
 They are fake, so unlike your real notes they are safe to commit and to share.
 
 Save them (needs Postgres and Ollama; saving again changes nothing):
-    uv run --env-file .env python -m app.redesign.synthetic
+    uv run --env-file .env.eval python -m app.redesign.synthetic
 Check what extraction saved against the truth (prints fake values, never anything of yours):
-    uv run --env-file .env python -m app.redesign.synthetic --check
+    uv run --env-file .env.eval python -m app.redesign.synthetic --check
 The golden set's notes (user demo, in the _eval database):
     uv run --env-file .env.eval python -m app.redesign.synthetic --check --user demo
 Save them a second time with their TRUE fields, under the user "synthetic-truth" (no models, a few seconds).
 This is extraction at its best: SQL on these rows shows how far fixing extraction can take SQL.
-    uv run --env-file .env python -m app.redesign.synthetic --truth
+    uv run --env-file .env.eval python -m app.redesign.synthetic --truth
 Delete them all, both users (your real notes are not touched):
-    uv run --env-file .env python -m app.redesign.synthetic --delete
+    uv run --env-file .env.eval python -m app.redesign.synthetic --delete
 """
 
 import argparse
@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 
 from app.ask_notes.ingest import content_hash, ingest_note
 from app.ask_notes.setup_db import setup_db
+from app.core.database_guard import require_eval_database
 from app.core.db import connect
 from app.core.env import require_env
 
@@ -189,6 +190,7 @@ def main() -> None:
     parser.add_argument("--user", default=SYNTHETIC_USER,
                         help="with --check: whose saved notes to compare (the golden set: demo)")
     args = parser.parse_args()
+    require_eval_database()
     if args.delete:
         print(f"Deleted {delete_all()} synthetic notes.")
         return

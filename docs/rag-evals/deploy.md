@@ -11,8 +11,8 @@ The comparison page (`app/rag_evals/ui.py`) goes online on Streamlit Community C
 ## 1. Make the real results (on your machine)
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
-uv run --env-file .env python -m app.rag_evals.judge --mode bm25 --judge-model qwen2.5:3b --limit 20   # and vector, hybrid, weighted-0.7+minilm
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
+uv run --env-file .env.eval python -m app.rag_evals.judge --mode bm25 --judge-model qwen2.5:3b --limit 20   # and vector, hybrid, weighted-0.7+minilm
 uv run python -m app.rag_evals.chart --results final                      # saves docs/rag-evals/results.png
 uv run streamlit run app/rag_evals/ui.py                                  # check it looks right
 ```

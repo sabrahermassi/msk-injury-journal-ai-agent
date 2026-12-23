@@ -18,7 +18,7 @@ fewer characters shown; a tie keeps the first way in the list, so a more complex
 `ingest()` is not built yet, so the loader here is only for this evaluation. It needs a database whose name ends in `_eval`
 and touches only the synthetic user below, whose rows it deletes before and after. It never reads real notes.
 
-Run once with real models: uv run --env-file .env python -m app.ask_notes.evaluation.pdf_search
+Run once with real models: uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_search
 """
 
 import hashlib
@@ -27,8 +27,6 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from functools import partial
-
-from psycopg.conninfo import conninfo_to_dict
 
 from app.ask_notes.evaluation.chunk_size import answerable_questions, caching, score
 from app.ask_notes.evaluation.pdf_prefix import load_fields
@@ -39,9 +37,9 @@ from app.ask_notes.pdf_chunker import MAX_CHARS, OVERLAP, PdfChunk, chunk_pdf
 from app.ask_notes.pdf_fields import DocumentFields
 from app.ask_notes.pdf_prefix import texts_to_embed
 from app.ask_notes.retrieve import RetrievedChunk
+from app.core.database_guard import require_eval_database
 from app.core.db import connect
 from app.core.embed import embed_documents
-from app.core.env import require_env
 from app.rag_evals.metrics import summarize
 from app.rag_evals.retrievers import Retriever, make_retriever
 from app.semantic_search.search import SearchFilters
@@ -75,13 +73,6 @@ class Row:
     mrr: float
     chars_shown: float  # characters of the top 5, averaged over the questions
     ranks: dict[str, int | None]  # per question: place of the first relevant chunk, None if not in the first DEPTH
-
-
-def require_eval_database() -> None:
-    """Stop before touching anything unless DATABASE_URL names a database that ends in _eval."""
-    name = str(conninfo_to_dict(require_env("DATABASE_URL")).get("dbname") or "")  # the name psycopg connects to, ?dbname= included
-    if not name.endswith("_eval"):
-        raise SystemExit("This evaluation saves synthetic PDFs: DATABASE_URL must name a database that ends in _eval.")
 
 
 def parse_date(value: str | None) -> date | None:
