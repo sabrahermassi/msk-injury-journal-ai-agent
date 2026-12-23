@@ -20,6 +20,10 @@ class ModelUnavailableError(Exception):
     """Ollama is down, unreachable or too slow, even after one retry."""
 
 
+class ModelMissingError(ModelUnavailableError):
+    """The model is not pulled. Its own type, because waiting or another try can't help: only the user can fix it."""
+
+
 def pause(seconds: float) -> None:
     """Wait before the retry. Its own function, so tests can replace it and run instantly."""
     time.sleep(seconds)
@@ -28,18 +32,25 @@ def pause(seconds: float) -> None:
 def is_temporary(error: Exception) -> bool:
     """Worth retrying: the model timed out, can't be reached, or had a server error (5xx).
 
-    Not worth retrying: our own mistakes, like a model name that doesn't exist (404).
+    Not worth retrying: our own mistakes, and a model that is not pulled (404).
     """
     if isinstance(error, (httpx.TimeoutException, httpx.TransportError, ConnectionError)):
         return True
     return isinstance(error, ResponseError) and error.status_code >= 500
 
 
-def call_model(call: Callable[[], T], what: str) -> T:
-    """Run one model call. If it fails for a temporary reason, wait and try once more."""
+def check_installed(error: Exception, what: str, model: str) -> None:
+    """Ollama answers 404 for a model that is not pulled: say so, and how to fix it."""
+    if isinstance(error, ResponseError) and error.status_code == 404:
+        raise ModelMissingError(f"The {what} model is not installed. Run: ollama pull {model}") from error
+
+
+def call_model(call: Callable[[], T], what: str, model: str) -> T:
+    """Run one call to `model`. If it fails for a temporary reason, wait and try once more."""
     try:
         return call()
     except Exception as error:
+        check_installed(error, what, model)
         if not is_temporary(error):
             raise
         logger.warning("%s call failed (%s), retrying once", what, type(error).__name__)
@@ -47,6 +58,7 @@ def call_model(call: Callable[[], T], what: str) -> T:
     try:
         return call()
     except Exception as error:
+        check_installed(error, what, model)
         if not is_temporary(error):
             raise
         raise ModelUnavailableError(f"The {what} model is not responding. Is Ollama running?") from error

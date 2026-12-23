@@ -1,3 +1,4 @@
+import { READ_TIMEOUT_MS, SAVE_TIMEOUT_MS } from "../config.js";
 import { failed } from "../python-errors.js";
 import { IngestResult, Note, type NoteFieldsRequest, type NoteRequest } from "./schemas.js";
 
@@ -32,7 +33,7 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
 
 export const askNotesClient: AskNotesClient = {
   async note(id) {
-    const response = await fetch(`${PYTHON_URL}/notes/${id}`);
+    const response = await fetch(`${PYTHON_URL}/notes/${id}`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
     if (response.status === 404) return null;
     if (!response.ok) return failed(response, `/notes/${id}`);
     return Note.parse(await response.json()); // check Python's answer too
@@ -42,6 +43,7 @@ export const askNotesClient: AskNotesClient = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
     });
     if (!response.ok) return failed(response, "/notes");
     return IngestResult.parse(await response.json());
@@ -51,6 +53,7 @@ export const askNotesClient: AskNotesClient = {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(fields),
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     });
     if (response.status === 404) return null;
     if (!response.ok) return failed(response, `/notes/${id}/fields`);

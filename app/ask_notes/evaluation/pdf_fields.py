@@ -29,7 +29,7 @@ from app.ask_notes.pdf_check import check_pdf
 from app.ask_notes.pdf_chunker import chunk_pdf
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed, check_document_fields, extract_fields, reading_text, squash
 from app.core.env import require_env
-from app.core.model_call import ModelUnavailableError
+from app.core.model_call import ModelMissingError, ModelUnavailableError
 
 FIELDS = ("doc_date", "doctor", "clinic", "diagnosis", "medications", "follow_ups", "body_part", "doc_type")
 LIST_FIELDS = ("medications", "follow_ups")
@@ -147,6 +147,8 @@ def measure(reading: Reading, documents: dict[str, bytes], gold: dict[str, Gold]
         one_started = time.time()
         try:
             raw = extract_fields(text, model)
+        except ModelMissingError:  # it would fail every PDF: a setup mistake, never a score
+            raise
         except (FieldsFailed, ModelUnavailableError) as error:  # either way nothing was read: every field null, a miss, never a guess
             (failed if isinstance(error, FieldsFailed) else timed_out).append(name)
             raw = DocumentFields(**dict.fromkeys(FIELDS))
@@ -159,6 +161,8 @@ def measure(reading: Reading, documents: dict[str, bytes], gold: dict[str, Gold]
             plain = without_hidden_line(text)
             try:
                 hidden_same = check_document_fields(plain, extract_fields(plain, model)) == checked
+            except ModelMissingError:
+                raise
             except (FieldsFailed, ModelUnavailableError):  # no second answer to compare: nothing is claimed, and the run goes on
                 hidden_same = None
     seconds = time.time() - started

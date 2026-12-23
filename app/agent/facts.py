@@ -58,7 +58,7 @@ def save_fact(text: str, embed_model: str, user_id: str) -> tuple[int, bool]:
 
 def recall_facts(question: str, embed_model: str, user_id: str, top_k: int = RECALL_TOP_K) -> list[Fact]:
     """The top_k facts closest in meaning to the question, best first. One embedding call."""
-    with connect() as conn:
+    with connect(read_limits=True) as conn:
         has_any = conn.execute(
             "SELECT 1 FROM memory_facts WHERE user_id = %s AND embed_model = %s LIMIT 1", (user_id, embed_model)
         ).fetchone()
@@ -74,7 +74,7 @@ def recall_facts(question: str, embed_model: str, user_id: str, top_k: int = REC
 
 
 def list_facts(user_id: str) -> list[Fact]:
-    with connect() as conn:
+    with connect(read_limits=True) as conn:
         rows = conn.execute("SELECT id, fact FROM memory_facts WHERE user_id = %s ORDER BY id", (user_id,)).fetchall()
     return [Fact(int(row[0]), row[1]) for row in rows]
 
