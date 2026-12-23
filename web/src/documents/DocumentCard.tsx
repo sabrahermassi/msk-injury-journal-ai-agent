@@ -68,7 +68,8 @@ export default function DocumentCard({
               Check fields
             </button>
           )}
-          {!editing && <DeleteButton url={`/api/documents/${document.id}`} what="PDF" onDeleted={onDeleted} />}
+          {/* Also while editing: hiding it would lose the message of a delete that fails. */}
+          <DeleteButton url={`/api/documents/${document.id}`} what="PDF" onDeleted={onDeleted} />
         </div>
       </div>
 

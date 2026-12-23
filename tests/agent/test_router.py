@@ -915,3 +915,19 @@ def test_the_chats_forget_after_a_fact_is_deleted_and_not_after_a_404(monkeypatc
     assert response.status_code == 204 and response.content == b""
     ask("Which hand?", chat)
     assert len(agent.histories[1]) == 2 and agent.histories[2] == []
+
+
+@pytest.mark.parametrize("decision", ["confirm", "cancel"])
+def test_a_card_decided_after_a_delete_does_not_bring_its_question_back(decision: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    conversation_id, key = propose(monkeypatch, FakeConfirm(WriteResult("Saved your note.", "ran")))
+    app.state.forget_chats()
+    assert decide(conversation_id, key, decision).status_code == 200
+    assert agent_router.conversations.get(conversation_id).memory.context() == []
+
+
+def test_a_run_that_fails_after_a_delete_does_not_bring_its_question_back() -> None:
+    conversation = agent_router.conversations.get("waiting")
+    turn = conversation.next_turn()
+    app.state.forget_chats()
+    conversation.keep_question(PausedRun("How bad was it?", [], 1), turn)
+    assert conversation.paused is None

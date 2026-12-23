@@ -191,7 +191,8 @@ number found anywhere in the grounding passes, even when attached to the wrong t
   confirm; it is final. The list loads when you open it, and again after you confirm a new fact. The terminal chat has `/facts` and
   `/forget <id>`, but its delete does not clear the web chats: it is another process.
 - **After a delete, every open web chat forgets** (`forget_chats`), whether a note, a PDF or a fact was deleted: its earlier messages, its summary and a waiting question,
-  so the agent can't repeat what was deleted. Waiting Confirm cards stay, and the text on the page stays until you reload it.
+  so the agent can't repeat what was deleted. Waiting Confirm cards stay, but the question they came from is not
+  remembered when you decide, and the text on the page stays until you reload it.
   Known limits: an answer still being written during the delete can stay in that chat's memory, and the terminal chat is
   another process, so its memory lasts until you quit it.
 - **The confirm card** is written by code (`confirm_card`): its title, the exact text, hidden characters

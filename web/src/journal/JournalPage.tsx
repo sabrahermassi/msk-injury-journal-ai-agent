@@ -17,7 +17,16 @@ import "./JournalPage.css";
 // The page stays mounted while hidden. `visit` goes up each time it is shown (0 = not shown yet):
 // the chart and the dropdown reload, so a note added meanwhile shows up, and the old chart stays on
 // screen until the new data arrives.
-export default function JournalPage({ visit }: { visit: number }) {
+// `deleted`: the ids of the notes deleted on any page. A search that started before a delete can still return one.
+export default function JournalPage({
+  visit,
+  deleted,
+  onDeleted,
+}: {
+  visit: number;
+  deleted: ReadonlySet<number>;
+  onDeleted: (noteId: number) => void;
+}) {
   const [query, setQuery] = useState("");
   const [bodyParts, setBodyParts] = useState<string[]>([]);
   const [bodyPart, setBodyPart] = useState("");
@@ -26,7 +35,6 @@ export default function JournalPage({ visit }: { visit: number }) {
   const [dateTo, setDateTo] = useState("");
 
   const [found, setFound] = useState<JournalNote[] | null>(null); // null = nothing searched yet
-  const [deleted, setDeleted] = useState<ReadonlySet<number>>(new Set()); // ids: a search that started before the delete can still return one
   const notes = found && found.filter((note) => !deleted.has(note.id));
   const [documents, setDocuments] = useState<SavedDocument[]>([]); // every saved document, loaded when the page is shown
   const [documentFilters, setDocumentFilters] = useState<JournalFilters | null>(null); // filters of the search last submitted; null = documents are left out of it
@@ -104,7 +112,7 @@ export default function JournalPage({ visit }: { visit: number }) {
 
   // A deleted note leaves the results, the chart and the dropdown.
   function handleDeleted(noteId: number) {
-    setDeleted((all) => new Set(all).add(noteId));
+    onDeleted(noteId);
     loadBodyParts();
   }
 
@@ -171,7 +179,7 @@ export default function JournalPage({ visit }: { visit: number }) {
         <p>See how you've been feeling, then search your notes. Type something to find the notes about it, best match first, or pick a filter for the newest notes that pass it. Body part also finds longer names, so knee finds right knee.</p>
       </header>
 
-      <Timeline version={visit + deleted.size} />
+      <Timeline version={visit === 0 ? 0 : visit + deleted.size} />
 
       <h2 className="section-title">Search your notes</h2>
 

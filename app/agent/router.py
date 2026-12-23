@@ -157,16 +157,13 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
     crisis = crisis_result(question)
     if crisis is not None:
         with conversation.lock:
-            conversation.paused = None  # a pending question is dropped: this needs help now
-            conversation.turn += 1
+            conversation.next_turn()  # a pending question is dropped: this needs help now
             # Not kept in memory: these words never reach the model, not even in a later question's history.
         return crisis
     level = emergency_level(question)
     with conversation.lock:
         paused = still_waiting(conversation.paused, question)
-        conversation.paused = None
-        conversation.turn += 1
-        turn = conversation.turn  # a newer message in this conversation makes this one stale
+        turn = conversation.next_turn()  # a newer message in this conversation makes this one stale
         conversation.memory.warned |= level == "medical"
         warned = conversation.memory.warned
         history = [] if paused else conversation.memory.context(recall(question, user_id))
@@ -194,19 +191,14 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
             remembered = with_sources(remembered, result.citations)
     except Exception:
         if paused is not None:  # the run failed, not the user: keep the question so a retry still answers it
-            with conversation.lock:
-                if conversation.turn == turn:  # no newer message has started since this one
-                    conversation.paused = paused
+            conversation.keep_question(paused, turn)
         raise
     if paused is not None and result.paused is None and result.stop_reason == "time_budget":
         # the reply ran out of time, not the user: keep the question so "Ask again" still answers it
-        with conversation.lock:
-            if conversation.turn == turn:
-                conversation.paused = paused
+        conversation.keep_question(paused, turn)
     if result.paused is not None:
+        conversation.keep_question(result.paused, turn)  # an older run never overwrites a newer one's question
         with conversation.lock:
-            if conversation.turn == turn:  # an older run must not overwrite a newer one's question
-                conversation.paused = result.paused
             conversation.memory.add(question, remembered)
     elif result.pending is not None:
         conversation.proposals[result.pending.key] = Proposal(result.pending, question)
@@ -340,7 +332,7 @@ def finish(conversation: Conversation, key: str, proposal: Proposal, message: st
            outcome: Literal["ran", "replayed", "cancelled", "left_pending", "refused"],
            details: str | None = None) -> ConfirmResult:
     """The user decided: forget the proposal and remember the real outcome, like the terminal chat."""
-    if conversation.proposals.pop(key, None) is not None:  # a double click only remembers it once
+    if conversation.proposals.pop(key, None) is not None and proposal.question is not None:  # a double click only remembers it once
         with conversation.lock:
             # memory keeps the SQL and the columns too: "3 · 8" alone loses which average is which
             kept = CANCELLED if outcome == "cancelled" else f"{message}\n{details}" if details else message

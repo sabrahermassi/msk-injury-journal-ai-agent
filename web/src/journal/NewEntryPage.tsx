@@ -8,10 +8,9 @@ import "./JournalPage.css";
 
 // Project 4.1: New entry. Write a note, check its fields, and see the latest notes below (a few at a time).
 // The chart and searching live on the Journal page.
-export default function NewEntryPage() {
+export default function NewEntryPage({ deleted, onDeleted }: { deleted: ReadonlySet<number>; onDeleted: (noteId: number) => void }) {
   const [version, setVersion] = useState(0); // goes up when a note is added or fixed: the list reloads
   const [recent, setRecent] = useState<JournalNote[] | null>(null);
-  const [deleted, setDeleted] = useState<ReadonlySet<number>>(new Set()); // ids of the notes deleted here
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0); // "Try again" adds one, and so does a delete: an older note takes the free place
 
@@ -40,7 +39,7 @@ export default function NewEntryPage() {
   }, []);
 
   function handleDeleted(noteId: number) {
-    setDeleted((all) => new Set(all).add(noteId));
+    onDeleted(noteId);
     setAttempt((n) => n + 1);
   }
 

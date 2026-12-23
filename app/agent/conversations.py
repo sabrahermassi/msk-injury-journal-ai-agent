@@ -21,7 +21,7 @@ class Proposal:
     """A write the agent proposed, waiting for the user's Confirm or Cancel."""
 
     pending: PendingWrite
-    question: str  # remembered with the outcome once the user decides
+    question: str | None  # remembered with the outcome once the user decides; None after a delete: nothing is remembered
     waiting: bool = False  # a Confirm got "still running": cancelling now must not say "Not saved."
 
 
@@ -32,6 +32,31 @@ class Conversation:
     paused: PausedRun | None = None  # the agent asked a question: the next message answers it
     turn: int = 0  # counts messages: only the newest one may store or restore a paused run
     lock: threading.Lock = field(default_factory=threading.Lock)  # Memory is not thread-safe
+    # For paused and turn. Never held during a model call, unlike `lock`, so a delete can take it at once.
+    state_lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def next_turn(self) -> int:
+        """A new message: it drops the waiting question, and older runs may no longer store one."""
+        with self.state_lock:
+            self.paused = None
+            self.turn += 1
+            return self.turn
+
+    def keep_question(self, paused: PausedRun, turn: int) -> None:
+        """Wait for the answer to this question, unless a newer message or a delete came after the run started."""
+        with self.state_lock:
+            if self.turn == turn:
+                self.paused = paused
+
+    def forget(self) -> None:
+        """Drop the memory and the waiting question. Confirm cards stay, without the question they came from, and so does
+        the fact that a medical warning was shown."""
+        # A new Memory, not a cleared one: a summary still being written ends up in the old object.
+        old, self.memory = self.memory, Memory()
+        self.memory.warned |= old.warned
+        for proposal in list(self.proposals.values()):
+            proposal.question = None
+        self.next_turn()
 
 
 class Conversations:
@@ -55,13 +80,8 @@ class Conversations:
 
     def forget_memories(self) -> None:
         """After a delete: every chat forgets its earlier messages, its summary and a waiting question, so the agent
-        can't repeat what was deleted. Waiting Confirm cards stay, and so does the fact that a medical warning was shown."""
+        can't repeat what was deleted. It takes no chat's `lock`: a delete must not wait for a summary's model call."""
         with self.lock:
             conversations = list(self.items.values())
         for conversation in conversations:
-            # Without conversation.lock, which is held during a summary's model call: a delete must not wait for it.
-            # A new Memory, not a cleared one: a summary still being written ends up in the old object.
-            old, conversation.memory = conversation.memory, Memory()
-            conversation.memory.warned |= old.warned
-            conversation.paused = None
-            conversation.turn += 1  # a run still going must not put its question back
+            conversation.forget()

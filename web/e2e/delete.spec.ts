@@ -59,6 +59,31 @@ test("a deleted note leaves the results, and the chart loads again", async ({ pa
   await expect.poll(() => charts).toBeGreaterThan(before);
 });
 
+test("a note deleted on New entry is gone from the Journal's results too", async ({ page }) => {
+  await answerEverything(page);
+  let notes = [note(2), note(1)];
+  await page.route("**/api/journal", (route) => route.fulfill({ json: notes }));
+  await page.route("**/api/notes/2", (route) => {
+    notes = [note(1)];
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await page.locator(".filters select").selectOption("knee");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.locator(".results .note-text")).toHaveText(["Made-up note 2.", "Made-up note 1."]);
+
+  await page.getByRole("button", { name: "New entry" }).click();
+  const latest = page.locator(".page:not([hidden]) .results .note-text");
+  await expect(latest).toHaveText(["Made-up note 2.", "Made-up note 1."]);
+  await page.getByRole("button", { name: "Delete this note" }).first().click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(latest).toHaveText(["Made-up note 1."]);
+
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await expect(latest).toHaveText(["Made-up note 1."]);
+});
+
 test("the remembered facts load when opened, again after a new one is confirmed, and can be deleted", async ({ page }) => {
   await answerEverything(page);
   let facts: { id: number; text: string }[] = [];

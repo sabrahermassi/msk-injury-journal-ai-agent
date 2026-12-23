@@ -40,6 +40,8 @@ export default function UploadPage({ visit }: { visit: number }) {
   const nextKey = useRef(0);
   const fixes = useRef(0); // goes up with each saved correction and each delete: a list asked for before it is out of date
 
+  const deleted = useRef(new Set<number>()); // ids: an upload of a saved PDF can answer after its delete
+
   useEffect(() => {
     let current = true; // false once a newer request started: a late, older answer is ignored
     const askedAt = fixes.current;
@@ -75,7 +77,7 @@ export default function UploadPage({ visit }: { visit: number }) {
         const result = await uploadDocument(file);
         change(key, { status: result.created ? "saved" : "already", message: resultMessage(result) });
         fixes.current += 1; // a list asked for before this upload finished is older than it: it is asked again, never shown
-        setDocuments((all) => (all && !all.some((doc) => doc.id === result.document.id) ? [result.document, ...all] : all));
+        setDocuments((all) => (all && !deleted.current.has(result.document.id) && !all.some((doc) => doc.id === result.document.id) ? [result.document, ...all] : all));
       } catch (failure) {
         const unsure = failure instanceof UploadFailed && failure.uncertain;
         change(key, { status: unsure ? "unsure" : "refused", message: failure instanceof UploadFailed ? failure.message : "Uploading failed. Are all 3 services running?" });
@@ -147,6 +149,7 @@ export default function UploadPage({ visit }: { visit: number }) {
                 setDocuments((all) => all && all.map((doc) => (doc.id === fixed.id ? fixed : doc)));
               }}
               onDeleted={() => {
+                deleted.current.add(document.id);
                 fixes.current += 1;
                 setDocuments((all) => all && all.filter((doc) => doc.id !== document.id));
               }}

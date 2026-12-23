@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { fetchNote } from "../ask-notes/api";
 import { fixFields, saveNote, type NoteFields } from "./api";
 import { messageFor } from "../server-message";
@@ -16,6 +16,7 @@ export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<n
   // The note just saved. Its fields load separately: a failed load must not look like a failed save.
   const [lastSaved, setSaved] = useState<{ id: number; created: boolean } | null>(null);
   const saved = lastSaved !== null && deleted.has(lastSaved.id) ? null : lastSaved;
+  const active = useRef(0); // id of the newest saved note: a late answer about an older one is ignored
   const [fieldsLoaded, setFieldsLoaded] = useState(false);
   const [fieldsError, setFieldsError] = useState("");
   // The fields as the form shows them (strings: "" = unknown).
@@ -27,12 +28,15 @@ export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<n
     setFieldsError("");
     fetchNote(id)
       .then((note) => {
+        if (active.current !== id) return;
         setBodyPart(note.body_part ?? "");
         setSeverity(note.severity === null ? "" : String(note.severity));
         setNoteDate(note.note_date ?? "");
         setFieldsLoaded(true);
       })
-      .catch((failure: unknown) => setFieldsError(`The note is saved, but the fields it read couldn't be loaded. ${messageFor(failure, "")}`.trim()));
+      .catch((failure: unknown) => {
+        if (active.current === id) setFieldsError(`The note is saved, but the fields it read couldn't be loaded. ${messageFor(failure, "")}`.trim());
+      });
   }
 
   function handleSave(event: FormEvent) {
@@ -44,6 +48,7 @@ export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<n
     saveNote(text)
       .then((result) => {
         setText(""); // the box was locked while saving, so this is exactly the text that was saved
+        active.current = result.note_id;
         setSaved({ id: result.note_id, created: result.created });
         setFieldsLoaded(false);
         onChanged(); // the note exists now: refresh the list and the timeline
@@ -55,6 +60,7 @@ export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<n
 
   function handleFix() {
     if (saved === null) return;
+    const id = saved.id;
     const fields: NoteFields = {
       body_part: bodyPart.trim() || null,
       severity: severity ? Number(severity) : null,
@@ -62,13 +68,16 @@ export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<n
     };
     setFixing(true);
     setError("");
-    fixFields(saved.id, fields)
+    fixFields(id, fields)
       .then(() => {
+        if (active.current !== id) return;
         setSaved(null); // the fields were locked while saving, so what was saved is what was shown
         setMessage("Fixes saved.");
         onChanged();
       })
-      .catch((failure: unknown) => setError(messageFor(failure, "Saving the fixes failed. Check the fields and try again.")))
+      .catch((failure: unknown) => {
+        if (active.current === id) setError(messageFor(failure, "Saving the fixes failed. Check the fields and try again."));
+      })
       .finally(() => setFixing(false));
   }
 

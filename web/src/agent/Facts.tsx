@@ -9,8 +9,9 @@ import { fetchFacts, type Fact } from "./api";
 export default function Facts({ version }: { version: number }) {
   const [open, setOpen] = useState(false);
   const [facts, setFacts] = useState<Fact[] | null>(null);
+  const [deleted, setDeleted] = useState<ReadonlySet<number>>(new Set()); // ids: a list asked for before a delete still holds one
   const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0); // "Try again" and a delete add one: the list loads again
+  const [attempt, setAttempt] = useState(0); // "Try again" adds one: the list loads again
 
   useEffect(() => {
     if (!open) return;
@@ -29,6 +30,8 @@ export default function Facts({ version }: { version: number }) {
     };
   }, [open, version, attempt]);
 
+  const shown = facts && facts.filter((fact) => !deleted.has(fact.id));
+
   return (
     <details className="facts" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>What the agent remembers</summary>
@@ -41,22 +44,19 @@ export default function Facts({ version }: { version: number }) {
           }}
         />
       )}
-      {facts === null && !error && <p className="loading">Loading…</p>}
-      {facts !== null && facts.length === 0 && (
+      {shown === null && !error && <p className="loading">Loading…</p>}
+      {shown !== null && shown.length === 0 && (
         <p className="empty">Nothing yet. To add a fact, write "Remember that ..." in the box above, for example "Remember that I'm left-handed."</p>
       )}
-      {facts !== null && facts.length > 0 && (
+      {shown !== null && shown.length > 0 && (
         <ul>
-          {facts.map((fact) => (
+          {shown.map((fact) => (
             <li key={fact.id}>
               <span className="fact-text">{fact.text}</span>
               <DeleteButton
                 url={`/api/facts/${fact.id}`}
                 what="fact"
-                onDeleted={() => {
-                  setFacts((all) => all && all.filter((other) => other.id !== fact.id));
-                  setAttempt((n) => n + 1); // a list asked for before the delete would bring it back
-                }}
+                onDeleted={() => setDeleted((all) => new Set(all).add(fact.id))}
               />
             </li>
           ))}

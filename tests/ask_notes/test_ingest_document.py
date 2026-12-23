@@ -537,3 +537,28 @@ def test_a_missing_file_does_not_stop_a_delete(models: Models, user: str) -> Non
     saved = ingest_document(pdf(), "knee.pdf", MODEL, user).document
     ingest.final_path(file_hash(pdf())).unlink()
     assert delete_document(saved.id, user) and saved_rows(saved.id) == (0, 0)
+
+
+@needs_db
+def test_an_upload_that_found_the_document_before_its_delete_saves_it_again(
+    models: Models, user: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lookup says "already saved", then the delete finishes: the file must not come back without a document."""
+    first = ingest_document(pdf(), "knee.pdf", MODEL, user)
+    monkeypatch.setattr(ingest, "saved_document", lambda sha, embed_model, user_id: (first.document, first.chunks))
+    assert delete_document(first.document.id, user)
+    again = ingest_document(pdf(), "knee.pdf", MODEL, user)
+    assert again.created and saved_rows(again.document.id) == (1, again.chunks) and ingest.final_path(file_hash(pdf())).is_file()
+
+
+@needs_db
+def test_a_delete_between_the_commit_and_the_rename_leaves_no_file(models: Models, user: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = ingest.still_saved
+
+    def deleted_first(document_id: int, sha: str, user_id: str) -> Any:
+        assert delete_document(document_id, user_id)
+        return real(document_id, sha, user_id)
+
+    monkeypatch.setattr(ingest, "still_saved", deleted_first)
+    ingest_document(pdf(), "knee.pdf", MODEL, user)
+    assert list_documents(user) == [] and list(ingest.DOCS_DIR.iterdir()) == []
