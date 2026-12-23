@@ -238,6 +238,7 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 | `uv run ruff check app tests`                  | Hidden errors, unused code, banned calls  |
 | `cd api && npm test && npm run typecheck`      | TS API tests and type checks              |
 | `cd web && npm run build && npm run lint`      | React build and lint                      |
+| `scripts/unused.sh`                            | Code that nothing uses                    |
 | `cd web && npm run test:e2e`                   | The browser test, with fake API answers   |
 | `scripts/check.sh`                             | All the checks above, and what failed     |
 

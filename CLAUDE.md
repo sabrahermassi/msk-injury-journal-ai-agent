@@ -41,6 +41,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 - TS API: `cd api && npm test && npm run typecheck`
 - React: `cd web && npm run build && npm run lint`
 - Browser test: `cd web && npm run test:e2e` (the API answers are fakes; once: `npx playwright install chromium`)
+- Unused code: `scripts/unused.sh` (`vulture` for Python, `knip` for the TS API and React)
 - All of the above at once: `scripts/check.sh`. It names each failed check and counts the skipped tests
 - Run: `uv run --env-file .env fastapi dev app/api.py`, `cd api && npm run dev`, `cd web && npm run dev`
 - To show a page to the owner, use the `run-app` skill: it starts the app on the made-up notes and takes screenshots

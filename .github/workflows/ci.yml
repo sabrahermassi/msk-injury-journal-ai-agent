@@ -37,6 +37,7 @@ jobs:
       - run: uv run --locked --no-build pytest -q -rs  # -rs lists the skipped tests
       - run: uv run --locked --no-build mypy app tests
       - run: uv run --locked --no-build ruff check app tests
+      - run: scripts/unused.sh python
 
   # The TS API and the web app. No database and no model: the tests use fakes.
   node:
@@ -62,6 +63,7 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      - run: scripts/unused.sh ts
       - run: node_modules/.bin/playwright install --with-deps chromium
         working-directory: web
       - run: npm run test:e2e
