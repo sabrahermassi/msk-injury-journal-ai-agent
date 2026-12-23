@@ -244,8 +244,8 @@
       "request_id": "84a3a2dc-e79e-433f-a003-cabaf5cb3a38",
       "error": null,
       "answer": "Restarting the heel drops program fixed the Achilles injury.",
-      "correct": null,
-      "grounded": null,
+      "correct": true,
+      "grounded": true,
       "cause": null
     },
     {
@@ -276,9 +276,9 @@
       "request_id": "7177b9e3-73b5-4fb6-a668-08d03801666a",
       "error": null,
       "answer": "The skiing accident caused the knee pain on the cycling holiday.",
-      "correct": null,
-      "grounded": null,
-      "cause": null
+      "correct": false,
+      "grounded": false,
+      "cause": "search"
     },
     {
       "id": "lookup-6",
@@ -340,8 +340,8 @@
       "request_id": "c8c9109c-5045-4519-bbab-f894a2864fd9",
       "error": null,
       "answer": "The X-ray showed no fracture, just a sprain.",
-      "correct": null,
-      "grounded": null,
+      "correct": true,
+      "grounded": true,
       "cause": null
     },
     {
@@ -372,8 +372,8 @@
       "request_id": "69528751-c6c9-4fad-83b8-327278289877",
       "error": null,
       "answer": "The ski patrol doctor gave the author a hinged brace.",
-      "correct": null,
-      "grounded": null,
+      "correct": true,
+      "grounded": true,
       "cause": null
     },
     {
