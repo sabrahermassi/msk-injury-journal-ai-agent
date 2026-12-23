@@ -43,7 +43,7 @@ export type Document = z.infer<typeof Document>;
 
 export const UploadResult = z.object({
   document: Document,
-  created: z.boolean(), // false: the same file was already saved and nothing was read again
+  created: z.boolean(), // false: its document was already there (a new EMBED_MODEL still adds chunks)
   chunks: z.number().int().min(0),
   blank_pages: z.array(z.number().int().min(1)), // pages with no text: not searchable, and the page tells the user
 });

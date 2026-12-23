@@ -9,7 +9,6 @@
 1  app/ask_notes/guard.py
 1  app/ask_notes/input_check.py
 1  app/ask_notes/pdf_fields.py
-1  app/ask_notes/setup_db.py
 1  app/core/llm.py
 1  app/rag_evals/fusion.py
 1  app/rag_evals/judge.py

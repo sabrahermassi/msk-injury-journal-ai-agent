@@ -59,7 +59,7 @@ class Document(BaseModel):
 
 class UploadResult(BaseModel):
     document: Document
-    created: bool  # False: the same file was already saved, and nothing was read again
+    created: bool  # False: its document was already there (a new EMBED_MODEL still adds chunks)
     chunks: int
     blank_pages: list[int] = []  # page numbers (from 1) with no text: not searchable
 
@@ -186,7 +186,7 @@ def ingest_document(data: bytes, original_name: str | None, embed_model: str, us
     except psycopg.Error as error:
         logger.error("document lookup failed: %s", type(error).__name__)
         raise PdfRefused("save_failed") from error
-    if already is not None and already[1] > 0:  # nothing is read, extracted or embedded again
+    if already is not None and already[1] > 0:  # only the text check runs again: no model, nothing new saved
         document, saved_chunks = already
         if not path.exists():  # a crash between the commit and the rename: write the file again
             try:
