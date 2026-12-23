@@ -1,4 +1,4 @@
-"""The search evaluation over PDFs: the ranking rule, the database guard, the scoring and the loader. No Ollama."""
+"""The search evaluation over PDFs: the ranking rule, the scoring and the loader. No Ollama."""
 
 import os
 import uuid
@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from app.ask_notes.evaluation import pdf_search
-from app.ask_notes.evaluation.pdf_search import METHODS, Method, Row, as_ranking, delete_documents, load_documents, measure, ranking_key, require_eval_database, winner
+from app.ask_notes.evaluation.pdf_search import METHODS, Method, Row, as_ranking, delete_documents, load_documents, measure, ranking_key, winner
 from app.ask_notes.evaluation.table_chunks import DocumentQuestion
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.semantic_search.search import SearchFilters
@@ -28,17 +28,6 @@ def test_more_hits_beat_a_higher_mrr_which_beats_fewer_characters_and_a_tie_keep
     assert winner([row("a", 0.5, 0.3, 900), row("b", 0.5, 0.3, 100)]).method == "b"
     tied = [row("simple", 0.5, 0.3, 100), row("complex", 0.5, 0.3, 100)]
     assert ranking_key(tied[0]) == ranking_key(tied[1]) and winner(tied).method == "simple"
-
-
-def test_the_evaluation_refuses_a_database_that_does_not_end_in_eval(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:5432/injury_ai")
-    with pytest.raises(SystemExit):
-        require_eval_database()
-    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:5432/injury_eval")
-    require_eval_database()
-    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:5432/safe_eval?dbname=injury_ai")  # psycopg connects to the query's name
-    with pytest.raises(SystemExit):
-        require_eval_database()
 
 
 def chunk(**changes: object) -> RetrievedChunk:
@@ -88,7 +77,7 @@ def test_the_exact_path_filters_are_given_to_the_search_only_for_the_method_that
     assert plain.filters == [None] and exact.filters == [narrowed]
 
 
-@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 def test_the_loader_saves_a_pdf_as_a_document_with_its_fields_and_chunks_without_the_header(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.ask_notes.setup_db import setup_db
 

@@ -112,8 +112,8 @@ Hit rate@5 and MRR: 80 golden questions over 20 test notes, top 5. Faithfulness 
 **Run it:**
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
-uv run --env-file .env python -m app.rag_evals.judge --mode hybrid --judge-model qwen2.5:3b --limit 20   # once per mode
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
+uv run --env-file .env.eval python -m app.rag_evals.judge --mode hybrid --judge-model qwen2.5:3b --limit 20   # once per mode
 uv run python -m app.rag_evals.chart --results final                    # draws the chart, prints this table
 uv run streamlit run app/rag_evals/ui.py                                # the demo, on http://localhost:8501
 ```
@@ -134,7 +134,7 @@ Prompt injection: 6 of 7 counted cases pass; the one fail can change the answer'
 
 ```bash
 uv run --env-file .env python -m app.agent.chat                         # chat in the terminal
-uv run --env-file .env python -m app.agent.tool_choice --hybrid --compare eval/agent/results/baseline.json
+uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid --compare eval/agent/results/baseline-eval-db.json
 uv run --env-file .env python -m app.agent.injection_eval               # prompt injection eval
 uv run --env-file .env python -m app.agent.mcp_server                   # MCP server, for Claude Desktop
 ```
@@ -173,6 +173,34 @@ uv run --env-file .env python -m app.ask_notes.setup_db
 
 **Optional, recommended: a writer user.** By default the service connects as the database owner, who can also change the schema. To run it as a user that can change rows only: in `.env`, add `ADMIN_DATABASE_URL=` with the value `DATABASE_URL` has now, then set `DATABASE_URL` to `postgresql://injury_writer:<a password you pick>@localhost:5432/injury_ai`, and run `setup_db` again. It creates the user. See the [data model](docs/redesign/data-model.md#database-roles).
 
+**Test database**, once, before you run the Python tests. They write and delete rows, so they refuse a database whose name does not end in `_test`.
+
+```bash
+docker compose exec db createdb -U injury injury_test
+```
+
+Then make a file named `.env.test` (git ignores it) with these two lines:
+
+```
+DATABASE_URL=postgresql://injury:injury@localhost:5432/injury_test
+READER_DATABASE_URL=postgresql://injury_reader_test:reader-test@localhost:5432/injury_test
+```
+
+Keep the name `injury_reader_test`: Postgres users are shared by all databases on the server, and the tests set this user's password. With the app's own reader, they would break the app's database questions, so they refuse a reader whose name does not end in `_test`.
+
+**Eval database**, once, before you run an eval. The evals run only on made-up notes, so they refuse a database whose name does not end in `_eval`.
+
+```bash
+docker compose exec db createdb -U injury injury_eval
+```
+
+Then make a file named `.env.eval` (git ignores it): a copy of `.env`, with the database name changed to `injury_eval` in `DATABASE_URL`, `READER_DATABASE_URL` and, if you set it, `ADMIN_DATABASE_URL`. Change nothing else in those lines: Postgres users and their passwords are shared by all databases on the server. Load the made-up notes:
+
+```bash
+uv run --env-file .env.eval python -m app.agent.golden_run --load
+uv run --env-file .env.eval python -m app.rag_evals.load_notes
+```
+
 **Start**, each in its own terminal:
 
 | Terminal | Command                                         | Runs                 |
@@ -189,7 +217,7 @@ Open http://localhost:5173.
 | Command                                        | What it does                              |
 | ---------------------------------------------- | ----------------------------------------- |
 | `docker compose up -d` / `docker compose down` | Start / stop Postgres (data is kept)      |
-| `uv run --env-file .env pytest -q`             | All Python tests, database tests included |
+| `uv run --env-file .env.test pytest -q -rs`    | All Python tests, and the skipped ones    |
 | `uv run mypy app tests`                        | Python type checks                        |
 | `cd api && npm test && npm run typecheck`      | TS API tests and type checks              |
 | `cd web && npm run build && npm run lint`      | React build and lint                      |

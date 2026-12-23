@@ -42,7 +42,7 @@ configs = comparison.load_configs(comparison.RESULTS_DIR)
 if len(configs) < 2:
     st.info(
         "Not enough results yet. Save at least two modes first, for example:\n\n"
-        "`uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector --save baselines`"
+        "`uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector --save baselines`"
     )
     st.stop()
 

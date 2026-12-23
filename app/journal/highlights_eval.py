@@ -5,22 +5,20 @@ a person marked by hand. It reports: items shown, items dropped by the check, re
 many matched sentences got the labelled tag, and seconds per injury.
 
 Only a database whose name ends in _eval is used, and only the test user's notes, which are deleted at the end.
-Run: uv run --env-file .env python -m app.journal.highlights_eval   (with DATABASE_URL pointing at injury_eval)
+Run: uv run --env-file .env.eval python -m app.journal.highlights_eval
 """
 
 import json
 import statistics
-import sys
 import time
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from psycopg.conninfo import conninfo_to_dict
-
 from app.ask_notes.answer import normalize
 from app.ask_notes.setup_db import setup_db
+from app.core.database_guard import require_eval_database
 from app.core.db import connect
 from app.core.env import require_env
 from app.journal.highlights import Highlight, highlights
@@ -28,11 +26,6 @@ from app.journal.highlights import Highlight, highlights
 DATA = Path(__file__).parents[2] / "eval" / "journal" / "highlights.json"
 RESULTS = Path(__file__).parents[2] / "eval" / "journal" / "results"
 EVAL_USER = "highlights-eval"
-
-
-def database_name() -> str:
-    """The name psycopg connects to: a ?dbname= in the URL replaces the name in the path, so read the parsed value."""
-    return str(conninfo_to_dict(require_env("DATABASE_URL")).get("dbname") or "")
 
 
 def matches(label: str, shown: Highlight, note_id: int) -> bool:
@@ -87,10 +80,8 @@ def run() -> dict[str, Any]:
     }
 
 
-if __name__ == "__main__":
-    name = database_name()
-    if not name.endswith("_eval"):
-        sys.exit(f"Refusing to run: the database is {name!r}, not one ending in _eval.")
+def main() -> None:
+    require_eval_database()
     setup_db()
     summary = run()
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -98,3 +89,7 @@ if __name__ == "__main__":
     path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print({k: v for k, v in summary.items() if k != "per_injury"})
     print("saved", path)
+
+
+if __name__ == "__main__":
+    main()

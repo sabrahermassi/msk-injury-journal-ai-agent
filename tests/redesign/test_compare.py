@@ -148,7 +148,7 @@ def test_a_crash_is_a_wrong_answer_and_the_report_adds_up() -> None:
 
 
 @pytest.mark.parametrize(("argv", "user"), [([], "synthetic"), (["--user", "synthetic-truth"], "synthetic-truth")])
-def test_main_reads_the_chosen_users_notes(monkeypatch: pytest.MonkeyPatch, argv: list[str], user: str) -> None:
+def test_main_reads_the_chosen_users_notes(eval_database: None, monkeypatch: pytest.MonkeyPatch, argv: list[str], user: str) -> None:
     asked: list[str] = []
 
     def no_notes(user_id: str = "synthetic") -> list[str]:
@@ -464,7 +464,7 @@ def test_run_select_copies_one_user_and_switches_role_before_the_model_sql(monke
     assert copy < role < model
 
 
-@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 def test_run_select_cannot_read_other_users_however_notes_is_spelled() -> None:
     from app.ask_notes.setup_db import setup_db
     from app.core.db import connect

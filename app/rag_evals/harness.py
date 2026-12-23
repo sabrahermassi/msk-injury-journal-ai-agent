@@ -4,7 +4,7 @@ Prints hit rate@k, recall@k and MRR (overall and per kind of question), and writ
 per question (feature "eval", with the run id, case id and search mode), so runs can be compared in SQL.
 
 Needs Postgres with the test notes saved (python -m app.rag_evals.load_notes) and Ollama.
-Run: uv run --env-file .env python -m app.rag_evals.harness --mode vector --k 5
+Run: uv run --env-file .env.eval python -m app.rag_evals.harness --mode vector --k 5
 """
 
 import argparse
@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 from app.ask_notes.ingest import content_hash
 from app.core import query_log
+from app.core.database_guard import require_eval_database
 from app.core.db import connect
 from app.core.env import require_env
 from app.rag_evals.golden import GoldenCase, load_golden, load_notes
@@ -42,7 +43,7 @@ def resolve_note_ids(notes: dict[str, str], user_id: str = EVAL_USER) -> dict[st
     if missing:
         raise RuntimeError(
             f"{len(missing)} test notes are not saved for user {user_id!r} ({', '.join(missing[:5])}...). "
-            "Run: uv run --env-file .env python -m app.rag_evals.load_notes"
+            "Run: uv run --env-file .env.eval python -m app.rag_evals.load_notes"
         )
     return {key: by_hash[h] for key, h in hashes.items()}
 
@@ -108,6 +109,7 @@ def main() -> None:
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--filters", action="store_true", help="use the golden filters on filtered questions")
     args = parser.parse_args()
+    require_eval_database()
 
     retriever = make_retriever(args.mode, require_env("EMBED_MODEL"))
     run_id = new_run_id(args.mode + ("+filters" if args.filters else ""))

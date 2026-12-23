@@ -39,7 +39,7 @@ old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent
   nothing) and even the best note scores under `CLEAR_MATCH` (−9), the page says "No notes match this
   search." Real text nearly always shares a word with a note; when it uses other words, MiniLM scores
   the right note well above −9. Check the cutoff again after changing the search:
-  `uv run --env-file .env python -m app.rag_evals.threshold --mode weighted-0.7+minilm --thresholds -100 -12 -11.5 -11 -10 -9 -5`
+  `uv run --env-file .env.eval python -m app.rag_evals.threshold --mode weighted-0.7+minilm --thresholds -100 -12 -11.5 -11 -10 -9 -5`
 - FastAPI loads MiniLM when it starts (`warm_up`), so the first text search doesn't wait for it. If it can't
   load then (not downloaded yet and no network), FastAPI still starts and the first search tries again.
 - **One user**: every query filters on `user_id`, like the rest of the app.
@@ -82,7 +82,7 @@ old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent
 - At most 2,000 notes and 200 PDFs, the newest. Measured: 0.04 s in Python and 0.044 s through the TS API, with 80 notes and 26 injuries.
 - **Treatments and effects (layer 2, on demand).** A "Show treatments and effects" button on each card. One model call reads the newest 10 notes of that injury (labelled as data) and picks sentences, each with a tag: treatment, effect or limit. The page shows only the sentence, word for word, with its tag, date and a link to the note. Code (`app/journal/highlights.py`) drops any sentence that is not word for word in the note it names, using the same check as askNotes. If nothing passes, it tries once more, then says "No highlights could be checked". The page says "Picked by AI, quoted from your notes". Nothing is saved; each click asks the model again.
 - The query log gets one `summary` row per click: note ids, tokens and times, never text.
-- **Measured** (`uv run --env-file .env python -m app.journal.highlights_eval` with `DATABASE_URL` on `injury_eval`: it refuses any database not ending in `_eval`; `qwen2.5:3b`, 10 made-up injuries with 48 sentences marked by hand in `eval/journal/highlights.json`, notes in `injury_eval`):
+- **Measured** (`uv run --env-file .env.eval python -m app.journal.highlights_eval`: it refuses any database not ending in `_eval`; `qwen2.5:3b`, 10 made-up injuries with 48 sentences marked by hand in `eval/journal/highlights.json`, notes in `injury_eval`):
 
 | | First prompt | Final prompt |
 | --- | --- | --- |

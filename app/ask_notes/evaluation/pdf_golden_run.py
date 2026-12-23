@@ -20,8 +20,8 @@ Runs only on a database whose name ends in `_eval`. It uses its own synthetic us
 (never `data/docs`) and deletes its documents before and after, so the golden run's rule "no documents" still holds.
 q10 also needs notes: this user has none, so only its document half is scored.
 
-    uv run --env-file .env python -m app.ask_notes.evaluation.pdf_golden_run
-    uv run --env-file .env python -m app.ask_notes.evaluation.pdf_golden_run --limit 5     (a short try)
+    uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run
+    uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run --limit 5     (a short try)
 """
 
 import argparse
@@ -38,9 +38,10 @@ from pydantic import BaseModel, ConfigDict
 from app.ask_notes import ingest_document as ingest
 from app.ask_notes.answer import AskResult, ask, normalize
 from app.ask_notes.best_search import warm_up
-from app.ask_notes.evaluation.pdf_search import delete_documents, require_eval_database
+from app.ask_notes.evaluation.pdf_search import delete_documents
 from app.ask_notes.pdf_check import PdfRefused
 from app.ask_notes.retrieve import RetrievedChunk
+from app.core.database_guard import require_eval_database
 from app.core import query_log
 from app.core.db import connect
 from app.core.env import require_env

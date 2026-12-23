@@ -98,7 +98,7 @@ def test_summary_leaves_crashed_runs_out_of_the_model_call_average() -> None:
     assert summary.average_model_calls == 2.0  # (1 + 3) / 2, not (1 + 3 + 0) / 3
 
 
-def test_main_prints_the_totals(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_prints_the_totals(eval_database: None, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     cases = [
         Case(id="search-1", question="show my notes", expected=["searchNotes"]),
         Case(id="none-1", question="hi", expected=[]),
@@ -114,7 +114,7 @@ def test_main_prints_the_totals(monkeypatch: pytest.MonkeyPatch, capsys: pytest.
     assert "MISS calc-1" in out and "? calls error" in out
 
 
-def test_save_writes_ids_tools_and_numbers_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_save_writes_ids_tools_and_numbers_only(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     cases = [
         Case(id="search-1", question="show my knee notes", expected=["searchNotes"]),
         Case(id="none-1", question="hi", expected=[]),

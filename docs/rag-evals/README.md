@@ -125,16 +125,16 @@ Each technique against the best baseline (vector), on the 80 golden questions, t
 | `uv run --env-file .env python -m app.ask_notes.setup_db`       | Creates the tables, `query_log` included      |
 | `uv run --env-file .env python -m app.core.query_log_report`    | Per-feature summary of the last 7 days        |
 | `uv run python -m app.rag_evals.golden`                         | Checks the golden set against the test notes  |
-| `uv run --env-file .env python -m app.rag_evals.load_notes`     | Saves the test notes for the evals (once)     |
-| `uv run --env-file .env python -m app.rag_evals.harness --mode vector --k 5` | Scores one search mode           |
-| `uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector --save baselines` | Compares modes, saves the numbers |
-| `uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector --filters --save filters` | The same, with the golden date filters |
-| `uv run --env-file .env python -m app.rag_evals.threshold --mode vector` | Threshold sweep from 0.2 to 0.8 |
-| `uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector hybrid --save hybrid` | Hybrid against both baselines |
-| `uv run --env-file .env python -m app.rag_evals.compare --modes hybrid weighted-0.3 weighted-0.5 weighted-0.7 --save fusion` | RRF vs weighted fusion |
-| `uv run --env-file .env python -m app.rag_evals.compare --modes hybrid hybrid+rerank --save rerank` | With and without reranking |
-| `uv run --env-file .env python -m app.rag_evals.compare --modes hybrid hybrid+rewrite hybrid+multi-query hybrid+hyde --save rewriting` | The three rewriting techniques (add `--cases g031 ...` for a few questions) |
-| `uv run --env-file .env python -m app.rag_evals.judge --mode hybrid --limit 20 --hand-check 5` | Judges 20 answers, writes 5 for you to grade |
+| `uv run --env-file .env.eval python -m app.rag_evals.load_notes`     | Saves the test notes for the evals (once)     |
+| `uv run --env-file .env.eval python -m app.rag_evals.harness --mode vector --k 5` | Scores one search mode           |
+| `uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector --save baselines` | Compares modes, saves the numbers |
+| `uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector --filters --save filters` | The same, with the golden date filters |
+| `uv run --env-file .env.eval python -m app.rag_evals.threshold --mode vector` | Threshold sweep from 0.2 to 0.8 |
+| `uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector hybrid --save hybrid` | Hybrid against both baselines |
+| `uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid weighted-0.3 weighted-0.5 weighted-0.7 --save fusion` | RRF vs weighted fusion |
+| `uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid hybrid+rerank --save rerank` | With and without reranking |
+| `uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid hybrid+rewrite hybrid+multi-query hybrid+hyde --save rewriting` | The three rewriting techniques (add `--cases g031 ...` for a few questions) |
+| `uv run --env-file .env.eval python -m app.rag_evals.judge --mode hybrid --limit 20 --hand-check 5` | Judges 20 answers, writes 5 for you to grade |
 | `uv run python -m app.rag_evals.judge --agreement` | How often you and the judge agree |
 | `uv run streamlit run app/rag_evals/ui.py` | The comparison UI on http://localhost:8501 |
 | `uv run python -m app.rag_evals.chart --results final` | Draws the results chart from saved runs and prints its table |

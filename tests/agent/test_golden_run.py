@@ -139,10 +139,8 @@ def test_a_write_is_never_confirmed_by_the_runner() -> None:
     assert row.auto_ok and not row.ran_read and row.run_ms is None
 
 
-def test_the_first_real_question_is_not_the_one_that_loads_the_models(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+def test_the_first_real_question_is_not_the_one_that_loads_the_models(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
                                                                     saved_traces: list[query_log.QueryTrace]) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/injury_eval")
-    monkeypatch.setenv("READER_DATABASE_URL", "postgresql://r:p@localhost/injury_eval")
     monkeypatch.setattr(golden_run, "model_digests", lambda names: {})
     asked: list[str] = []
 
@@ -242,31 +240,6 @@ def test_the_summary_counts_every_target_it_can_check_exactly() -> None:
     assert summary["by_type"]["lookup"] == {"questions": 2, "auto_pass": 1, **golden_run.latency(rows[:2])}
 
 
-@pytest.mark.parametrize(("database", "ok"), [("injury_eval", True), ("injury_ai", False), ("", False)])
-def test_the_run_only_works_on_an_eval_database(database: str, ok: bool) -> None:
-    env = {"DATABASE_URL": f"postgresql://u:p@localhost:5432/{database}",
-           "READER_DATABASE_URL": f"postgresql://r:p@localhost:5432/{database}"}
-    if ok:
-        assert golden_run.require_eval_database(env) == "injury_eval"
-    else:
-        with pytest.raises(SystemExit):
-            golden_run.require_eval_database(env)
-
-
-def test_the_two_urls_must_name_the_same_eval_database() -> None:
-    with pytest.raises(SystemExit):
-        golden_run.require_eval_database({"DATABASE_URL": "postgresql://u@h/a_eval", "READER_DATABASE_URL": "postgresql://r@h/b_eval"})
-    with pytest.raises(SystemExit):
-        golden_run.require_eval_database({})
-
-
-def test_the_admin_url_must_name_the_eval_database_too() -> None:
-    both = {"DATABASE_URL": "postgresql://w@h/injury_eval", "READER_DATABASE_URL": "postgresql://r@h/injury_eval"}
-    assert golden_run.require_eval_database({**both, "ADMIN_DATABASE_URL": "postgresql://a@h/injury_eval"}) == "injury_eval"
-    with pytest.raises(SystemExit):  # an admin URL on the real database would let the load step write there
-        golden_run.require_eval_database({**both, "ADMIN_DATABASE_URL": "postgresql://a@h/injury_ai"})
-
-
 def test_load_saves_the_80_synthetic_notes_as_the_user_the_agent_reads(monkeypatch: pytest.MonkeyPatch) -> None:
     saved: list[tuple[str, str]] = []
 
@@ -285,10 +258,8 @@ def test_load_saves_the_80_synthetic_notes_as_the_user_the_agent_reads(monkeypat
     assert len(saved) == 80 and set(saved) == {("fake-embed", "demo")}
 
 
-def test_main_runs_all_39_and_writes_one_results_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+def test_main_runs_all_39_and_writes_one_results_file(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
                                                       capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/injury_eval")
-    monkeypatch.setenv("READER_DATABASE_URL", "postgresql://r:p@localhost/injury_eval")
     monkeypatch.setattr(golden_run, "model_digests", lambda names: {name: "sha-fake" for name in names})
     monkeypatch.setattr(golden_run, "git_commit", lambda: "abc123")
     monkeypatch.setenv("LLM_MODEL", "fake-llm")
@@ -302,9 +273,7 @@ def test_main_runs_all_39_and_writes_one_results_file(monkeypatch: pytest.Monkey
     assert "tool_choice" in run["summary"] and "Saved to" in capsys.readouterr().out
 
 
-def test_only_runs_one_type_and_marks_the_file_as_not_a_full_set(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/injury_eval")
-    monkeypatch.setenv("READER_DATABASE_URL", "postgresql://r:p@localhost/injury_eval")
+def test_only_runs_one_type_and_marks_the_file_as_not_a_full_set(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(golden_run, "model_digests", lambda names: {})
     out = tmp_path / "run.json"
     golden_run.main(["--only", "write", "--save", str(out)], agent_saying("ok"))
@@ -313,7 +282,7 @@ def test_only_runs_one_type_and_marks_the_file_as_not_a_full_set(monkeypatch: py
 
 
 def test_main_stops_on_the_real_database(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/injury_ai")
-    monkeypatch.setenv("READER_DATABASE_URL", "postgresql://r:p@localhost/injury_ai")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/injury_eval?dbname=injury_ai")  # the old check let this pass
+    monkeypatch.setenv("READER_DATABASE_URL", "postgresql://r:p@localhost/injury_eval")
     with pytest.raises(SystemExit):
         golden_run.main([], agent_saying("x"))

@@ -14,11 +14,9 @@ One file per run goes in eval/agent/results/. It holds answers, so it is only al
 the run stops unless DATABASE_URL and READER_DATABASE_URL point to a database whose name ends in _eval.
 The agent reads the user "demo" only, so --load saves the 80 synthetic notes as "demo" in that database.
 
-Make the database once (the real one is never touched):
-    docker compose exec db createdb -U injury injury_eval
-Then point both URLs at it, load the notes, and run (needs Postgres and Ollama):
-    uv run --env-file .env python -m app.agent.golden_run --load
-    uv run --env-file .env python -m app.agent.golden_run
+Load the notes once, then run (needs Postgres and Ollama; README.md, "Eval database", says how to make the database):
+    uv run --env-file .env.eval python -m app.agent.golden_run --load
+    uv run --env-file .env.eval python -m app.agent.golden_run
 """
 
 import argparse
@@ -30,11 +28,10 @@ import subprocess
 import time
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict
 
@@ -48,6 +45,7 @@ from app.ask_notes.ingest import ingest_note
 from app.ask_notes.input_check import OUT_OF_SCOPE
 from app.ask_notes.setup_db import setup_db
 from app.core import query_log
+from app.core.database_guard import require_eval_database
 from app.core.env import require_env
 from app.redesign.compare import matches
 from app.redesign.synthetic import load_batches
@@ -55,7 +53,6 @@ from app.redesign.synthetic import load_batches
 GOLDEN_PATH = Path("eval/agent/golden.json")
 RESULTS_DIR = Path("eval/agent/results")
 AGENT_USER = "demo"  # the only user the agent's tools read (journal view, askNotes)
-EVAL_DATABASE_SUFFIX = "_eval"
 WRITE_TOOLS = ("addNote", "rememberFact")
 REFUSALS = (OUT_OF_SCOPE, NOT_UNDERSTOOD)
 SIMPLE_TYPES = ("lookup", "not_in_notes", "database")  # the "simple questions" latency target
@@ -135,23 +132,6 @@ class Row(BaseModel):
     def auto_ok(self) -> bool:
         checks = [self.tool_ok, self.refusal_ok, self.keywords_ok, self.emergency_ok, self.confirm_ok]
         return self.error is None and not self.saved_without_ok and all(c is not False for c in checks)
-
-
-def database_name(url: str) -> str:
-    return urlparse(url).path.lstrip("/")
-
-
-def require_eval_database(env: Mapping[str, str] = os.environ) -> str:
-    """Stop unless every database URL points to the same *_eval database. Returns its name."""
-    keys = ["DATABASE_URL", "READER_DATABASE_URL"] + (["ADMIN_DATABASE_URL"] if env.get("ADMIN_DATABASE_URL") else [])
-    names = {key: database_name(env.get(key, "")) for key in keys}
-    if not all(name.endswith(EVAL_DATABASE_SUFFIX) for name in names.values()) or len(set(names.values())) != 1:
-        raise SystemExit(
-            "The golden set runs only on the synthetic notes, in a database whose name ends in _eval, so your "
-            "real notes are never read. Point DATABASE_URL, READER_DATABASE_URL (and ADMIN_DATABASE_URL, if set) at it "
-            "(docker compose exec db createdb -U injury injury_eval), then run with --load once."
-        )
-    return names["DATABASE_URL"]
 
 
 def is_subsequence(expected: list[str], used: list[str]) -> bool:
@@ -372,7 +352,7 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
                         help="run one type of question (a try-out; a baseline run uses all 39)")
     parser.add_argument("--save", type=Path, help="where to write the results (default: a new file in eval/agent/results/)")
     args = parser.parse_args(argv)
-    database = require_eval_database()
+    database = require_eval_database(reader=True)
     if args.load:
         load_notes()
         return

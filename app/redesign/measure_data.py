@@ -4,6 +4,9 @@ Answers one question with numbers: do all the notes fit in a 3B model's context,
 Prints counts only: never a note's text, body part or any other value from a note.
 Text stays in Postgres: the query reads its length, not the text.
 
+The one eval that does not call require_eval_database: it measures the owner's real notes on purpose, on the real database.
+Only the owner runs it, never Claude.
+
 Run: uv run --env-file .env python -m app.redesign.measure_data
 The synthetic notes: add --user synthetic
 """

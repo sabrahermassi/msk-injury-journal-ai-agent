@@ -138,8 +138,10 @@ uv run --env-file .env python -m app.ask_notes.evaluation.chunking_experiment
 
 Refusals are safe failures (the quote check failed twice, or nothing close enough was found). The 4 wrong answers are small-model mistakes (for example a quote from the wrong sentence of the right note, or from the wrong note). The numbers are from the run after #82.
 
+One run on the eval database on 2026-12-23 (#163): 14/20 correct, 4/20 wrong, 2/20 refused. The older run read the notes of `demo`, so the two don't compare exactly. The same day, `not_found.py` refused 8 of 8 questions the notes can't answer, and answered 14 of 16 they can.
+
 ```bash
-uv run --env-file .env python -m app.ask_notes.evaluation.answers
+uv run --env-file .env.eval python -m app.ask_notes.evaluation.answers
 ```
 
 ## Trade-offs
@@ -175,7 +177,7 @@ docker compose exec db psql -U injury -d injury_ai -c "\dt" -c "\d chunks"
 | Command                                                   | What it does                               |
 | --------------------------------------------------------- | ------------------------------------------ |
 | `uv run --env-file .env python -m app.ask_notes.setup_db` | Creates the tables (safe to repeat)        |
-| `uv run --env-file .env pytest -q tests/ask_notes`        | This project's tests, on the real database |
+| `uv run --env-file .env.test pytest -q -rs tests/ask_notes` | This project's tests, on the test database |
 
 ## Docs
 

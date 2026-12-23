@@ -214,7 +214,7 @@ def test_the_route_refuses_a_bad_body(body: dict[str, object]) -> None:
 
 
 # These need a real Postgres (docker compose up -d). Without DATABASE_URL they are skipped.
-needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 
 
 def add_note(conn, user_id: str, body_part, note_date, text) -> None:  # type: ignore[no-untyped-def]

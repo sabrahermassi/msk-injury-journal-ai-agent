@@ -5,7 +5,7 @@ Every number on the 80 golden questions, k = 5. Each step adds its row. "Run on 
 ## Baselines (step 4)
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector --save baselines
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector --save baselines
 ```
 
 | Mode   | Hit@5   | Recall@5 | MRR      | Avg ms | Keyword | Paraphrase | Multi | Filtered |
@@ -20,8 +20,8 @@ uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector --sav
 ## Filters and thresholds (step 5)
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector --filters --save filters
-uv run --env-file .env python -m app.rag_evals.threshold --mode vector
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector --filters --save filters
+uv run --env-file .env.eval python -m app.rag_evals.threshold --mode vector
 ```
 
 | Mode           | Hit@5   | Recall@5 | MRR      | Filtered questions |
@@ -59,7 +59,7 @@ Chosen threshold: **0.65** (keep Project 2's value), because it is the knee of t
 ## Hybrid with RRF (step 6)
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector hybrid --save hybrid
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector hybrid --save hybrid
 ```
 
 | Mode   | Hit@5 | Recall@5 | MRR  | Avg ms | Keyword | Paraphrase | Multi | Filtered |
@@ -78,7 +78,7 @@ Hybrid beats BM25 on hit@5 and MRR: yes. Beats vector: no (hit@5 +1 point, MRR 0
 ## Weighted fusion vs RRF (step 7)
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes hybrid weighted-0.3 weighted-0.5 weighted-0.7 --save fusion
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid weighted-0.3 weighted-0.5 weighted-0.7 --save fusion
 ```
 
 | Mode                 | Hit@5 | Recall@5 | MRR  | Keyword | Paraphrase | Multi | Filtered | Avg ms |
@@ -102,7 +102,7 @@ uv run --env-file .env python -m app.rag_evals.compare --modes hybrid weighted-0
 ## Reranking (step 8)
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes hybrid hybrid+rerank weighted-0.7 weighted-0.7+rerank weighted-0.7+minilm weighted-0.7+bge --save rerank
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid hybrid+rerank weighted-0.7 weighted-0.7+rerank weighted-0.7+minilm weighted-0.7+bge --save rerank
 ```
 
 | Mode                      | Hit@5 | Recall@5 | MRR  | Avg ms | Keyword | Paraphrase | Multi | Filtered |
@@ -126,8 +126,8 @@ Worth the delay: **yes, for the MiniLM cross-encoder only**, because it is the o
 ## Query rewriting (step 9)
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes hybrid hybrid+rewrite hybrid+multi-query hybrid+hyde --cases <10 worst ids>
-uv run --env-file .env python -m app.rag_evals.compare --modes hybrid hybrid+rewrite hybrid+multi-query hybrid+hyde --save rewriting
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid hybrid+rewrite hybrid+multi-query hybrid+hyde --cases <10 worst ids>
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid hybrid+rewrite hybrid+multi-query hybrid+hyde --save rewriting
 ```
 
 | Mode                 | 10 worst: hit@5 | All 80: hit@5 | All 80: MRR | Avg ms |
@@ -142,7 +142,7 @@ Kept: ____ (or none), because ____.
 On the chosen pipeline (weighted 0.7 + MiniLM):
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes weighted-0.7+minilm weighted-0.7+rewrite+minilm weighted-0.7+multi-query+minilm weighted-0.7+hyde+minilm --save rewriting-minilm
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes weighted-0.7+minilm weighted-0.7+rewrite+minilm weighted-0.7+multi-query+minilm weighted-0.7+hyde+minilm --save rewriting-minilm
 ```
 
 | Mode                  | Hit@5 | Recall@5 | MRR  | Avg ms | Keyword | Paraphrase | Multi | Filtered |
@@ -163,7 +163,7 @@ Kept on the chosen pipeline: **none**, because no technique found more questions
 ## Faithfulness judge (step 10)
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.judge --mode weighted-0.7+minilm --limit 20 --hand-check 5
+uv run --env-file .env.eval python -m app.rag_evals.judge --mode weighted-0.7+minilm --limit 20 --hand-check 5
 uv run python -m app.rag_evals.judge --agreement
 ```
 
@@ -196,10 +196,10 @@ From A to B: **4 fixed · 0 broke** · 7 ranked higher · 12 ranked lower · 57 
 ## Results chart (step 12)
 
 ```bash
-uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
-uv run --env-file .env python -m app.rag_evals.judge --mode bm25 --judge-model qwen2.5:3b --limit 20
-uv run --env-file .env python -m app.rag_evals.judge --mode vector --judge-model qwen2.5:3b --limit 20
-uv run --env-file .env python -m app.rag_evals.judge --mode hybrid --judge-model qwen2.5:3b --limit 20
+uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
+uv run --env-file .env.eval python -m app.rag_evals.judge --mode bm25 --judge-model qwen2.5:3b --limit 20
+uv run --env-file .env.eval python -m app.rag_evals.judge --mode vector --judge-model qwen2.5:3b --limit 20
+uv run --env-file .env.eval python -m app.rag_evals.judge --mode hybrid --judge-model qwen2.5:3b --limit 20
 uv run python -m app.rag_evals.chart --results final
 ```
 

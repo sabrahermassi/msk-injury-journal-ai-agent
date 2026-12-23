@@ -13,7 +13,7 @@ Rates:
 - answer relevance = relevant answers / all questions (a refusal does not answer, so it counts as not relevant)
 
 Needs Postgres with the test notes saved, and Ollama.
-Run: uv run --env-file .env python -m app.rag_evals.judge --mode hybrid --limit 20 --hand-check 5
+Run: uv run --env-file .env.eval python -m app.rag_evals.judge --mode hybrid --limit 20 --hand-check 5
      uv run python -m app.rag_evals.judge --agreement    (after filling in the hand-check file)
 """
 
@@ -29,6 +29,7 @@ from app.ask_notes.answer import AskResult, answer_from_chunks
 from app.ask_notes.retrieve import RetrievedChunk
 from app.ask_notes.setup_db import setup_db
 from app.core import query_log
+from app.core.database_guard import require_eval_database
 from app.core.env import require_env
 from app.core.llm import chat
 from app.rag_evals.golden import GoldenCase, load_golden
@@ -172,6 +173,7 @@ def main() -> None:
         print(f"You and the judge agree on {agree} of {total} checks" + (f" ({agree / total:.0%})." if total else "."))
         return
 
+    require_eval_database()  # --agreement, above, reads only the hand-check file
     setup_db()  # adds the judge's columns to a query_log created before this step
     retriever = make_retriever(args.mode, require_env("EMBED_MODEL"))
     judge_model = args.judge_model or require_env("LLM_MODEL")

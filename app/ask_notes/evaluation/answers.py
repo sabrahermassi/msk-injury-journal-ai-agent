@@ -1,7 +1,7 @@
 """The project's number: how many of 20 questions get a correct answer with verified quotes.
 
-Needs Postgres with the 20 test notes saved, and Ollama.
-Run: uv run --env-file .env python -m app.ask_notes.evaluation.answers
+Needs the _eval database with the 20 test notes saved (python -m app.rag_evals.load_notes), and Ollama.
+Run: uv run --env-file .env.eval python -m app.ask_notes.evaluation.answers
 """
 
 import json
@@ -9,7 +9,9 @@ from pathlib import Path
 
 from app.ask_notes.answer import AskResult, ask, normalize
 from app.ask_notes.ingest import get_note
+from app.core.database_guard import require_eval_database
 from app.core.env import require_env
+from app.rag_evals.retrievers import EVAL_USER
 
 
 def grade(result: AskResult, note_texts: dict[int, str], expected_note: str, passage: str) -> str:
@@ -30,18 +32,19 @@ def grade(result: AskResult, note_texts: dict[int, str], expected_note: str, pas
 
 
 def main() -> None:
+    require_eval_database()
     model = require_env("EMBED_MODEL")
     notes = {n["id"]: n["text"] for n in json.loads(Path("eval/ask_notes/notes.json").read_text(encoding="utf-8"))}
     cases = json.loads(Path("eval/ask_notes/answers.json").read_text(encoding="utf-8"))
 
     counts = {"correct": 0, "wrong": 0, "refused": 0}
     for case in cases:
-        result = ask(case["question"], model)
+        result = ask(case["question"], model, user_id=EVAL_USER)
         note_texts = {}
         for citation in result.citations:
             if citation.note_id is None:
                 continue
-            note = get_note(citation.note_id)
+            note = get_note(citation.note_id, user_id=EVAL_USER)
             if note is not None:
                 note_texts[citation.note_id] = note.text
         outcome = grade(result, note_texts, notes[case["note"]], case["passage"])

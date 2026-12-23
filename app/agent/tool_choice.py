@@ -11,11 +11,13 @@ step for the baseline numbers, and in the Hybrid router step to compare against.
 A case is right when the agent used exactly the expected set of tools (order and repeats ignored)
 and ended with an answer, or with a write proposal waiting for the user's confirm.
 Prints ids, tool names and numbers only: never answers or note text.
+It runs on the 80 synthetic notes of the _eval database (load them with app.agent.golden_run --load). baseline.json and
+hybrid.json are from before that rule, on other notes: don't compare a new run with them.
 
-    uv run --env-file .env python -m app.agent.tool_choice
-    uv run --env-file .env python -m app.agent.tool_choice --save eval/agent/results/baseline.json
-    uv run --env-file .env python -m app.agent.tool_choice --hybrid --save eval/agent/results/hybrid.json \
-        --compare eval/agent/results/baseline.json
+    uv run --env-file .env.eval python -m app.agent.tool_choice
+    uv run --env-file .env.eval python -m app.agent.tool_choice --save eval/agent/results/baseline-eval-db.json
+    uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid --save eval/agent/results/hybrid-eval-db.json \
+        --compare eval/agent/results/baseline-eval-db.json
 
 --hybrid (step 14) sends each case through the hybrid router first: a confident searchNotes or askNotes
 match runs the tool directly with 0 model calls, everything else goes to the agent as before.
@@ -38,6 +40,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from app.agent.agent import AgentResult, run_agent
 from app.agent.hybrid import run_hybrid
+from app.core.database_guard import require_eval_database
 
 CASES_PATH = Path(__file__).with_name("tool_choice_cases.json")
 
@@ -169,6 +172,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--hybrid", action="store_true", help="step 14: route each case through the hybrid router first")
     parser.add_argument("--compare", type=Path, help="print this run next to a saved one (for example the baseline)")
     args = parser.parse_args(argv)
+    require_eval_database(reader=True)
     rows = []
     for case in load_cases():
         row = run_case(case, hybrid=args.hybrid)
