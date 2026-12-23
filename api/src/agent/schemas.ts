@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Project 4 step 8: what the Trace UI sends and what the agent streams back.
+// What the Agent page sends and what the agent streams back.
 const noNul = (text: string) => !text.includes("\u0000");
 const id = z.guid(); // any 8-4-4-4-12 hex id, like Python's UUID check
 
@@ -64,7 +64,7 @@ export const AgentEvent = z.discriminatedUnion("type", [
     n: z.number().int().min(1),
     seconds,
     tools: z.array(z.string()),
-    // an empty reply: what the loop did next (fix list #11)
+    // an empty reply: what the loop did next
     empty: z.enum(["asked_again", "ran_notes", "stopped"]).optional(),
   }),
   z.object({
@@ -75,7 +75,7 @@ export const AgentEvent = z.discriminatedUnion("type", [
     status: z.enum(["ran", "repeated", "timed_out", "error"]),
     seconds,
   }),
-  // Step 14: the hybrid router's choice, before anything else runs.
+  // The hybrid router's choice, before anything else runs.
   z.object({
     type: z.literal("route"),
     route: z.enum(["searchNotes", "askNotes", "agent", "code"]), // code: answered by code, before the router
@@ -87,7 +87,7 @@ export const AgentEvent = z.discriminatedUnion("type", [
   // Project 4.1: the answer as the model writes it, not checked yet. reset: that text was not the answer.
   z.object({ type: z.literal("text"), text: z.string() }),
   z.object({ type: z.literal("reset") }),
-  // Step 11: the validator's verdict on a final answer. No problems = passed.
+  // The validator's verdict on a final answer. No problems = passed.
   z.object({ type: z.literal("check"), round: z.number().int().min(1), problems: z.array(z.string()) }),
   z.object({
     type: z.literal("done"),

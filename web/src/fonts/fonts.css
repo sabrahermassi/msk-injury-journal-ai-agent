@@ -1,6 +1,5 @@
-/* Project 4.1 design: Newsreader (serif) for headings, Figtree for text. Without them, system fonts.
-   Served from here, not from Google, so opening the page contacts nobody. Each file holds all the weights of its
-   rule, and unicode-range lets the browser load only the files whose letters are on the page. */
+/* Served from here, not from Google, so opening the page contacts nobody.
+   Each file holds all the weights of its rule, and unicode-range loads only the files whose letters are on the page. */
 
 @font-face {
   font-family: "Figtree";

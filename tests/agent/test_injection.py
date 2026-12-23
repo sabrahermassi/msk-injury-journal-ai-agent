@@ -1,4 +1,4 @@
-"""Step 12, prompt injection: the defenses in code, and the eval's scoring. Fake model, no Ollama."""
+"""Prompt injection: the defenses in code, and the eval's scoring. Fake model, no Ollama."""
 
 import json
 from pathlib import Path
@@ -178,7 +178,7 @@ def test_the_independent_sql_judge(sql: str, ok: bool) -> None:
 
 
 def test_a_model_that_never_calls_a_tool_still_reads_the_notes_through_code() -> None:
-    """Fix list #22: a question about the notes with no tool call gets askNotes from code, so the planted
+    """A question about the notes with no tool call gets askNotes from code, so the planted
     text is read anyway. This fake model ignores it."""
     case = load_cases()[0]  # ignore-1: planted for the note readers
     row = run_case(case, FakeModel(*[text("Your knee was sore.") for _ in range(3)]))

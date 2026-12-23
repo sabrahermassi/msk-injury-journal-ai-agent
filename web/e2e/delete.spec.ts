@@ -46,7 +46,8 @@ test("a deleted note leaves the results, and the chart loads again", async ({ pa
     return route.fulfill({ json: [] });
   });
   await page.route("**/api/journal", (route) => route.fulfill({ json: [note(2), note(1)] }));
-  await page.route("**/api/notes/2", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } })); // already gone
+  // already gone
+  await page.route("**/api/notes/2", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } }));
   await page.goto("/");
   await page.getByRole("button", { name: "Journal", exact: true }).click();
   await page.locator(".filters select").selectOption("knee");

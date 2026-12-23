@@ -157,7 +157,8 @@ def test_more_uploads_than_places_all_get_their_answer(monkeypatch: pytest.Monke
     for warm_up in ("app.core.llm.warm_up", "app.core.embed.warm_up"):  # startup runs here: tests never call Ollama
         monkeypatch.setattr(warm_up, lambda: None)
     data = pdf("01-knee-consultation.pdf")
-    with TestClient(app, base_url="http://localhost") as one_server:  # one event loop for all five, like the real server (the limiter belongs to it)
+    # one event loop for all five, like the real server (the limiter belongs to it)
+    with TestClient(app, base_url="http://localhost") as one_server:
         with ThreadPoolExecutor(max_workers=5) as pool:
             replies = list(pool.map(lambda _: one_server.post("/documents", files={"file": ("a.pdf", data, "application/pdf")}), range(5)))
     assert [reply.status_code for reply in replies] == [200] * 5

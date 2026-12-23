@@ -3,8 +3,7 @@ import { saveNote } from "./api";
 import { messageFor } from "../server-message";
 import CheckFields from "./CheckFields";
 
-// Project 4.1: type a new note and save it. The fields the model read are shown to confirm or fix,
-// because a wrong field otherwise ends up silently in the filters, counts and timeline.
+// The fields the model read are shown to fix: a wrong one would end up silently in the filters, counts and timeline.
 // `deleted`: a note deleted from the list below has no fields left to fix, so its form closes.
 export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<number>; onChanged: () => void }) {
   const [text, setText] = useState("");

@@ -1,4 +1,4 @@
-"""Step 13: the MCP server, tested with the SDK's in-process client. Fake tools, no Ollama, no database."""
+"""The MCP server, tested with the SDK's in-process client. Fake tools, no Ollama, no database."""
 
 import logging
 import threading
@@ -85,7 +85,7 @@ def test_a_crisis_gets_only_the_crisis_message_and_the_tool_does_not_run() -> No
 
 
 def test_a_medical_emergency_gets_the_warning_on_top_of_the_result() -> None:
-    """CodeRabbit: "I have chest pain right now" over MCP lost its emergency message."""
+    """"I have chest pain right now" over MCP lost its emergency message."""
     registry = mcp_server.exposed_registry(fake_source())
     result = with_client(registry, lambda client: client.call_tool("askNotes", {"query": "chest pain right now"}))
     assert text_of(result) == f"{mcp_server.WARNING_LABEL}{MEDICAL}\n\n{DATA_LABEL}found chest pain right now"

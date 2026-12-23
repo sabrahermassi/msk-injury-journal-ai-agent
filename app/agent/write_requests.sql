@@ -1,4 +1,4 @@
--- Project 4 step 7: one row per confirmed write, keyed by its idempotency key.
+-- One row per confirmed write, keyed by its idempotency key.
 -- Safe to run many times. It holds IDs and fingerprints only, never note text.
 CREATE TABLE IF NOT EXISTS write_requests (
     user_id         TEXT NOT NULL,

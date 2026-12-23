@@ -135,7 +135,7 @@ def test_the_stream_returns_tool_calls(
 def test_a_stream_cut_off_before_its_last_record_is_not_an_answer(
     tokens: list[tuple[int | None, int | None]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """CodeRabbit: Ollama can end a stream without its done record. The partial text must not be returned."""
+    """Ollama can end a stream without its done record. The partial text must not be returned."""
     with pytest.raises(ModelUnavailableError):
         stream_with(monkeypatch, Message(role="assistant", content="Hello"), finishes=False)
     assert FakeStreamClient.closed  # the stream ended, so the worker closed it before saying so
@@ -144,7 +144,7 @@ def test_a_stream_cut_off_before_its_last_record_is_not_an_answer(
 def test_a_stream_past_its_time_is_closed(
     tokens: list[tuple[int | None, int | None]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """CodeRabbit: the HTTP timeout only limits the wait between pieces, not the whole answer."""
+    """The HTTP timeout only limits the wait between pieces, not the whole answer."""
     ticks = iter([0.0, 5.0, 20.0, 20.0])  # the start, then one clock read per piece
     monkeypatch.setattr(llm, "now", lambda: next(ticks))
     pieces = [Message(role="assistant", content="Your "), Message(role="assistant", content="knee")]
@@ -174,7 +174,7 @@ class StuckStreamClient(FakeClient):
 def test_a_read_stuck_waiting_for_the_next_piece_still_ends_on_time(
     tokens: list[tuple[int | None, int | None]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Claude review: the time check ran only when a piece arrived, so a stuck read could wait past it."""
+    """The time check ran only when a piece arrived, so a stuck read could wait past it."""
     StuckStreamClient.release, StuckStreamClient.closed = threading.Event(), False
     monkeypatch.setattr(llm, "Client", StuckStreamClient)
     seen: list[str] = []

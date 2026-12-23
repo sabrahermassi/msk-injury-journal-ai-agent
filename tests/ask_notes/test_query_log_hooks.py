@@ -1,4 +1,4 @@
-"""Project 3 step 1: each question writes one query log row. Answers stay exactly the same.
+"""Each question writes one query log row. Answers stay exactly the same.
 
 Since Project 4.1 questions come through the agent: its askNotes tool runs ask() inside the agent's
 trace (feature "agent"). These tests run the real askNotes tool inside such a trace, with fake models.

@@ -31,10 +31,8 @@ logger = logging.getLogger(__name__)
 REFUSAL = "I couldn't find a reliable answer in your notes."
 NOT_FOUND = "I could not find that in your notes."
 
-# Cosine similarity for "the notes clearly talk about this" (vector search). It no longer filters the
-# chunks we answer from (Project 3's search does that, see best_search.py); it only overrules an
-# "out of scope" label, and the agent's searchNotes tool still lists notes above it.
-# Chosen with app/ask_notes/evaluation/not_found.py.
+# Cosine similarity for "the notes clearly talk about this", chosen with app/ask_notes/evaluation/not_found.py.
+# It only overrules an "out of scope" label; the agent's searchNotes also lists only the notes above it.
 MIN_SCORE = 0.65
 
 SYSTEM = """You answer questions about the user's own injury notes.
@@ -171,12 +169,8 @@ def find_bad_quotes(quotes: list[Quote], chunks: list[RetrievedChunk]) -> list[Q
     return bad
 
 
-# "How is my knee?" said "your knee is fine" (an April note) and added a blister and sore thighs
-# (an October note), quoting only April. The quote check proves quotes are real; this catches an answer that
-# mixes in facts from a passage it didn't quote. Plain code, no model call. A word is flagged when it is in a
-# passage that wasn't quoted and not in a quoted passage, the question or a quoted note's date. Words in no
-# passage at all are the model's own wording ("treated", "cleaned") and are fine: a first version that
-# demanded every word be in a quote refused 11 of 20 test questions. Compared by stem ("walked", "walking").
+# "How is my knee?" quoted only April but added facts from October. A word is flagged when it is in an unquoted passage and not in
+# a quoted one, the question or a quoted note's date. Demanding every word be in a quote refused 11 of 20 test questions.
 MIN_MIXED_WORDS = 2  # one shared word ("pain", "doctor") is common across notes; two or more is mixing
 SMALL_TEXT = """
 a an the and or but so if then than that this these those there here it its it's is are was were be been being

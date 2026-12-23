@@ -329,8 +329,7 @@ def ask_notes_tool(user_id: str) -> Tool:
 
 
 # ---------- tool 4: addNote, the first tool that writes ----------
-# The model only proposes the note. The agent stops, shows it to the user, and the note is saved
-# only after the user says yes, with an idempotency key (app/agent/writes.py).
+# The model only proposes the note: it is saved after the user says yes, with an idempotency key (app/agent/writes.py).
 
 
 class AddNoteArgs(BaseModel):
@@ -441,14 +440,13 @@ ASK_DATABASE = Tool(
         # (WHERE body_part = 'knee') word for word, and got 0: body parts are stored like 'right knee'.
         "Count all notes: SELECT count(*) FROM journal. Filter only on what the question names. "
         "A body part may have a side ('right knee'): match it with ILIKE, for example body_part ILIKE '%ankle%'. "
-        # UI retest: "most painful" returned null, because DESC puts empty values first in Postgres
+        # "most painful" returned null, because DESC puts empty values first in Postgres
         "Some notes have no severity or body part: sort with ORDER BY severity DESC NULLS LAST. "
         # "What did I write in March 2026?" became a count with an ankle filter
         "To list the notes of a month or dates (searchNotes has no date filter): SELECT note_date, body_part, "
         "severity, text FROM journal WHERE note_date >= '2026-03-01' AND note_date < '2026-04-01' ORDER BY note_date. "
-        # Experiment 2: the baseline's database questions failed on rankings (the empty body part came first),
-        # on "most notes in a month", on averages, and on arithmetic. Examples use other body parts and years
-        # than the golden set, so the test questions are never the examples.
+        # Without examples the model failed on rankings (the empty body part came first), "most notes in a month", averages and
+        # arithmetic. They use other body parts and years than the golden set, so a test question is never an example.
         "Examples. Most common body part: SELECT body_part, count(*) FROM journal WHERE body_part IS NOT NULL "
         "GROUP BY body_part ORDER BY count(*) DESC LIMIT 1. "
         # No text value like 'YYYY-MM' here: the agent refuses a query with a text value the question does not

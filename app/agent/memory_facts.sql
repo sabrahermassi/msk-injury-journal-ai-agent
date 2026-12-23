@@ -1,5 +1,5 @@
--- Project 4 step 6b: long-term facts the user asked the agent to remember, across chats.
--- Safe to run many times. A fact is saved only after the user confirms it (step 7's write gate).
+-- Long-term facts the user asked the agent to remember, across chats.
+-- Safe to run many times. A fact is saved only after the user confirms it.
 CREATE TABLE IF NOT EXISTS memory_facts (
     id           BIGSERIAL PRIMARY KEY,
     user_id      TEXT NOT NULL,

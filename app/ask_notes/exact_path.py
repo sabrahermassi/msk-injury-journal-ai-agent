@@ -27,7 +27,8 @@ from app.semantic_search.extraction.check import month_number
 from app.core.search_filters import SearchFilters
 
 MONTH_YEAR = re.compile(r"\b([A-Za-z]{3,9})\.?,?\s+(\d{4})\b")
-DAY_MONTH_YEAR = re.compile(r"\b\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\.?,?\s+\d{4}\b")  # the one full-date form that holds a month and a year
+# the one full-date form that holds a month and a year
+DAY_MONTH_YEAR = re.compile(r"\b\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\.?,?\s+\d{4}\b")
 MIN_NAME_LETTERS = 3  # "Li" or "Ng" would match too many words
 
 
@@ -89,7 +90,7 @@ def question_names(question: str, doctors: Iterable[str]) -> Named:
     return Named(doctor_named(question, doctors), date_from, date_to)
 
 
-# The user's own doctors, and how many of their PDF chunks pass the caller's filters and the exact filter. user_id filters both, as everywhere.
+# The user's doctors, and how many of their PDF chunks pass the caller's filters and the exact one. user_id filters both.
 DOCTORS_SQL = "SELECT DISTINCT doctor FROM documents WHERE user_id = %s AND doctor IS NOT NULL"
 COUNT_SQL = """
 SELECT count(*)

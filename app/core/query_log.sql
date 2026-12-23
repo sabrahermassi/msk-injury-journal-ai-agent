@@ -1,17 +1,18 @@
--- Project 3, step 1: one row per question, written by every AI feature and by the eval harness.
--- IDs and numbers only. Never the question, the note text, the quotes or the answer.
+-- One row per question. IDs and numbers only: never the question, the note text, the quotes or the answer.
 -- Safe to run many times: every statement uses IF NOT EXISTS.
 
 CREATE TABLE IF NOT EXISTS query_log (
     id                   BIGSERIAL PRIMARY KEY,
     request_id           UUID NOT NULL UNIQUE,  -- also sent back in the X-Request-ID header
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
-    feature              TEXT NOT NULL,  -- search (P1), ask_notes (P2), agent (P4), eval (P3 harness), summary (the doctor summary highlights)
+    -- search (P1), ask_notes (P2), agent (P4), eval (P3 harness), summary (the doctor summary highlights)
+    feature              TEXT NOT NULL,
     user_id              TEXT NOT NULL,
     scope                TEXT CHECK (scope IN ('in_scope', 'out_of_scope', 'urgent')),
     chunk_ids            BIGINT[] NOT NULL DEFAULT '{}',  -- retrieved chunks, best first
     scores               REAL[] NOT NULL DEFAULT '{}',  -- their scores, same order
-    dropped_by_threshold INTEGER,  -- how many chunks a score cutoff removed (0.65 before Project 4.1, none then, the MiniLM rerank cutoff since)
+    -- how many chunks a score cutoff removed (0.65 before Project 4.1, none then, the MiniLM rerank cutoff since)
+    dropped_by_threshold INTEGER,
     quote_check          TEXT CHECK (quote_check IN ('passed', 'retried', 'failed')),
     outcome              TEXT CHECK (outcome IN ('answered', 'refused', 'not_found', 'error', 'timeout',
                                              'needs_confirmation', 'needs_clarification')),
@@ -20,7 +21,7 @@ CREATE TABLE IF NOT EXISTS query_log (
     retrieval_ms         INTEGER,
     generation_ms        INTEGER,
     total_ms             INTEGER,
-    -- Eval rows only (filled by the eval harness from step 3; NULL for real questions):
+    -- Eval rows only (filled by the eval harness; NULL for real questions):
     run_id               TEXT,  -- one eval run
     case_id              TEXT,  -- one golden question, e.g. g017
     search_mode          TEXT,  -- bm25, vector, hybrid, ...
@@ -30,12 +31,11 @@ CREATE TABLE IF NOT EXISTS query_log (
     reciprocal_rank      REAL  -- 1 / rank of the first relevant chunk, 0 if none
 );
 
--- Added in Project 3 step 10 (ALTER, so databases created before it get the columns too):
--- the LLM judge's verdict on a generated answer. Eval rows only.
+-- ALTER, so databases created before these columns get them too: the LLM judge's verdict on a generated answer. Eval rows only.
 ALTER TABLE query_log ADD COLUMN IF NOT EXISTS faithful BOOLEAN;  -- every claim is supported by the passages
 ALTER TABLE query_log ADD COLUMN IF NOT EXISTS answer_relevant BOOLEAN;  -- it answers the question asked
 
--- Added in Project 4.1 (fix list #20): a run waiting for the user (Run, Remember, Save, a clarifying question)
+-- A run waiting for the user (Run, Remember, Save, a clarifying question)
 -- gets its own outcome instead of none. Replaces the CHECK rule of databases created before it.
 ALTER TABLE query_log DROP CONSTRAINT IF EXISTS query_log_outcome_check;
 ALTER TABLE query_log ADD CONSTRAINT query_log_outcome_check CHECK (outcome IN (

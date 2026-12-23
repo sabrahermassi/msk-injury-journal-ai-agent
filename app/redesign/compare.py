@@ -293,9 +293,8 @@ def strip_fences(text: str) -> str:
     return (fenced.group(1) if fenced else text).strip()
 
 
-# The model's SQL is untrusted: it could name the real notes in ways no word list catches
-# (U&"not\0065s" is notes). So it runs as a role that can read nothing but a temporary copy of the
-# chosen user's rows. The role is created once; it can't log in and has no other grants.
+# The model's SQL could name the real notes in ways no word list catches (U&"not\0065s" is notes), so it runs as a role that can
+# read only a temporary copy of the chosen user's rows. The role can't log in and has no other grants.
 EVAL_ROLE = "redesign_eval"
 MAKE_EVAL_ROLE = """DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'redesign_eval') THEN

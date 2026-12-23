@@ -80,9 +80,8 @@ def forget_chats() -> None:
 MAX_TRACE_CHARS = 2000  # a tool result longer than this is cut in the trace (the model still gets all of it)
 FAILED = "The agent failed. Try again."
 
-# How a run ended, for the query log. A run that stopped to ask the user (a save or query to confirm, a
-# clarifying question) is logged as waiting (an empty outcome would look like a crash). askNotes sets scope,
-# chunks and the quote check on the same row; if it runs twice in one question, the last call's values are kept.
+# How a run ended, for the query log. Waiting for the user has its own outcome: an empty one would look like a crash.
+# If askNotes runs twice in one question, the row keeps the last call's scope, chunks and quote check.
 OUTCOMES: dict[str, query_log.Outcome] = {
     "answered": "answered",
     "failed_check": "refused",
@@ -103,7 +102,8 @@ def log_outcome(trace: query_log.QueryTrace, result: AgentResult) -> None:
     if result.stop_reason == "answered" and any(same_text(result.answer, refusal) for refusal in REFUSALS):
         trace.scope, trace.outcome = "out_of_scope", "refused"
     elif result.stop_reason == "answered" and same_text(result.answer, NOT_FOUND):
-        trace.outcome = "not_found"  # askNotes found nothing (the rerank cutoff, or the model said so): countable as a false refusal
+        # askNotes found nothing (the rerank cutoff, or the model said so): countable as a false refusal
+        trace.outcome = "not_found"
     elif result.stop_reason == "answered" and same_text(result.answer, REFUSAL):
         trace.outcome = "refused"  # askNotes' quote check failed twice
 
@@ -332,7 +332,8 @@ def finish(conversation: Conversation, key: str, proposal: Proposal, message: st
            outcome: Literal["ran", "replayed", "cancelled", "left_pending", "refused"],
            details: str | None = None) -> ConfirmResult:
     """The user decided: forget the proposal and remember the real outcome, like the terminal chat."""
-    if conversation.proposals.pop(key, None) is not None and proposal.question is not None:  # a double click only remembers it once
+    # a double click only remembers it once
+    if conversation.proposals.pop(key, None) is not None and proposal.question is not None:
         with conversation.lock:
             # memory keeps the SQL and the columns too: "3 · 8" alone loses which average is which
             kept = CANCELLED if outcome == "cancelled" else f"{message}\n{details}" if details else message

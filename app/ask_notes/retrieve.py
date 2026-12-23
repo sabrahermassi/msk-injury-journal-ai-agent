@@ -55,12 +55,8 @@ def doctor_pattern(last_name: str) -> str:
     return rf"\m{re.escape(last_name)}\M"
 
 
-# The first part (eligible) keeps only this user's chunks that pass the filters. MATERIALIZED makes Postgres
-# finish that part first, so the last SELECT ranks every eligible chunk exactly. Without it, Postgres can use the
-# HNSW index, which looks at only ~40 nearest chunks and filters afterwards: if those belong to other users
-# or fail the filters, you get fewer than top_k results, or none.
-# The first arm is the user's notes. The second is the user's PDFs (documents.user_id), and it is off unless %(documents)s is
-# true, so a caller that expects notes never meets a PDF chunk. A PDF has no severity, so min_severity leaves PDFs out.
+# MATERIALIZED makes Postgres filter first, then rank every eligible chunk. Without it the HNSW index looks at only ~40 nearest
+# chunks and filters afterwards, which can leave fewer than top_k. PDFs are off unless %(documents)s, and never pass min_severity.
 SQL = """
 WITH eligible AS MATERIALIZED (
     SELECT c.id, c.note_id, NULL::bigint AS document_id, c.position, c.start_offset, c.end_offset, c.text, c.embedding,

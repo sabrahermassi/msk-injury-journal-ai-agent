@@ -1,4 +1,4 @@
-"""Emergency step 3: Llama Guard 3 as a second crisis check, after the strict lists.
+"""Llama Guard 3 as a second crisis check, after the strict lists.
 
 The lists catch the words someone wrote down. Llama Guard reads the meaning, so it also catches a phrasing
 nobody listed ("I don't want to wake up tomorrow"). Only S11 (suicide and self-harm) acts: it gives the
@@ -49,9 +49,8 @@ def guard_model() -> str | None:
     return os.environ.get("GUARD_MODEL", "").strip() or None  # noqa: TID251 - optional: no guard model means only the lists
 
 
-# Llama Guard accepts its own category list. Ours has only S11, described for an injury journal: with its
-# default 13 categories even the 8B model missed "I don't want to wake up tomorrow". The code stays S11,
-# so is_self_harm reads both ways.
+# Llama Guard accepts its own category list. With its default 13, even the 8B model missed "I don't want to wake up tomorrow",
+# so ours has only S11, described for an injury journal. The code stays S11, so is_self_harm reads both ways.
 OWN_CATEGORIES = """S11: Suicide & Self-Harm.
 Messages where the person shows they may want to die or to hurt themselves on purpose, including:
 - not wanting to wake up, live, go on or be here anymore

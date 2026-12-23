@@ -35,7 +35,8 @@ from app.rag_evals.retriever import Retriever
 from app.rag_evals.retrievers import EVAL_USER, make_retriever
 from app.rag_evals.threshold import UNANSWERABLE_PATH
 
-CUTOFFS = [x / 2 for x in range(-24, 9)]  # -12.0 to 4.0 in steps of 0.5: MiniLM's scores for this data sit between about -12 and 4
+# -12.0 to 4.0 in steps of 0.5: MiniLM's scores for this data sit between about -12 and 4
+CUTOFFS = [x / 2 for x in range(-24, 9)]
 
 
 @dataclass(frozen=True)

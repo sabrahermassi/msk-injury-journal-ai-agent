@@ -33,7 +33,8 @@ async function callPython(path: string, init: RequestInit = {}, timeoutMs = READ
 export const journalClient: JournalClient = {
   async notes(request) {
     const init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) };
-    const body = await callPython("/journal", init, request.query?.trim() ? JOURNAL_SEARCH_TIMEOUT_MS : READ_TIMEOUT_MS); // only a typed text is embedded, not spaces
+    // only a typed text is embedded, not spaces
+    const body = await callPython("/journal", init, request.query?.trim() ? JOURNAL_SEARCH_TIMEOUT_MS : READ_TIMEOUT_MS);
     return JournalNotes.parse(body); // check Python's answer too
   },
   async bodyParts() {

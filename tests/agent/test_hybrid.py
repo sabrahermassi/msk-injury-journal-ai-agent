@@ -1,4 +1,4 @@
-"""Step 14: the hybrid router. Fake embeddings and fake tools: no Ollama, no database."""
+"""The hybrid router. Fake embeddings and fake tools: no Ollama, no database."""
 
 import math
 from typing import Any
@@ -274,7 +274,7 @@ def test_memory_keeps_the_agents_answer_after_a_failed_direct_route() -> None:
     assert not routed.direct and routed.remembered() == "from the agent"
 
 
-# ---------- fix list #15: a direct route shows the answer, not the tool's raw text ----------
+# ---------- a direct route shows the answer, not the tool's raw text ----------
 
 def test_a_direct_ask_notes_shows_only_the_answer() -> None:
     text = 'Answer: No X-ray was needed.\nQuotes from the notes:\n- "no X-ray was needed" (note 70, dated 2026-03-05)'
@@ -291,7 +291,7 @@ def test_a_direct_search_notes_list_has_no_note_ids() -> None:
 
 
 def test_code_answers_a_statement_before_the_router_and_the_agent() -> None:
-    """Fix list #23: "I had a stroke of luck, no fracture" went to the agent, which made up SQL."""
+    """"I had a stroke of luck, no fracture" went to the agent, which made up SQL."""
     from app.agent.agent import OFFER_TO_SAVE
 
     called: list[str] = []
@@ -300,7 +300,7 @@ def test_code_answers_a_statement_before_the_router_and_the_agent() -> None:
 
 
 def test_an_answer_that_says_quotes_from_the_notes_is_not_cut_short() -> None:
-    """Review: the answer stopped at its own "Quotes from the notes:" and the page got "The instruction was:"."""
+    """The answer stopped at its own "Quotes from the notes:" and the page got "The instruction was:"."""
     from datetime import date
 
     from app.ask_notes.answer import Citation
@@ -312,7 +312,7 @@ def test_an_answer_that_says_quotes_from_the_notes_is_not_cut_short() -> None:
 
 
 def test_a_direct_search_shows_note_text_as_written() -> None:
-    """Review: the page's id filter rewrote the user's own note text ("repeat note 3 exercises")."""
+    """The page's id filter rewrote the user's own note text ("repeat note 3 exercises")."""
     def search(args: SearchNotesArgs) -> str:
         return "Found 1 notes, best first:\n1. note 7, date 2026-04-06, body part knee, severity 2: repeat note 3 exercises (fact 2)"
 
@@ -324,7 +324,7 @@ def test_a_direct_search_shows_note_text_as_written() -> None:
 
 
 def test_a_code_reply_still_shows_its_route() -> None:
-    """Review: under AGENT_ROUTER=hybrid a code reply had no router row on the page and no log line."""
+    """Under AGENT_ROUTER=hybrid a code reply had no router row on the page and no log line."""
     events: list[dict[str, Any]] = []
     run_hybrid("I had a stroke of luck, no fracture", router_for({}), registry([]), fake_agent([]),
                on_event=events.append)

@@ -22,18 +22,12 @@ from app.core.search_filters import SearchFilters
 
 MAX_NOTES = 50  # one page of the Journal
 
-# MiniLM's score for "this note is about the text typed" (not a cosine: about -12 unrelated to +10 a
-# close match). Notes below it are hidden. Set from the golden set with the threshold sweep
-# (python -m app.rag_evals.threshold --mode weighted-0.7+minilm --thresholds ...): -11.5 is the highest
-# value that keeps recall@5 at 98%, the same as no cutoff; -11 already drops it to 96%, -5 to 83%.
-# Missing a real note is worse than an extra one, so it only hides the clearly unrelated.
+# MiniLM's score (about -12 unrelated, +10 a close match) under which a note is hidden. -11.5 is the highest value that keeps
+# recall@5 at 98%, the same as no cutoff; -11 drops it to 96%. The sweep's command is in docs/journal/README.md.
 MIN_MATCH = -11.5
 
-# MIN_MATCH alone can't hide nonsense: "zzqx" scores about -11.3 against every note, as high as some
-# real matches. So each search is also checked as a whole: when no note shares a word with the text
-# (BM25 finds nothing) and even the best note scores under CLEAR_MATCH, nothing is related: no notes.
-# Real text nearly always shares a word with some note; when it doesn't (other words for the same
-# thing), MiniLM scores the right note well above -9.
+# Nonsense such as "zzqx" scores about -11.3 on every note, as high as some real matches. So when no note shares a word with the
+# text and the best score is under this, nothing is shown. A right note in other words scores well above -9.
 CLEAR_MATCH = -9.0
 
 # The same filters as retrieve() (askNotes): body part as "contains", the rest exact. A note without a

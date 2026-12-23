@@ -6,9 +6,8 @@ import { DocumentFieldsRequest } from "../src/documents/schemas.js";
 import { NoteFieldsRequest, NoteRequest } from "../src/ask-notes/schemas.js";
 import { HighlightsRequest, JournalRequest } from "../src/journal/schemas.js";
 
-// The contract between this API and Python: every body Zod accepts must also pass Python's model.
-// Otherwise a user's mistake is a 422 from Python, which this API reports as a 502 "not available".
-// python-requests.json is written by `uv run python -m app.core.contract` (a Python test keeps it current).
+// Every body Zod accepts must pass Python's model too: otherwise a user's mistake shows as a 502 "not available".
+// `uv run python -m app.core.contract` writes python-requests.json, and a Python test keeps it current.
 
 type Schema = { [key: string]: any };
 

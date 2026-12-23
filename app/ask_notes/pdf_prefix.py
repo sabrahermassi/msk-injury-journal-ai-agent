@@ -21,7 +21,8 @@ def search_header(fields: DocumentFields, section_title: str | None, with_body_p
     kind = TYPE_WORDS.get(fields.doc_type or "")
     first = " ".join(part for part in (kind, fields.doc_date) if part)  # "Report 2024-03-12", "Report" or "2024-03-12"
     body_part = fields.body_part if with_body_part else None
-    title = None if section_title and names_the_patient(section_title) else section_title  # a heading can hold the name, the fields cannot
+    # a heading can hold the name, the fields cannot
+    title = None if section_title and names_the_patient(section_title) else section_title
     return " | ".join(part for part in (first, fields.doctor, body_part, title) if part)
 
 

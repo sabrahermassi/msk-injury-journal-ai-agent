@@ -28,7 +28,8 @@ CREATE INDEX IF NOT EXISTS documents_user_date_idx ON documents (user_id, doc_da
 CREATE INDEX IF NOT EXISTS documents_user_body_part_idx ON documents (user_id, body_part);
 
 -- A chunk now belongs to a note or to a document, so one search covers both.
-ALTER TABLE chunks ADD COLUMN IF NOT EXISTS document_id BIGINT REFERENCES documents(id) ON DELETE CASCADE;  -- delete a document, its chunks go too
+-- delete a document, its chunks go too
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS document_id BIGINT REFERENCES documents(id) ON DELETE CASCADE;
 ALTER TABLE chunks ADD COLUMN IF NOT EXISTS page INTEGER;  -- the PDF page of the chunk, so a quote can show it
 ALTER TABLE chunks ADD COLUMN IF NOT EXISTS section_title TEXT;  -- the heading of the section a PDF chunk came from
 ALTER TABLE chunks ALTER COLUMN note_id DROP NOT NULL;

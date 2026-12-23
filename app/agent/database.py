@@ -1,4 +1,4 @@
-"""Project 4 step 9: askDatabase, the text-to-SQL tool. The model writes one SELECT; our code decides
+"""askDatabase, the text-to-SQL tool. The model writes one SELECT; our code decides
 whether it runs.
 
 The model only writes text. Before anything runs:
@@ -87,7 +87,7 @@ DESC_ALONE = re.compile(r"\bDESC\b(?!\s+NULLS\b)", re.IGNORECASE)
 
 def nulls_last(sql: str) -> str:
     """Every DESC without a NULLS clause becomes DESC NULLS LAST, outside string literals.
-    UI test: "What is my most painful injury?" ran ORDER BY severity DESC LIMIT 1 and got a note with no
+    "What is my most painful injury?" ran ORDER BY severity DESC LIMIT 1 and got a note with no
     severity, because Postgres puts empty values first in DESC order. Told in the tool description, the
     3B model still left it out, so code adds it."""
     parts = QUOTED.split(sql)  # odd positions are the literals: left as they are
@@ -192,7 +192,7 @@ def cell(value: Any) -> str:
 
 def format_result(result: QueryResult, hint: bool = True) -> str:
     """The SQL and the rows, as the model reads them. hint: when nothing is found, list the body parts the
-    notes use, so the model can fix a guess like 'knees'. The user never sees the hint (#24)."""
+    notes use, so the model can fix a guess like 'knees'. The user never sees the hint."""
     lines = [f"SQL: {result.sql}"]
     if not result.rows:
         lines.append("No rows.")
@@ -208,12 +208,12 @@ def format_result(result: QueryResult, hint: bool = True) -> str:
 
 
 # What the page shows after you press Run: a plain sentence written by code, never by the model.
-# The SQL and the rows are folded under it (fix list #2). UI test: "No rows." then a list of body parts.
+# The SQL and the rows are folded under it.
 SEARCHED_WORDS = re.compile(r"ILIKE\s+'%([^%']+)%'", re.IGNORECASE)
 COUNT_ALL = re.compile(r"^SELECT\s+count\(\*\)", re.IGNORECASE)
 
 
-# Review: "WHERE body_part NOT ILIKE '%knee%'" found no rows and the page said "No notes about knee."
+# "WHERE body_part NOT ILIKE '%knee%'" found no rows and the page said "No notes about knee."
 # A topic is named only when the whole WHERE is "column ILIKE '%word%'" checks joined by OR.
 WHERE = re.compile(r"\bWHERE\b(.*?)(?:\bGROUP\s+BY\b|\bORDER\s+BY\b|\bHAVING\b|\bLIMIT\b|;|$)",
                    re.IGNORECASE | re.DOTALL)

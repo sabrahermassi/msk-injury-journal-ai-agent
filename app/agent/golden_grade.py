@@ -1,4 +1,4 @@
-"""Project 4.1, SLO step 5: grade a golden run's answers by hand, in the terminal.
+"""Grade a golden run's answers by hand, in the terminal.
 
 The runner (app.agent.golden_run) checks tools, refusals, emergency levels, confirm cards and keywords by code.
 It cannot tell if an answer is right or if every claim in it is backed by a note. You decide, and this script

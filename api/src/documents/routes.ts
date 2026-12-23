@@ -21,14 +21,14 @@ function refuse(res: ExpressResponse, code: RefusalCode, message: string): void 
   res.status(REFUSALS[code]).json({ detail: { code, message } }); // Python's body shape, so the page reads one
 }
 
-// A bad upload (no file, a second file, another field, not multipart): the same coded body as Python's, so the page reads one shape.
+// A bad upload (no file, two files, not multipart): the same coded body as Python's, so the page reads one shape.
 function badUpload(res: ExpressResponse): void {
   refuse(res, "bad_upload", "Upload exactly one PDF file.");
 }
 
 const startsLikePdf = (bytes: Uint8Array) => PDF_START.every((byte, index) => bytes[index] === byte);
 
-// Project 4.2, Medical PDFs: /api/documents (upload, list), /api/documents/:id (delete), /api/documents/:id/fields and /api/documents/:id/file.
+// /api/documents (upload, list), /api/documents/:id (delete), and its /fields and /file.
 export function documentsRoutes(python: DocumentsClient): Router {
   const router = Router();
 

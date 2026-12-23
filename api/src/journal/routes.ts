@@ -3,7 +3,7 @@ import { sendFailure } from "../python-errors.js";
 import { HighlightsRequest, JournalRequest, SummaryQuery } from "./schemas.js";
 import type { JournalClient } from "./python-client.js";
 
-// Project 4.1 routes: /api/journal, /api/journal/body-parts, /api/journal/timeline, /api/journal/summary and /api/journal/summary/highlights. They replace Project 1's /api/search
+// The /api/journal routes: the search, body-parts, timeline, summary and summary/highlights.
 // and /api/body-parts, which read the old JSON file instead of the Postgres notes.
 export function journalRoutes(python: JournalClient): Router {
   const router = Router();

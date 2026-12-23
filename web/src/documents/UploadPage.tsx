@@ -28,8 +28,7 @@ function resultMessage(result: UploadResult): string {
   return first + blankPagesNote(result.blank_pages);
 }
 
-// Project 4.2, Medical PDFs: choose PDFs, see what happened to each one, and check what was read from the saved ones.
-// The page stays mounted while hidden, so an upload still running is not lost when you switch pages.
+// Stays mounted while hidden, so an upload still running is not lost when you switch pages.
 // `visit` goes up each time the page is shown: the list of documents reloads.
 export default function UploadPage({ visit }: { visit: number }) {
   const [uploads, setUploads] = useState<Upload[]>([]);

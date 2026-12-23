@@ -1,4 +1,4 @@
-"""Step 7: a confirmed write runs once per idempotency key. Real Postgres, fake write tool.
+"""A confirmed write runs once per idempotency key. Real Postgres, fake write tool.
 
 The write tool here only counts its calls, so no model and no note is involved: the tests show
 that the key alone stops a second run, including two requests at the same moment.

@@ -225,8 +225,7 @@ function InjuryCard({
   );
 }
 
-// The doctor summary: for each injury, its notes and PDFs by date, with numbers worked out by plain code. The only use of
-// a language model is the "Show treatments and effects" button, which picks sentences and labels them as the AI's.
+// The numbers come from plain code. Only the "Show treatments and effects" button uses a language model, and says so.
 // `visit` goes up each time the page is shown: the summary reloads.
 export default function SummaryPage({ visit }: { visit: number }) {
   const [dateFrom, setDateFrom] = useState("");

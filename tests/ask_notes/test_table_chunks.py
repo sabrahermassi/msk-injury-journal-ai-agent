@@ -28,7 +28,8 @@ def words(text: str) -> list[float]:
     """A fake embedding: how often each of a few words occurs. The same words in a chunk and a question score high."""
     vocabulary = ["crp", "uric", "paracetamol", "knee", "result", "test"]
     found = re.findall(r"[a-z]+", text.lower())
-    return [*(float(found.count(word)) for word in vocabulary), 0.01]  # the last number keeps a chunk with none of the words from being a zero vector
+    # the last number keeps a chunk with none of the words from being a zero vector
+    return [*(float(found.count(word)) for word in vocabulary), 0.01]
 
 
 def fake_embed_texts(texts: list[str]) -> list[list[float]]:
@@ -65,7 +66,8 @@ def test_the_rank_is_the_first_chunk_from_the_right_document_and_page() -> None:
     assert judge(question(), ranking).rank == 3
     assert judge(question(expected_pages=[2]), ranking).rank == 2
     assert judge(question(expected_document="c.pdf"), ranking).rank is None
-    assert judge(question(expected_quote="z"), ranking).quote_rank == 3  # the first chunk that holds the answer, not only the page
+    # the first chunk that holds the answer, not only the page
+    assert judge(question(expected_quote="z"), ranking).quote_rank == 3
     assert judge(question(expected_quote="nowhere"), ranking).quote_rank is None
 
 

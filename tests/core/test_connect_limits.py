@@ -44,7 +44,8 @@ PENDING = PendingWrite("addNote", {}, "key", True)
 
 
 @pytest.mark.parametrize(("module", "read"), [
-    (ingest, lambda: ingest.ingest_note("a note", "a-model", user_id="test-user")),  # its first query: is this note saved already?
+    # its first query: is this note saved already?
+    (ingest, lambda: ingest.ingest_note("a note", "a-model", user_id="test-user")),
     (ingest, lambda: ingest.get_note(1, user_id="test-user")),
     (ingest_document, lambda: ingest_document.saved_document("hash", "a-model", "test-user")),
     (writes, lambda: writes.earlier_result(PENDING, "test-user", "hash")),

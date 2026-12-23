@@ -135,7 +135,8 @@ def test_two_wrong_answers_raise_fields_failed_and_a_third_call_is_never_made(mo
     with pytest.raises(FieldsFailed) as raised:
         extract_fields("text")
     assert len(chat.asked) == 2 and "12 March" not in str(raised.value)  # the model's output is not in the error
-    assert raised.value.__cause__ is None and raised.value.__suppress_context__  # nor in the traceback, where a log would print it
+    # nor in the traceback, where a log would print it
+    assert raised.value.__cause__ is None and raised.value.__suppress_context__
 
 
 def test_ollama_down_passes_through_for_the_model_down_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -161,11 +162,13 @@ def test_the_patient_label_is_found_in_any_case(label: str) -> None:
 
 
 def test_the_name_is_replaced_as_whole_words_in_any_case_and_only_when_it_is_a_name() -> None:
-    assert without_patient_name("Patient: Mark\nA Market in May. MARK saw it.") == "\nA Market in May. the patient saw it."  # not inside Market
+    # not inside Market
+    assert without_patient_name("Patient: Mark\nA Market in May. MARK saw it.") == "\nA Market in May. the patient saw it."
     assert without_patient_name("Patient: ALEX SAMPLE\nAlex Sample and alex sample.") == "\nthe patient and the patient."
     kept = "Patient: Left knee pain\nThe left knee is swollen."
     assert without_patient_name(kept) == kept  # a side and a body part are not a name: nothing is rewritten
-    assert without_patient_name("Patient: May Smith\nMay Smith has knee pain.") == "\nthe patient has knee pain."  # "May" is a first name here
+    # "May" is a first name here
+    assert without_patient_name("Patient: May Smith\nMay Smith has knee pain.") == "\nthe patient has knee pain."
 
 
 def test_the_label_removal_stops_at_the_next_label() -> None:
@@ -232,9 +235,11 @@ def test_a_name_or_a_diagnosis_the_text_does_not_hold_becomes_null(name: str) ->
 
 def test_a_diagnosis_must_be_stated_as_one_in_its_line_or_under_its_heading() -> None:
     text = "Exercise sheet\nFor elbow pain on the outer side.\n\n3. Diagnosis\nSuspected medial meniscus strain.\n\nMy impression is subacromial pain."
-    assert check_document_fields(text, fields(diagnosis="elbow pain on the outer side")).diagnosis is None  # a reason, not a diagnosis
+    # a reason, not a diagnosis
+    assert check_document_fields(text, fields(diagnosis="elbow pain on the outer side")).diagnosis is None
     assert check_document_fields(text, fields(diagnosis="Suspected medial meniscus strain.")).diagnosis == "Suspected medial meniscus strain."
-    assert check_document_fields(text, fields(diagnosis="subacromial pain")).diagnosis == "subacromial pain"  # the cue is in its own line
+    # the cue is in its own line
+    assert check_document_fields(text, fields(diagnosis="subacromial pain")).diagnosis == "subacromial pain"
 
 
 def test_a_follow_up_must_say_so_in_its_line_or_under_its_heading() -> None:
@@ -256,9 +261,11 @@ def test_the_two_characters_backslash_n_in_a_list_are_a_newline() -> None:
 def test_a_changed_number_is_not_the_same_value() -> None:
     text = "Prednisolone 2.5 mg daily. Pain is 6/10. Take 400 mg."
     assert check_document_fields(text, fields(medications="Prednisolone 2.5 mg daily.")).medications == "Prednisolone 2.5 mg daily."
-    assert check_document_fields(text, fields(medications="Prednisolone 25 mg daily.")).medications is None  # the point is part of the dose
+    # the point is part of the dose
+    assert check_document_fields(text, fields(medications="Prednisolone 25 mg daily.")).medications is None
     assert check_document_fields(text, fields(medications="Take 4.00 mg.")).medications is None
-    assert check_document_fields(text, fields(medications="take 400  MG")).medications == "take 400  MG"  # case and spaces still do not matter
+    # case and spaces still do not matter
+    assert check_document_fields(text, fields(medications="take 400  MG")).medications == "take 400  MG"
 
 
 def test_a_number_is_not_cut_out_of_a_longer_one() -> None:
@@ -327,7 +334,8 @@ def test_a_follow_up_or_a_diagnosis_with_a_name_in_it_is_dropped_and_the_other_l
 def test_a_list_keeps_the_lines_the_text_holds_and_drops_the_others() -> None:
     text = "Ibuprofen 400 mg, three times daily. Codeine 30 mg at night."
     checked = check_document_fields(text, fields(medications="Ibuprofen 400 mg, three times daily.\nMorphine 10 mg\nCodeine 30 mg at night\nCodeine 30 mg at night"))
-    assert checked.medications == "Ibuprofen 400 mg, three times daily.\nCodeine 30 mg at night"  # one line dropped, one repeat merged
+    # one line dropped, one repeat merged
+    assert checked.medications == "Ibuprofen 400 mg, three times daily.\nCodeine 30 mg at night"
     assert check_document_fields(text, fields(follow_ups="Return in four weeks")).follow_ups is None  # nothing left: null
 
 
@@ -339,9 +347,12 @@ def test_a_body_part_is_said_in_the_words_notes_use() -> None:
 
 def test_a_body_part_the_text_does_not_name_becomes_null() -> None:
     assert check_document_fields("Pain in the left knee.", fields(body_part="left knee")).body_part == "left knee"
-    assert check_document_fields("Pain in the left knee.", fields(body_part="right ankle")).body_part is None  # not swapped for the knee
-    assert check_document_fields("Pain in the right knee.", fields(body_part="left knee")).body_part is None  # the side must be there too
-    assert check_document_fields("Low back pain.", fields(body_part="lower back")).body_part == "lower back"  # a spelling notes also accept
+    # not swapped for the knee
+    assert check_document_fields("Pain in the left knee.", fields(body_part="right ankle")).body_part is None
+    # the side must be there too
+    assert check_document_fields("Pain in the right knee.", fields(body_part="left knee")).body_part is None
+    # a spelling notes also accept
+    assert check_document_fields("Low back pain.", fields(body_part="lower back")).body_part == "lower back"
 
 
 def test_nothing_is_ever_added_to_an_answer_of_nulls() -> None:

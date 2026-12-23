@@ -113,7 +113,7 @@ def test_a_question_that_asks_for_advice_or_a_judgment_is_caught(question: str) 
     "Did the report say my cholesterol was normal?", "Can you show me the notes where I took ibuprofen?", "How bad was my back pain in March?",
     "What is my blood type?", "When is my next check-up with the doctor?", "Which injuries came back more than once?",
     "What is the capital of France?", "Why did I stop running last spring?",
-    # found in review: real note questions the first list refused
+    # real note questions the first list refused
     "Can I take a look at my last note?", "Can I use my notes to find when the knee started?", "What do I have scheduled for next week?",
     "What do I have in my notes about the shoulder?", "Is the note about my serious injury from March?",
     "Is my physio appointment safe to find in the notes?", "What did you recommend?", "What do you think happened to my knee?",
