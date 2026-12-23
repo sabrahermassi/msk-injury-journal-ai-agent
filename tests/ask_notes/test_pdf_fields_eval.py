@@ -7,7 +7,7 @@ import pytest
 from app.ask_notes.evaluation import pdf_fields as evaluation
 from app.ask_notes.evaluation.pdf_fields import READINGS, Gold, Summary, best_reading, count, grade, leaks_the_name, load_gold, measure
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed
-from app.core.model_call import ModelUnavailableError
+from app.core.model_call import ModelMissingError, ModelUnavailableError
 
 FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"
 NULLS = dict.fromkeys(evaluation.FIELDS)
@@ -134,6 +134,21 @@ def test_measure_records_a_model_that_failed_or_timed_out_as_nothing_read(monkey
     monkeypatch.setattr(evaluation, "extract_fields", down)
     slow, _ = measure(READINGS[0], one_pdf(name), load_gold(), None)
     assert slow.timed_out == [name] and slow.failed == []
+
+
+@pytest.mark.parametrize("fails_on", [1, 2])  # the first answer, or the second one without the hidden line
+def test_a_model_that_is_not_installed_stops_the_measurement(fails_on: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+
+    def not_installed(text: str, model: str | None) -> DocumentFields:
+        calls.append(text)
+        if len(calls) == fails_on:
+            raise ModelMissingError("The language model is not installed.")
+        return fields(clinic="Brookline Clinic")
+
+    monkeypatch.setattr(evaluation, "extract_fields", not_installed)
+    with pytest.raises(ModelMissingError):
+        measure(READINGS[0], one_pdf("10-wrist-hidden-text.pdf"), load_gold(), None)
 
 
 def test_measure_counts_a_name_leak_and_checks_that_the_hidden_line_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
