@@ -18,9 +18,17 @@ export async function failed(response: Response, path: string): Promise<never> {
   throw new Error(`Python service answered ${response.status} on ${path}`);
 }
 
-// For a route: 503 with Python's message, or 502 with the route's own text for any other failure.
-export function sendFailure(res: ExpressResponse, error: unknown, fallback: string): void {
+// The call ran out of time: AbortSignal.timeout gives this error, while waiting for the answer or while reading it.
+export function ranOutOfTime(error: unknown): boolean {
+  return error instanceof Error && error.name === "TimeoutError";
+}
+
+export const TOO_SLOW = "The AI service took too long to answer. Try again. If it happens again, restart the AI service.";
+
+// For a route: 503 with Python's message, 504 when the call ran out of time, or 502 with the route's own text for any other failure.
+export function sendFailure(res: ExpressResponse, error: unknown, fallback: string, tooSlow = TOO_SLOW): void {
   console.error(error);
   if (error instanceof PythonUnavailable) res.status(503).json({ error: error.message });
+  else if (ranOutOfTime(error)) res.status(504).json({ error: tooSlow });
   else res.status(502).json({ error: fallback });
 }

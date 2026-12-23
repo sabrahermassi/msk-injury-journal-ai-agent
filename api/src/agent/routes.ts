@@ -1,6 +1,6 @@
 import { Router, type Response } from "express";
 import { AgentEvent, AgentRequest, ConfirmRequest, ConfirmResult } from "./schemas.js";
-import { PythonError } from "../python-errors.js";
+import { PythonError, ranOutOfTime, TOO_SLOW } from "../python-errors.js";
 import type { AgentClient } from "./python-client.js";
 
 function send(res: Response, event: AgentEvent): void {
@@ -66,6 +66,12 @@ export function agentRoutes(python: AgentClient): Router {
       res.status(502).json({ error: "The AI service sent something unexpected." });
     } catch (error) {
       console.error(error);
+      if (ranOutOfTime(error)) {
+        // Python may still finish the save, and then it forgets the key: Confirm again would get a 404 for a note that was saved.
+        const maybeSaved = "This may still have been saved. Check your journal before you try again.";
+        res.status(504).json({ error: parsed.data.decision === "confirm" ? maybeSaved : TOO_SLOW });
+        return;
+      }
       res.status(502).json({ error: "The AI service is not available." });
     }
   });
