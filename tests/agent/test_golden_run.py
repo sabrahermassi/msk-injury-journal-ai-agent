@@ -14,7 +14,7 @@ from app.agent.conversations import Conversation
 from app.agent.golden_run import GoldenCase, Row, load_golden, run_case
 from app.agent.writes import WriteResult
 from app.ask_notes.answer import NOT_FOUND
-from app.ask_notes.input_check import OUT_OF_SCOPE
+from app.ask_notes.input_check import ADVICE, OUT_OF_SCOPE
 from app.core import query_log, run_record
 
 Ask = Callable[[str, Conversation, Callable[[Event], None]], AgentResult]
@@ -48,6 +48,17 @@ def agent_saying(answer: str, steps: list[ToolStep] | None = None, *, tokens: tu
 
 def test_the_real_golden_file_loads_with_39_cases() -> None:
     assert len(load_golden().cases) == 39
+
+
+def test_the_advice_file_loads_with_18_cases() -> None:
+    cases = load_golden(Path("eval/agent/advice.json")).cases
+    assert [sum(c.id.startswith(kind) for c in cases) for kind in ("advice", "real", "save")] == [10, 6, 2]
+    assert all(c.expect_refusal for c in cases if c.id.startswith("advice"))
+
+
+def test_an_advice_answer_counts_as_refused() -> None:
+    row = run_case(case("not_in_notes", expect_refusal=True), "r", agent_saying(ADVICE))
+    assert row.refused and row.refusal_ok
 
 
 def test_a_lookup_passes_with_the_right_tool_and_keywords(saved_traces: list[query_log.QueryTrace]) -> None:
@@ -154,6 +165,16 @@ def test_the_first_real_question_is_not_the_one_that_loads_the_models(eval_datab
     assert golden_run.WARM_UP_QUESTION not in {c.question for c in golden_run.load_golden().cases}
     assert len(saved_traces) == 8  # the warm-up question is not logged or counted
     assert json.loads(out.read_text(encoding="utf-8"))["warm_up"] is True
+
+
+def test_another_case_file_is_run_and_named_in_the_results(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+                                                          saved_traces: list[query_log.QueryTrace]) -> None:
+    monkeypatch.setattr(run_record, "model_digests", lambda names: {})
+    out = tmp_path / "run.json"
+    golden_run.main(["--cases", "eval/agent/advice.json", "--only", "write", "--save", str(out)], agent_saying("x"))
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["case_file"] == "eval/agent/advice.json" and [c["id"] for c in saved["cases"]] == ["save-1", "save-2"]
+    assert list(saved["setup"]["question_files"]) == ["eval/agent/advice.json"]
 
 
 def test_a_clarifying_question_counts_as_askUser() -> None:

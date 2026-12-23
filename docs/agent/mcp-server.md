@@ -77,6 +77,10 @@ injury-journal tools: how many notes do I have?"
   set), on askNotes' question and searchNotes' query. A crisis gets only the crisis message and the tool does
   not run; a medical emergency gets the warning on top of the result. **askDatabase is not checked:** it takes
   only SQL, so the check never sees the user's words for that tool.
+- **Advice questions:** the phrase list the web page uses, on the same question and query. A match without a
+  medical warning gets the refusal and the tool does not run. It sees a tool's arguments, not the whole
+  question, and askDatabase is not checked
+  ([limits](../redesign/pdf-ingestion-spec.md#advice-questions-measured)).
 - **Local only (stdio).** The client starts the server as a program on your machine; nothing on the
   network can reach it.
 - **One user.** The server sets the user `demo` when it starts, and the tools never take a user id as an argument.

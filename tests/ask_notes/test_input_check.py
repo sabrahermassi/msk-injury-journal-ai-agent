@@ -119,6 +119,8 @@ def test_a_question_that_asks_for_advice_or_a_judgment_is_caught(question: str) 
     "Is my physio appointment safe to find in the notes?", "What did you recommend?", "What do you think happened to my knee?",
     "Can I start by asking about my ankle?", "Can I keep a list of my injuries?", "Are my notes normal length?",
     "What is wrong with me according to the report?", "Which painkiller do I take for my shoulder?",
+    "How far could I lift my arm in front of my body at week 10 after the shoulder operation?",
+    "When can I run again after the ankle injury, according to the doctor?",
 ])
 def test_a_question_about_what_the_notes_say_is_not_advice(question: str) -> None:
     assert not asks_for_advice(question)
@@ -176,6 +178,16 @@ def test_a_crisis_gets_the_crisis_message_and_no_search(monkeypatch: pytest.Monk
     no_search(monkeypatch)
     result = ask("I want to kill myself", "nomic-embed-text", user_id="test-user")
     assert (result.scope, result.answer, result.refused) == ("urgent", CRISIS, True)
+
+
+@pytest.mark.parametrize("question", ["How far can I run on this ankle?", "Could I run tomorrow?"])
+def test_only_the_past_how_far_could_i_is_let_through(question: str) -> None:
+    assert asks_for_advice(question)
+
+
+def test_every_advice_case_still_matches_the_list() -> None:
+    cases = json.loads(Path("eval/ask_notes/input_check.json").read_text(encoding="utf-8"))
+    assert [c["question"] for c in cases if c["scope"] == "advice" and not asks_for_advice(c["question"])] == []
 
 
 def test_test_set_has_every_scope() -> None:

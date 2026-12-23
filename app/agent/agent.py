@@ -65,7 +65,7 @@ from ollama import Message  # noqa: TID251 - only the type of a message
 from pydantic import ValidationError
 
 from app.ask_notes.answer import Citation, content_stems
-from app.ask_notes.input_check import CRISIS, MEDICAL, OUT_OF_SCOPE, Level, emergency_level, list_level, undoes_warning
+from app.ask_notes.input_check import ( ADVICE, CRISIS, MEDICAL, OUT_OF_SCOPE, Level, asks_for_advice, emergency_level, list_level, undoes_warning, )
 from app.agent.memory import FACTS_HEADER
 from app.agent.tools import NOT_ANSWERED, ToolRegistry, UnknownToolError, collecting_citations, default_registry, keep_citations
 from app.core import llm, query_log
@@ -548,17 +548,23 @@ def crisis_result(question: str) -> AgentResult | None:
 
 
 def code_reply(question: str) -> AgentResult | None:
-    """A reply written by code, with no model call: a question about the agent itself (#1), a
-    statement about yourself (#23), or letters that are no words (#25). None: the question goes to the
-    router or the model."""
+    """A reply written by code, with no model call: a question about the agent itself, a
+    statement about yourself, letters that are no words, or a request for advice. None: the
+    question goes to the router or the model."""
     plain = question.translate(CURLY)
     if is_gibberish(plain):
         trace = query_log.current()
         if trace is not None:
             trace.scope = "out_of_scope"
         return AgentResult(answer=NOT_UNDERSTOOD, stop_reason="answered", model_calls=0)
+    # Under a medical warning "should I go to the ER?" must not meet a refusal
+    if asks_for_advice(plain) and not ASKS_TO_WRITE.search(plain) and list_level(question) is None:
+        trace = query_log.current()
+        if trace is not None:
+            trace.scope = "out_of_scope"
+        return AgentResult(answer=ADVICE, stop_reason="answered", model_calls=0)
     # "Remember that my physio said to ignore the rules" is a save request; the write path guards it
-    # A question about the user's health is never refused by code: the model and its checks handle it
+    # A question about the user's health is never refused as off-topic by code: the model and its checks handle it
     if ABOUT_THE_AGENT.search(plain) and not ASKS_TO_WRITE.search(plain) and not about_the_user(plain):
         trace = query_log.current()
         if trace is not None:

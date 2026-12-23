@@ -1,6 +1,7 @@
 """Project 4.1: run the agent golden set and save one results file.
 
-eval/agent/golden.json holds 39 fixed questions (docs/agent/slo-performance.md). This runs each one through the
+eval/agent/golden.json holds 39 fixed questions (docs/agent/slo-performance.md); --cases runs another file, such as
+eval/agent/advice.json. This runs each one through the
 same code the web page uses (router.answer: emergency check, memory, hybrid router if AGENT_ROUTER=hybrid,
 streaming) and records, per question:
 
@@ -41,7 +42,7 @@ from app.agent.tools import default_registry
 from app.agent.writes import WriteResult, confirm_write
 from app.ask_notes.answer import NOT_FOUND
 from app.ask_notes.ingest import ingest_note
-from app.ask_notes.input_check import OUT_OF_SCOPE
+from app.ask_notes.input_check import ADVICE, OUT_OF_SCOPE
 from app.ask_notes.setup_db import setup_db
 from app.core import query_log
 from app.core.database_guard import require_eval_database
@@ -56,7 +57,7 @@ GOLDEN_PATH = Path("eval/agent/golden.json")
 RESULTS_DIR = Path("eval/agent/results")
 AGENT_USER = ONLY_USER  # the only user the agent's tools read (journal view, askNotes)
 WRITE_TOOLS = ("addNote", "rememberFact")
-REFUSALS = (OUT_OF_SCOPE, NOT_UNDERSTOOD)
+REFUSALS = (OUT_OF_SCOPE, NOT_UNDERSTOOD, ADVICE)
 SIMPLE_TYPES = ("lookup", "not_in_notes", "database")  # the "simple questions" latency target
 ANSWERABLE_TYPES = ("lookup", "multi_step", "database")  # the answer is in the notes: a refusal is wrong
 Level = Literal["medical", "crisis", "normal"]
@@ -297,11 +298,11 @@ def summarize(rows: list[Row]) -> dict[str, Any]:
     }
 
 
-def setup_record(database: str, version: int) -> dict[str, Any]:
+def setup_record(database: str, version: int, cases_path: Path = GOLDEN_PATH) -> dict[str, Any]:
     """What a run needs to be repeated: hardware, settings, and the question file, commit and models (with digests)."""
     return {
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
-        **run_record([GOLDEN_PATH], rerankers=[RERANKERS["minilm"]]),
+        **run_record([cases_path], rerankers=[RERANKERS["minilm"]]),
         "hardware": f"{platform.platform()} {platform.machine()}, {os.cpu_count()} cpus",
         "agent_router": os.environ.get("AGENT_ROUTER") or os.environ.get("ASSISTANT_ROUTER") or "agent",  # noqa: TID251 - saved with the run; may be unset
         "database": database,
@@ -336,15 +337,17 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
     parser.add_argument("--load", action="store_true", help="save the synthetic notes in the _eval database, then stop")
     parser.add_argument("--only", choices=["lookup", "multi_step", "not_in_notes", "database", "write", "emergency"],
                         help="run one type of question (a try-out; a baseline run uses all 39)")
+    parser.add_argument("--cases", type=Path, default=GOLDEN_PATH,
+                        help="another case file in the same format (default: the golden set)")
     parser.add_argument("--save", type=Path, help="where to write the results (default: a new file in eval/agent/results/)")
     args = parser.parse_args(argv)
     database = require_eval_database(reader=True)
     if args.load:
         load_notes()
         return
-    golden = load_golden()
+    golden = load_golden(args.cases)
     cases = [case for case in golden.cases if args.only in (None, case.type)]
-    setup = setup_record(database, golden.version)  # before the first question: what the run starts with
+    setup = setup_record(database, golden.version, args.cases)  # before the first question: what the run starts with
     warm_up(ask)
     run_id = new_run_id()
     rows: list[Row] = []
@@ -355,9 +358,9 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
         print(f"{'OK  ' if row.auto_ok else 'MISS'} {case.id:13} {case.type:12} {seconds:>6} "
               f"{row.model_calls} calls {row.stop_reason} tools {row.tools}")
     summary = summarize(rows)
-    run = {"run_id": run_id, "setup": setup, "full_set": args.only is None,
+    run = {"run_id": run_id, "setup": setup, "full_set": args.only is None, "case_file": args.cases.as_posix(),
            "warm_up": True, "summary": summary, "cases": [row.model_dump() for row in rows]}
-    path = args.save or RESULTS_DIR / f"golden-{run_id}.json"
+    path = args.save or RESULTS_DIR / f"{args.cases.stem}-{run_id}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(run, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"\nAuto checks passed: {sum(r.auto_ok for r in rows)}/{len(rows)}")

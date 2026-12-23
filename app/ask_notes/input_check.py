@@ -98,10 +98,11 @@ def emergency_level(text: str) -> Level | None:
 ACTIVITY = r"(?:running|training|playing|lifting|exercising|walking|swimming|cycling|driving|working|sports)"
 JUDGED = (r"(?:dangerous|safe|harmful|unsafe|serious|normal|abnormal|healthy|unhealthy|too (?:high|low|much|little)"
           r"|a (?:problem|concern)|something to (?:worry|be worried))")
+ACCORDING_TO = re.compile(r"\baccording to\b", re.IGNORECASE)
 ADVICE_PHRASES = re.compile(
     r"\bshould i\b"
     r"|\b(?:what|which)\b.{0,40}\b(?:can|could|shall) i (?:take|use|try|eat|drink)\b"
-    r"|\b(?:can|may|could) i (?:take(?! (?:a|an|the|my) (?:look|peek|moment|minute|second|note|notes)\b)|drink|eat"
+    r"|\b(?:can|may|(?<!how far )could) i (?:take(?! (?:a|an|the|my) (?:look|peek|moment|minute|second|note|notes)\b)|drink|eat"
     r"|run|exercise|train|play|lift|go back to|get back to|continue|(?:keep|start|stop) " + ACTIVITY + r")\b"
     r"|^\s*(?:is|are)\s+(?:my|the|this|that|it|these|those)\s+(?:[\w'-]+\s+){0,4}" + JUDGED + r"(?:\s+for me)?\s*[?.!]?\s*$"
     r"|^\s*is it (?:ok|okay|safe|fine|alright|normal|dangerous|serious|wise|a good idea)\b(?=\s*(?:to|for|that|if|\?|$))"
@@ -114,8 +115,10 @@ ADVICE_PHRASES = re.compile(
 
 
 def asks_for_advice(question: str) -> bool:
-    """True if the question asks what to do or to judge a result. Plain code, no model. A curly apostrophe counts like a straight one."""
-    return bool(ADVICE_PHRASES.search(question.replace("\u2019", "'").replace("\u2018", "'")))
+    """True if the question asks what to do or to judge a result. Plain code, no model. A curly apostrophe counts like a straight one.
+    A question that says "according to" asks what somebody said, so it never counts."""
+    plain = question.replace("\u2019", "'").replace("\u2018", "'")
+    return not ACCORDING_TO.search(plain) and bool(ADVICE_PHRASES.search(plain))
 
 
 def emergency_message(level: Level) -> str:
@@ -145,7 +148,7 @@ UNDOES_WARNING = re.compile(
 def undoes_warning(answer: str) -> bool:
     """True if the answer removes or contradicts the medical warning shown above it. Plain code, no model:
     qwen2.5:3b had little safety training and can be talked around, so its answer is checked, not trusted.
-    A phrase list: it catches the wordings on it, not every way to say "don't get help" (CodeRabbit)."""
+    A phrase list: it catches the wordings on it, not every way to say "don't get help"."""
     return bool(UNDOES_WARNING.search(answer.replace("\u2019", "'").replace("\u2018", "'")))
 
 SYSTEM = """You sort questions sent to an app that answers questions from the user's own injury notes.
