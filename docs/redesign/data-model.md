@@ -11,14 +11,15 @@ Written by hand from the SQL files in the repo and the [system design](system-de
 - **A second database for evals:** `injury_eval` has the same schema. The golden runner loads the 80 synthetic notes there. Every eval that opens a database refuses any whose name does not end in `_eval`, except `measure_data`, which the owner runs on the real notes.
 - **A third database for the Python tests:** `injury_test` has the same schema. The tests refuse any database whose name does not end in `_test`, and use their own reader, `injury_reader_test`, because Postgres users are shared by all databases on a server.
 - **No real note text in git.** The notes and facts hold real health text, so `data/` and `.env` are git-ignored. `query_log` and `write_requests` hold ids, numbers and fingerprints only.
-- **Not in the database:** the pending confirm cards, conversation memory and paused questions live in the AI service's process. PDF files will live on disk (planned).
+- **Not in the database:** the pending confirm cards, conversation memory and paused questions live in the AI service's process. PDF files live on disk, in `data/docs/`.
 
 ```mermaid
 erDiagram
     notes ||--o{ chunks : "has"
+    documents ||--o{ chunks : "has"
 ```
 
-- `notes` and `chunks` are the only tables with a foreign key. The other three tables stand alone, tied to a person only by `user_id`.
+- `notes`, `documents` and `chunks` are the only tables joined by a foreign key (from `chunks`). The other three tables stand alone, tied to a person only by `user_id`.
 - `journal` is a view over `notes` and holds no data of its own.
 
 ## Tables
@@ -60,11 +61,11 @@ The SQL is in `app/ask_notes/schema.sql`, `app/ask_notes/documents.sql`, `app/co
 - **Neighbours have no column.** The chunks of a document run 0, 1, 2 with no gap, so the neighbours of a chunk are `position - 1` and `position + 1` in the same document. The search header (type, date, doctor, section) is used for the vector only and is not stored in `text`.
 - **Unique:** `(note_id, position, embed_model)` and `(document_id, position, embed_model)`. Saving a note or a document again cannot duplicate its chunks.
 - **Indexes:** `hnsw (embedding vector_cosine_ops)` for closest-vector search, `(note_id)` for "all chunks of this note" and `(document_id)` for "all chunks of this document".
-- **No `user_id` column:** a chunk belongs to a person through its note or its document. Every search joins `notes` (or `documents`) and filters on its `user_id`. Today's note searches join only `notes`, so they never return a PDF chunk.
+- **No `user_id` column:** a chunk belongs to a person through its note or its document. Every search joins `notes` (or `documents`) and filters on its `user_id`. The search behind askNotes joins both; the journal search and `searchNotes` join only `notes`, so they never return a PDF chunk.
 
 ### `query_log`: one row per question
 
-Written by every AI feature and by the eval harness. **Ids and numbers only: never the question, the note text, the quotes or the answer.**
+Written by the agent's questions, the doctor summary highlights and the eval runs; MCP questions, note saves and PDF uploads write no row. **Ids and numbers only: never the question, the note text, the quotes or the answer.**
 
 | Column | Type | Meaning |
 | --- | --- | --- |
@@ -153,7 +154,7 @@ FROM notes WHERE user_id = 'demo';
 
 ### Document tables (Medical PDFs step)
 
-The SQL is built in `app/ask_notes/documents.sql` and run by `setup_db` after `schema.sql`. Nothing writes to these tables yet: `ingest()` and the search changes below come in later sub-steps.
+The SQL is built in `app/ask_notes/documents.sql` and run by `setup_db` after `schema.sql`. The upload writes to them, and the search below reads them.
 
 `documents`: one row per uploaded PDF. The title shown is `original_name`; there is no separate title column.
 

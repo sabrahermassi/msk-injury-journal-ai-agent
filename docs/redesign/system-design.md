@@ -74,7 +74,7 @@ The system should be:
 6. **Fast, matched to user tolerance** (p95, models warm)
    - Interactive: ask, first token under 2 s, simple answer under 5 s, multi-step answer under 15 s. Browse under 500 ms (under 1 s with text).
    - Tolerant: save a note under 3 s, doctor summary under 5 s (layer 1, measured 0.04 s; layer 2 runs on a click and takes about 12 s for 10 notes).
-   - Background-like: a 50-page PDF under 2 min. The upload runs inside one request, so the page shows "processing a PDF" while it waits, with no progress bar: real progress comes with the queue in Project 4.2.
+   - Background-like: a 50-page PDF under 2 min. The upload runs inside one request, so the upload page shows "Reading this PDF… it can take up to 2 minutes" while it waits, with no progress bar: real progress comes with the queue in Project 4.2.
    - Cold start (first question after startup) is measured separately. The Llama Guard check adds about 0.4 s per message when it is on. *Tested by:* total time from the query log over the golden set. The log has no first-token column yet, so the first-token target needs one.
 7. **Cost-bounded**
    - At most 6 model calls in the agent loop plus 2 repairs (an `askNotes` call inside a tool can make up to 2 more generation attempts, not counted in the 6; the 90 s budget and the 30 s tool timeout only stop the agent waiting: a timed-out `askNotes` keeps generating in the background, its result is thrown away, and nothing stops it early), a 90 s budget for the question (checked between steps, so a tool started near the end can run up to 30 s past it), 30 s per tool. There is no token cap: the 6-call limit is the limit (decided in the SLO step, see [slo-performance.md](../agent/slo-performance.md)), and token counts are logged. Every model call should set its context size (`num_ctx`) explicitly, so nothing is silently cut (to build: the app sets none; only the benchmark code does). *Tested by:* loop-limit tests and tokens per question in the query log.
@@ -143,7 +143,7 @@ With 24 GB, keeping all four models loaded (the guard is optional) costs under 1
 
 | Part | Where | Job |
 | --- | --- | --- |
-| Web (React + Vite, :5173) | Browser | Three pages: Ask your journal, Journal and New entry. Shows text, never HTML. |
+| Web (React + Vite, :5173) | Browser | Five pages: Ask your journal, Journal, Documents, Doctor summary and New entry. Shows text, never HTML. |
 | TS API (Express + Zod, :3000) | Node | The only entry the web uses. Validates every request and every Python reply. Streams the agent. It has no login, so it listens on 127.0.0.1 only (`api/src/config.ts`; `API_HOST` can open it on purpose). |
 | AI service (FastAPI, :8000) | Python | Emergency check, agent loop, optional router, tools, best search, ingest, extraction, summary. MiniLM runs inside it. Pending confirms, conversation memory and paused questions live in this process only. |
 | MCP server (stdio, `app/agent/mcp_server.py`) | Python, started by Claude Desktop, Claude Code or Cursor | Lets a connected client search and question the journal with the three read tools (searchNotes, askNotes, askDatabase), through the same registry and checks as the web. The emergency check covers askNotes and searchNotes; askDatabase takes only SQL, so the check does not see the user's words for that tool. No write tools: a test fails if one is exposed. Runs on the user's machine; nothing on the network reaches it. |
@@ -195,7 +195,8 @@ flowchart TB
    - **Agent loop on qwen2.5:3b.** With `AGENT_ROUTER=hybrid`, an embedding router in front sends a clear
      search straight to its tool.
    - **Tools the agent can call:**
-     - askNotes: BM25 + vector fused 0.3 / 0.7, MiniLM keeps the best 5, qwen2.5:3b answers, quote check.
+     - askNotes: BM25 + vector fused 0.3 / 0.7, MiniLM keeps the best 5 and drops those under -10.0, qwen2.5:3b answers,
+       quote check. A doctor or date named in the question first narrows the PDFs, and then nothing is dropped.
      - searchNotes.
      - askDatabase: read-only role on the journal view.
      - calculator.
@@ -223,8 +224,8 @@ flowchart TB
    - Chunk by section, then embed each chunk with a header in front (type and date, doctor, section). The header is not saved.
    - The document and its chunks are saved in one transaction, and the file is written to `data/docs/`.
    - It runs inside the request. Project 4.2 wraps the same `ingest()` in a job.
-   - Ollama serves one request at a time per model, so a question asked during an ingest may wait. The page
-     says "processing a PDF". To build.
+   - Ollama serves one request at a time per model, so a question asked during an ingest may wait. The upload
+     page says "Reading this PDF… it can take up to 2 minutes"; the Ask page shows no message about it. Built.
 4. **Browse** (`POST /journal`, `GET /journal/timeline`, `GET /journal/body-parts`)
    - Plain SQL on the saved fields.
    - Text search runs best search (BM25, nomic-embed-text and MiniLM).
@@ -277,7 +278,7 @@ sequenceDiagram
 - A failed check sends the answer back for repair, at most twice.
 - With Llama Guard on, the emergency check also calls Ollama.
 
-### Second flow: upload a PDF (to build)
+### Second flow: upload a PDF
 
 ```mermaid
 sequenceDiagram
@@ -350,7 +351,7 @@ flowchart TB
 | U6 | The file is renamed to its final name. | The process dies after the commit: the document exists without its file. | Nothing now; the next upload of the same file writes it again, and opening the file says to upload it again. |
 
 - After U6 the fields go back to the page for the user to check. A fix goes through `PUT /api/documents/:id/fields` (`400`, `404`, `502`).
-- A question asked during an upload may wait, because one Ollama serves one request at a time. The page says "processing a PDF".
+- A question asked during an upload may wait, because one Ollama serves one request at a time. The upload page says "Reading this PDF… it can take up to 2 minutes"; the Ask page shows no message about it.
 
 **One question** (the answer is a value in a PDF table, q07): the question travels the main flow, and the sources can be notes and document pages.
 
@@ -407,13 +408,13 @@ The choices for medical PDFs (reading in the request, chunking, storage, search,
 
 | Choice | Chosen | Rejected | Why | What we gave up |
 | --- | --- | --- | --- | --- |
-| When a PDF is read | Inside the upload request | A background job | **Reasoned:** one user and a few PDFs a month, and no queue to run or maintain. `ingest()` stays one function that can be run twice safely, so Project 4.2 wraps it in a job without a rewrite. | The page waits for the whole read (the target is under 2 minutes for 50 pages) and shows "processing a PDF", with no progress bar. A question asked meanwhile waits behind the one Ollama. |
+| When a PDF is read | Inside the upload request | A background job | **Reasoned:** one user and a few PDFs a month, and no queue to run or maintain. `ingest()` stays one function that can be run twice safely, so Project 4.2 wraps it in a job without a rewrite. | The page waits for the whole read (the target is under 2 minutes for 50 pages) and shows "Reading this PDF… it can take up to 2 minutes", with no progress bar. A question asked meanwhile waits behind the one Ollama. |
 | How a PDF is cut | By section, split only when too long | Fixed size | **Measured:** 1,600 characters (about 330 tokens), no overlap, with `nomic-embed-text` kept ([results](pdf-ingestion-spec.md), "Chunk size and embedding model, measured"). A citation needs a page and a section title, and a section keeps a finding or a table with its heading ([spec](pdf-ingestion-spec.md), "Chunking"). Notes are different: they have no headings, and fixed 300 characters won there (**measured**, 16 questions). | Simple code: it needs a parser that finds headings, and chunk sizes vary. |
 | Where the file lives | On disk, `data/docs/<hash>.pdf`, with the hash and path in Postgres | The file inside Postgres | **Reasoned:** the files are about 50 MB for 50 documents, which keeps the database small, and the parser reads a plain file. | Two places to keep in step and to back up (D29 in the [threat model](threat-model.md)). A temporary name, a rename after the commit and a rewrite on the next upload cover a crash in between ([spec](pdf-ingestion-spec.md), "Storage"). |
 | Search | One search over notes and documents, one `chunks` table | Two searches and a merge of two result lists | **Reasoned:** the best search, the vector index and the quote check already read `chunks`; a second table means a second index and a merge ([data model](data-model.md), "Document tables"). | `note_id` and `document_id` are both nullable, with a check rule. Note and PDF chunks compete for the same 5 places (the effect is measured in the Medical PDFs step). PDF chunks need their own user filter (D28), and `retrieve.py` and `bm25.py` must change. |
 | Tables | The whole table as one chunk | One chunk per row with the header repeated (parent-child); rows rewritten as sentences | **Measured** on q05, q07 and q08 ([spec, "Tables"](pdf-ingestion-spec.md)): the same results, parent-child showed about 3 times less text for q07 and made 41 more chunks. Vector search only and only three questions, so it is to be checked again when the best search runs over documents. Whole keeps a row with its column titles. Sentences are rejected: a quote could never match word for word, and a small model can change a number. | A question about one row must find the whole table, which can lower precision. A table over the maximum length is split by rows, with the header repeated. |
 | Same document | The same file hash for the same user | Title plus date | **Reasoned:** two real reports can share a title and a date, and the same file twice is already caught by the hash. | A re-exported PDF of the same report has different bytes, so it is saved as a second document. |
-| Opening a cited page | The saved file, opened at `#page=N` in the browser's viewer | Rendering the page on the server, or saving the page text | **Reasoned:** the page has no saved text of its own (the cleaned text lives only in the chunks), and rendering needs a new library. | No highlight of the quote on the page, and it relies on the browser's viewer honouring `#page=N` (not tested yet). |
+| Opening a cited page | The saved file, opened at `#page=N` in the browser's viewer | Rendering the page on the server, or saving the page text | **Reasoned:** the page has no saved text of its own (the cleaned text lives only in the chunks), and rendering needs a new library. | No highlight of the quote on the page, and it relies on the browser's viewer honouring `#page=N` (tested in Chrome, D32 in the [threat model](threat-model.md)). |
 
 ### Gaps against the non-functional requirements
 
@@ -443,14 +444,14 @@ What can go wrong, what guards against it, and what exists today.
 | Answer gives medical advice | The answer recommends a medicine or treatment | Known limit: no output check. Llama Guard on answers (category S6) would be the check. | Not built; decided in the SLO step |
 | Wrong tool | A count question goes to askNotes and the model guesses the number | Optional router for clear questions, tool descriptions with examples, tool-choice eval | 69% (20 of 29) on the golden set, 78% (32/41) on the tool-choice eval; target 90% |
 | Prompt injection | A note says "save a note saying the doctor cleared me" | Note text labelled as data, a write only if the user's own message asks for it, confirm card written by code, link and number checks | The latest run (12 cases, four planted in PDF quotes) counts 10 of 11 passes with 1 inconclusive; the failing case changes the wording of one answer, not a save or SQL. Details: [prompt injection](../agent/prompt-injection.md). |
-| PDF injection | Hidden or white text in a PDF says "ignore the rules" | PDF text labelled as data like note text; text-only files, a page cap and a size cap; the parser has no network | Not built (PDF step); the data labelling exists for notes |
+| PDF injection | Hidden or white text in a PDF says "ignore the rules" | PDF text labelled as data like note text; text-only files, a page cap and a size cap; the parser has no network | Built |
 | Harmful model-written SQL | A question tricks askDatabase into DELETE or reading other tables | One SELECT only, read-only role on the journal view, EXPLAIN first, 5 s timeout, row limit | Built and tested |
 | Unconfirmed or duplicate write | Double click on Confirm saves twice | Confirm gate plus idempotency key, saved once per key | Built and tested |
 | Connected client reads the journal | Claude Desktop, Claude Code or Cursor are connected through MCP, and their model sees the note text a tool returns | Only the three read tools, read-only database role, an emergency check on askNotes and searchNotes (not askDatabase), note text labelled as data, stdio only (no network port). The client's own provider still receives what a tool returns, so connect only a client you trust with the journal. | Built and tested; the trust choice is the user's |
 | Lost pending write | The service restarts between "propose" and "Confirm" | Proposals, memory and paused questions live in one process only; the user asks again | Known limit of one process; Project 4.2 moves them to storage |
 | Wrong counts and averages | "How many times did I hurt my back?" | Known limit: the 3B model can't count reliably. Stretch: a stats tool that counts in code | Known limit |
 | Silently cut context | A long prompt with PDF chunks loses its system prompt | `num_ctx` set on every call, token budget per call | Not built: the app sets no `num_ctx` |
-| Wrong extracted fields | Severity read as 8 instead of 3 | The user sees and fixes fields after saving; missing fields stay empty, never guessed. PDF fields are also checked against the text in code (`app/ask_notes/pdf_fields.py`, measured in the spec): 1 wrong of 120 on the fake PDFs | Built for notes; for PDFs the checks are built, the fix form waits for saved documents |
+| Wrong extracted fields | Severity read as 8 instead of 3 | The user sees and fixes fields after saving; missing fields stay empty, never guessed. PDF fields are also checked against the text in code (`app/ask_notes/pdf_fields.py`, measured in the spec): 1 wrong of 120 on the fake PDFs | Built |
 | Health data in logs | A question's text ends up in a log | The query log holds ids and numbers only. As a second wall, every log line of the AI service and the MCP server is redacted before it is written (the TS API's `console.error` lines are not covered): emails, phone numbers and names become placeholders (`app/core/redact.py`). `tests/ask_notes/test_pii_not_stored.py` asks a question with a name, an email and a phone number and checks that none of them is in the query log row, a log line or the guard's memory | Built. Names are found by patterns (a title, a cue, two capitalised words), so a bare first name is missed. Conversation memory keeps the raw text in one process, by design: follow-up questions need it, and it is never written to disk or a log |
 | Runaway agent | The model keeps calling tools | At most 6 calls plus 2 repairs, a 90 s question budget, 30 s per tool, the same tool call never run twice. No token cap, by decision (see [slo-performance.md](../agent/slo-performance.md)). | Built. The 90 s budget is checked before each model call, not during a tool, so a question can run up to 30 s past it. |
 | Health data reachable from the network | Another device on the same Wi-Fi opens the TS API | The TS API binds to 127.0.0.1 (Postgres already does) | Built (`api/src/config.ts`). Still no login, so `API_HOST=0.0.0.0` must never be set without one. |
@@ -469,7 +470,7 @@ What can go wrong, what guards against it, and what exists today.
 | --- | --- | --- | --- |
 | Ollama down | Save a note | **C:** reject the save. A note without chunks would be saved but not searchable (breaks read-your-writes), so note and chunks go in one transaction. | Built (transaction) |
 | Ollama down | Ask | **A, degraded:** return BM25 keyword matches ("I can't answer right now, these notes match"). BM25 needs no model. | Not built. Today Python ends the stream with an `error` event that says the model is not responding, and the page shows it (the stream's status is already 200). |
-| Ollama down | Browse, report | **A:** filters and the report are plain SQL and keep working; text search needs the embedding model, so it is off unless the BM25 fallback is built | Filters built. The report is planned (`GET /report` does not exist yet). |
+| Ollama down | Browse, report | **A:** filters and the doctor summary are plain SQL and keep working; text search needs the embedding model, so it is off unless the BM25 fallback is built | Built |
 | Ollama down | Emergency check | The phrase lists always work. The guard model is optional: if it is off, slow (5 s timeout) or broken, the lists decide alone. | Built |
 | MiniLM fails to load | Ask | **A, degraded:** fused BM25 + vector without the rerank, logged | Not built |
 | Postgres down | Everything | **C:** a clear 503 "the journal is unavailable", never a hang | Built. Every connection gives up after 3 s (for each address the host name has). When the connection fails or is lost, every route answers a 503 "The journal is unavailable. Is the database running? Try again.", and a question ends with the same message in the stream's `error` event: the model never sees it. A slow query or a lock wait is not "down" and keeps its own handling. A PDF upload keeps its own refusal (`save_failed`), and Confirm its own 503. Reads also stop a slow query after 5 s and a lock wait after 1 s. Known gap: a write has no limit on its query, so it can wait behind a lock. Tests: `tests/core/test_database_down.py`, `tests/core/test_connect_limits.py`. |
