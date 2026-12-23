@@ -24,7 +24,8 @@ from app.core.env import require_env
 from app.rag_evals.golden import GoldenCase, load_golden, load_notes
 from app.rag_evals.harness import resolve_note_ids
 from app.rag_evals.metrics import score_case, summarize
-from app.rag_evals.retrievers import Retriever, make_retriever
+from app.rag_evals.retriever import Retriever
+from app.rag_evals.retrievers import make_retriever
 from app.semantic_search.search import SearchFilters
 
 UNANSWERABLE_PATH = Path("eval/ask_notes/unanswerable.json")

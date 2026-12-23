@@ -34,7 +34,8 @@ from app.core.env import require_env
 from app.core.llm import chat
 from app.rag_evals.golden import GoldenCase, load_golden
 from app.rag_evals.harness import new_run_id
-from app.rag_evals.retrievers import EVAL_USER, MODES, Retriever, make_retriever
+from app.rag_evals.retriever import Retriever
+from app.rag_evals.retrievers import EVAL_USER, MODES, make_retriever
 
 logger = logging.getLogger(__name__)
 

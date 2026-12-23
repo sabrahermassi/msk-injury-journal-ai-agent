@@ -31,7 +31,8 @@ from app.core.env import require_env
 from app.rag_evals.golden import load_golden, load_notes
 from app.rag_evals.harness import resolve_note_ids
 from app.rag_evals.metrics import is_relevant
-from app.rag_evals.retrievers import EVAL_USER, Retriever, make_retriever
+from app.rag_evals.retriever import Retriever
+from app.rag_evals.retrievers import EVAL_USER, make_retriever
 from app.rag_evals.threshold import UNANSWERABLE_PATH
 
 CUTOFFS = [x / 2 for x in range(-24, 9)]  # -12.0 to 4.0 in steps of 0.5: MiniLM's scores for this data sit between about -12 and 4
