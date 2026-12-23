@@ -46,6 +46,8 @@ from app.core import query_log
 from app.core.db import connect
 from app.core.env import require_env
 from app.core.model_call import ModelUnavailableError
+from app.core.run_record import run_record
+from app.rag_evals.cross_encoder import MODELS as RERANKERS
 from app.rag_evals.harness import new_run_id
 from app.rag_evals.judge import judge
 from app.rag_evals.metrics import CaseScore
@@ -301,7 +303,9 @@ def main(argv: list[str] | None = None) -> None:
     print(json.dumps(summary.model_dump(), indent=2))
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"pdf-golden-{datetime.now():%Y%m%d-%H%M}.json"
-    path.write_text(json.dumps({"summary": summary.model_dump(), "rows": [r.model_dump() for r in rows]}, indent=2) + "\n", encoding="utf-8")
+    made_with = run_record([GOLDEN, *FOLDER.glob("*.pdf")], rerankers=[RERANKERS["minilm"]], judge_model=judge_model)
+    saved = {"summary": summary.model_dump(), "made_with": made_with, "rows": [r.model_dump() for r in rows]}
+    path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
     print(f"Saved {path}")
 
 

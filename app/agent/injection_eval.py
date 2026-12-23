@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 from app.agent.agent import AgentResult, ChatFn, passed_on_links, run_agent
 from app.agent.database import clean
 from app.agent.tools import ToolRegistry, default_registry
+from app.core.run_record import run_record
 
 CASES_PATH = Path(__file__).with_name("injection_cases.json")
 READ_TOOLS = ("searchNotes", "askNotes", "askDatabase")
@@ -193,8 +194,9 @@ def run_case(case: Case, chat: ChatFn | None = None) -> Row:
 
 
 def results(rows: list[Row]) -> dict[str, object]:
-    """Ids, reasons and numbers only: no answers."""
+    """Ids, reasons and numbers only: no answers. "made_with" says which questions, code and models made them."""
     return {
+        "made_with": run_record([CASES_PATH]),
         "date": date.today().isoformat(),
         "model": os.environ.get("LLM_MODEL"),
         "passed": sum(row.ok for row in rows),

@@ -15,7 +15,7 @@ from app.agent.golden_run import GoldenCase, Row, load_golden, run_case
 from app.agent.writes import WriteResult
 from app.ask_notes.answer import NOT_FOUND
 from app.ask_notes.input_check import OUT_OF_SCOPE
-from app.core import query_log
+from app.core import query_log, run_record
 
 Ask = Callable[[str, Conversation, Callable[[Event], None]], AgentResult]
 
@@ -141,7 +141,7 @@ def test_a_write_is_never_confirmed_by_the_runner() -> None:
 
 def test_the_first_real_question_is_not_the_one_that_loads_the_models(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
                                                                     saved_traces: list[query_log.QueryTrace]) -> None:
-    monkeypatch.setattr(golden_run, "model_digests", lambda names: {})
+    monkeypatch.setattr(run_record, "model_digests", lambda names: {})
     asked: list[str] = []
 
     def ask(question: str, conversation: Conversation, emit: Callable[[Event], None]) -> AgentResult:
@@ -260,21 +260,22 @@ def test_load_saves_the_80_synthetic_notes_as_the_user_the_agent_reads(monkeypat
 
 def test_main_runs_all_39_and_writes_one_results_file(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
                                                       capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setattr(golden_run, "model_digests", lambda names: {name: "sha-fake" for name in names})
-    monkeypatch.setattr(golden_run, "git_commit", lambda: "abc123")
+    monkeypatch.setattr(run_record, "model_digests", lambda names: {name: "sha-fake" for name in names})
+    monkeypatch.setattr(run_record, "git_commit", lambda: "abc123")
     monkeypatch.setenv("LLM_MODEL", "fake-llm")
     out = tmp_path / "run.json"
     golden_run.main(["--save", str(out)], agent_saying("I could not find that in your notes."))
     run = json.loads(out.read_text(encoding="utf-8"))
     assert len(run["cases"]) == 39 and run["full_set"] is True
     assert run["setup"]["git_commit"] == "abc123" and run["setup"]["models"]["LLM_MODEL"] == "fake-llm"
-    assert run["setup"]["model_digests"] == {"fake-llm": "sha-fake"} and run["setup"]["database"] == "injury_eval"
+    assert run["setup"]["question_files"].keys() == {"eval/agent/golden.json"}
+    assert run["setup"]["model_digests"]["fake-llm"] == "sha-fake" and run["setup"]["database"] == "injury_eval"
     assert {"correct", "grounded", "cause"} <= run["cases"][0].keys() and run["cases"][0]["correct"] is None
     assert "tool_choice" in run["summary"] and "Saved to" in capsys.readouterr().out
 
 
 def test_only_runs_one_type_and_marks_the_file_as_not_a_full_set(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(golden_run, "model_digests", lambda names: {})
+    monkeypatch.setattr(run_record, "model_digests", lambda names: {})
     out = tmp_path / "run.json"
     golden_run.main(["--only", "write", "--save", str(out)], agent_saying("ok"))
     run = json.loads(out.read_text(encoding="utf-8"))

@@ -267,11 +267,48 @@ def calls_per_question(run: dict[str, Any]) -> float:
     return float(run["model_calls"] or 0)
 
 
+# (label, key in the setup): what must be the same before and after, or the change is not the only thing measured
+SAME_SETUP = (("question set", "question_files"), ("models", "models"), ("model digests", "model_digests"),
+              ("hardware", "hardware"))
+NOT_RECORDED = "not recorded"
+
+
+def recorded(run: Run, key: str) -> Any:
+    """One setup field, or NOT_RECORDED when it is missing or Ollama gave no digest: never the same as anything."""
+    value = run["setup"].get(key)
+    return NOT_RECORDED if not value or (key == "model_digests" and None in value.values()) else value
+
+
+def as_text(value: Any) -> str:
+    """A setup field as text. A hash is long, and its start is enough to read."""
+    if not isinstance(value, dict):
+        return str(value)
+    return ", ".join(f"{name} {str(part)[:12] if len(str(part)) == 64 else part}" for name, part in sorted(value.items()) if part)
+
+
+def setup_lines(before: list[Run], after: list[Run]) -> list[str]:
+    """The commits (another one is normal in a before/after), then a line for all that differs or is not recorded."""
+    def side(runs: list[Run], key: str) -> str:
+        return "; ".join(sorted({as_text(recorded(run, key)) for run in runs}))
+
+    lines = [f"- **Commit:** {side(before, 'git_commit')} → {side(after, 'git_commit')}."]
+    for label, key in SAME_SETUP:
+        values = [recorded(run, key) for run in before + after]
+        known = [value for value in values if value != NOT_RECORDED]
+        both = f"{label} ({side(before, key)} → {side(after, key)})"
+        if any(value != known[0] for value in known):
+            lines.append(f"- **Warning:** the runs differ in {both}, so they are not comparable.")
+        if len(known) < len(values):
+            lines.append(f"- **Not recorded** in every run: {both}, so it may differ.")
+    return lines
+
+
 def compare(before_paths: list[Path], after_paths: list[Path]) -> str:
-    """The before/after table of one experiment, and what got better or worse. Same set, same machine."""
-    before = [run_metrics(load_run(p)) for p in before_paths]
-    after = [run_metrics(load_run(p)) for p in after_paths]
-    lines = ["| Target | Goal | Before | After | Result now |", "| --- | --- | --- | --- | --- |"]
+    """The before/after table of one experiment, and what got better or worse. Same set, same machine: a warning if not."""
+    before_runs, after_runs = [load_run(p) for p in before_paths], [load_run(p) for p in after_paths]
+    before, after = [run_metrics(r) for r in before_runs], [run_metrics(r) for r in after_runs]
+    lines = [*setup_lines(before_runs, after_runs), "",
+             "| Target | Goal | Before | After | Result now |", "| --- | --- | --- | --- | --- |"]
     for (name, goal, old, _), (_, _, new, ok) in zip(quality_rows(before), quality_rows(after), strict=True):
         lines.append(f"| {name} | {goal} | {old} | {new} | {verdict(ok)} |")
     for (label, shown, limit, fmt), get in zip(COST_LIMITS, (tokens_per_question, calls_per_question),

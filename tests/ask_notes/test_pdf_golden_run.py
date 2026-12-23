@@ -9,7 +9,7 @@ from app.ask_notes import ingest_document as ingest
 from app.ask_notes.answer import AskResult, Citation
 from app.ask_notes.evaluation import pdf_golden_run as run
 from app.ask_notes.retrieve import RetrievedChunk
-from app.core import query_log
+from app.core import query_log, run_record
 from app.rag_evals.judge import Verdict
 
 NAMES = {7: "01-knee-consultation.pdf", 8: "03-lab-results.pdf"}
@@ -243,16 +243,23 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
     monkeypatch.setattr(run, "warm_up", lambda: None)
     monkeypatch.setattr(run, "ask", lambda *args, **kwargs: AskResult(answer="", refused=True, citations=[]))
     monkeypatch.setattr(run, "RESULTS", tmp_path)
+    monkeypatch.setattr(run_record, "model_digests", lambda names: {name: "sha" for name in names})
+    monkeypatch.setattr(run_record, "git_commit", lambda: "abc123")
 
     def fake_run_question(question: run.Question, *args: object) -> run.Row:
         return row(id=question.id, type=question.type, answerable=question.answerable)
 
     monkeypatch.setattr(run, "run_question", fake_run_question)
-    run.main(["--limit", "3"])
+    run.main(["--limit", "3", "--judge-model", "judge"])
     assert deleted == [run.USER, run.USER] and ingest.DOCS_DIR == original_dir
     [saved] = list(tmp_path.glob("pdf-golden-*.json"))
     result = json.loads(saved.read_text(encoding="utf-8"))
     assert result["summary"]["questions"] == 3 and [r["id"] for r in result["rows"]] == ["q01", "q02", "q03"]
+    made = result["made_with"]
+    assert "eval/redesign/documents/golden.json" in made["question_files"]
+    assert "eval/redesign/documents/01-knee-consultation.pdf" in made["question_files"]  # the run reads the PDFs too
+    assert made["git_commit"] == "abc123" and made["model_digests"]["judge"] == "sha" and made["model_digests"]["llm"] == "sha"
+    assert list(made["rerankers"].values()) == ["version not recorded"]
 
     deleted.clear()
 

@@ -21,6 +21,7 @@ from app.ask_notes.setup_db import setup_db
 from app.core.database_guard import require_eval_database
 from app.core.db import connect
 from app.core.env import require_env
+from app.core.run_record import run_record
 from app.journal.highlights import Highlight, highlights
 
 DATA = Path(__file__).parents[2] / "eval" / "journal" / "highlights.json"
@@ -76,7 +77,7 @@ def run() -> dict[str, Any]:
         "items_shown": sum(p["shown"] for p in per_injury), "items_dropped": sum(p["dropped"] for p in per_injury),
         "could_not_check": sum(p["status"] == "could_not_check" for p in per_injury),
         "seconds_mean": round(statistics.mean(all_seconds), 1), "seconds_max": max(all_seconds),
-        "model": require_env("LLM_MODEL"), "per_injury": per_injury,
+        "model": require_env("LLM_MODEL"), "made_with": run_record([DATA]), "per_injury": per_injury,
     }
 
 
@@ -87,7 +88,7 @@ def main() -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"highlights-{datetime.now():%Y%m%d-%H%M}.json"
     path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    print({k: v for k, v in summary.items() if k != "per_injury"})
+    print({k: v for k, v in summary.items() if k not in ("per_injury", "made_with")})
     print("saved", path)
 
 
