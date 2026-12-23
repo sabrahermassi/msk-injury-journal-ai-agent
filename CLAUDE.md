@@ -65,6 +65,7 @@ A change to search, the agent, a prompt, the emergency check or the embeddings a
 ## Git
 
 - One branch per milestone. Commit messages: `type: summary` (feat, fix, docs, chore, refactor).
+- A PR for a GitHub issue links it in the description: `Closes #<number>` if the PR finishes the issue, `Part of #<number>` if something is left to do after the merge.
 - A review checklist for a branch or PR is in `.claude/skills/pr-review`.
 
 ## Sources of truth
