@@ -1,0 +1,21 @@
+# Fails a pull request that is linked to no issue. "Part of #1" is only a mention and links nothing.
+name: PR issue link
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]  # edited: the description or the base branch changed
+
+jobs:
+  issue-link:
+    if: github.event.pull_request.user.type != 'Bot'  # dependency update pull requests have no issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - run: python3 scripts/check_pr_issue.py
+        env:
+          GH_TOKEN: ${{ github.token }}

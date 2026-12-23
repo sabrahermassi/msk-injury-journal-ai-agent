@@ -651,3 +651,39 @@ Measured on 2026-12-23: a message that starts like a statement ("I…", "My…")
 - **Two answers changed.** `emergency-1` now says "I could not find that in your notes." under the warning.
 - **`emergency-3` is still weak:** under the warning the model asks which part of the body might have caused the fainting.
 - One run.
+
+## Context size and models kept loaded
+
+Measured on 2026-12-23 on the M4 laptop with Ollama 0.40.16, `qwen2.5:3b` and `nomic-embed-text`. Before: no `num_ctx` (Ollama used 4,096) and no `keep_alive`. After: `num_ctx` 16,384, `keep_alive` 1 hour, and both models warmed at startup.
+
+Longest prompts, in tokens, on synthetic text, counted with `num_ctx` 32,768 so nothing was cut:
+
+| Prompt | Tokens |
+| --- | --- |
+| Agent: full memory and a 100-row database result | 14,156 |
+| Agent: short question and a 100-row database result | 9,609 |
+| Agent: full memory and 3 note searches | 8,147 |
+| Agent: full memory and a 2,000-character question | 6,386 |
+| Save a note: 20,000 characters, with the retry | 5,996 |
+| PDF fields: two made-up pages of 16,000 characters | 4,953 |
+| Doctor summary highlights: 10 notes of 1,500 characters | 4,849 (the reply may add 1,500) |
+| askNotes: 5 PDF passages of 1,600 characters | 3,257 |
+| Chat summary | 1,473 |
+| Question check: 2,000 characters | 808 |
+
+| Check | Before | After |
+| --- | --- | --- |
+| Golden set: auto checks passed | 25/39 | 25/39 |
+| Golden set: tool choice, correct and wrong refusals | 20/29, 4/5, 2/19 | 20/29, 4/5, 2/19 |
+| Injection eval, agent and askNotes | 10/11, 9/12 (3 refused) | 10/11, 9/12 (3 refused) |
+| PDF golden run: every question's scores | hit@5 0.91, faithfulness 0.89 | unchanged |
+| First word, models unloaded (median of 3) | 4.2 s | 4.2 s |
+| First word, first question after startup (median of 3) | 3.9 s | 2.9 s |
+| First word, warm (median of 3) | 1.5 s | 1.4 s |
+| Startup time once the search models are loaded | 0.1 s | 1.3 s |
+| Ollama memory for `qwen2.5:3b` | 2.2 GB | 2.7 GB (2.4 GB at 8,192) |
+
+- **Known limit: a large agent run can still pass 16,384.** The agent reads note previews of 300 characters, but a database result has up to 100 rows and 20 columns of 200 characters, and one run may make several tool calls. Ollama then drops the oldest messages without an error.
+- **Text that nothing limits:** a dense PDF page, and the length of earlier answers in the memory.
+- **A first word after startup is still slower than warm.** The models are loaded by then; the cause was not measured.
+- Result files: the `*-150.json` files in `eval/agent/results/`, and `pdf-golden-before-150.json` and `pdf-golden-after-150.json` in `eval/redesign/results/`.

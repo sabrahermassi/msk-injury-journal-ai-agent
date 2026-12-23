@@ -13,9 +13,38 @@ from app.core.env import require_env
 
 logger = logging.getLogger(__name__)
 
+# Prompt and reply share it, and Ollama cuts a longer prompt without an error. Measured: the longest prompt is
+# 14,156 tokens (full memory and 100 database rows) and the highlights may write 1,500 (slo-performance.md).
+NUM_CTX = 16_384
+
+
+def options(max_tokens: int | None = None) -> dict[str, Any]:
+    """Every chat call's options. One num_ctx for all: Ollama may load the model again when it changes."""
+    limit = {} if max_tokens is None else {"num_predict": max_tokens}
+    return {"temperature": 0, "num_ctx": NUM_CTX, **limit}
+
+
+def warm_up() -> None:
+    """Load the chat model when FastAPI starts. Ollama down or the model missing: a warning, the service starts."""
+    model = require_env("LLM_MODEL")
+    client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
+    try:
+        model_call.call_model(
+            lambda: client.chat(
+                model=model,
+                messages=[{"role": "user", "content": "Hi"}],
+                options=options(max_tokens=1),
+                keep_alive=model_call.KEEP_ALIVE,
+            ),
+            "language",
+            model,
+        )
+    except model_call.ModelUnavailableError as error:
+        logger.warning("chat model warm-up failed: %s", error)
+
 
 def log_if_empty(content: str, calls: object, written: int | None) -> None:
-    """Fix list #11: an empty reply after the model wrote tokens means Ollama dropped them, often a tool call
+    """An empty reply after the model wrote tokens means Ollama dropped them, often a tool call
     it couldn't read. Logs the count only, never text, so the query log can show how often it happens."""
     if not content.strip() and not calls:
         logger.warning("empty reply from the model after %s tokens", written)
@@ -25,15 +54,13 @@ def chat(messages: list[dict[str, str]], model: str | None = None, max_tokens: i
     """One JSON answer. max_tokens stops a model that never closes its answer (a list it keeps adding to); None means no limit."""
     model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
-    options: dict[str, Any] = {"temperature": 0}
-    if max_tokens is not None:
-        options["num_predict"] = max_tokens
     response = model_call.call_model(
         lambda: client.chat(
             model=model,
             messages=messages,
             format="json",
-            options=options,
+            options=options(max_tokens),
+            keep_alive=model_call.KEEP_ALIVE,
         ),
         "language",
         model,
@@ -57,7 +84,8 @@ def chat_with_tools(
             model=model,
             messages=messages,
             tools=tools,
-            options={"temperature": 0},
+            options=options(),
+            keep_alive=model_call.KEEP_ALIVE,
         ),
         "language",
         model,
@@ -107,7 +135,8 @@ def chat_with_tools_stream(
             model=model,
             messages=messages,
             tools=tools,
-            options={"temperature": 0},
+            options=options(),
+            keep_alive=model_call.KEEP_ALIVE,
             stream=True,
         )
         return next(stream, None), stream  # next() makes the connection now, inside the retry
@@ -184,7 +213,8 @@ def chat_stream(messages: list[dict[str, str]], model: str | None = None) -> Gen
             model=model,
             messages=messages,
             format="json",
-            options={"temperature": 0},
+            options=options(),
+            keep_alive=model_call.KEEP_ALIVE,
             stream=True,
         )
         return next(stream, None), stream  # next() makes the connection now, inside the retry
