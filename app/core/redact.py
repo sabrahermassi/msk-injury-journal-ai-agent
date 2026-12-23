@@ -23,7 +23,8 @@ It is not used on answers or notes: the user's own notes keep their words.
 import logging
 import re
 
-EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+# At most 64 characters before the "@", the longest an address allows: with no limit, a line of 64,000 letters took 2.7 s.
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 
 # A run of digits with the separators a phone number uses. The digit count and the shapes below decide if it is a number.
 PHONE_RUN = re.compile(r"(?<![\w.])\+?\(?\d[\d ()./-]{5,}\d(?![\w])")
