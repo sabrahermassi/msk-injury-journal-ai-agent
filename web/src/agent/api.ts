@@ -137,7 +137,7 @@ export async function streamTrace(
   }
 }
 
-// A Confirm that ran out of time: it may still have been saved, so the page must not say it failed.
+// A Confirm that ran out of time: a note or a fact may still have been saved, so the page must not say it failed.
 export class UnsureDecision extends Error {}
 
 // Confirm or Cancel a proposed write. Only the key is sent: the server keeps what will be saved.

@@ -62,6 +62,16 @@ const DECIDED_LABELS: Record<Outcome, string> = {
   unsure: "may be saved",
 };
 
+// A Confirm that ran out of time. The API gets only a key, so its message is the one for a note: the page knows the tool.
+// A fact is not shown in the journal, and a query saves nothing, so it simply failed.
+const TOO_SLOW: Record<string, { decision: string; outcome: Outcome }> = {
+  rememberFact: {
+    decision: "This may still have been saved. If you are not sure, ask again: the same fact is not saved twice.",
+    outcome: "unsure",
+  },
+  askDatabase: { decision: "The query took too long. It saves nothing, so you can ask again.", outcome: "refused" },
+};
+
 // What the page says while the agent works, from the last step it reported.
 const WORKING: Record<string, string> = {
   askNotes: "Reading your notes",
@@ -176,7 +186,7 @@ export default function AgentPage() {
     }
   }
 
-  async function decide(index: number, key: string, decision: "confirm" | "cancel") {
+  async function decide(index: number, { key, tool }: { key: string; tool: string }, decision: "confirm" | "cancel") {
     const before = turns[index];
     update(index, { deciding: true, decision: "", details: "", outcome: null }); // disabled at once: a double click sends nothing twice
     try {
@@ -194,8 +204,11 @@ export default function AgentPage() {
         update(index, { decision: before.decision, outcome: "unsure" });
         return;
       }
-      const outcome = error instanceof UnsureDecision ? "unsure" : "refused";
-      update(index, { decision: error instanceof Error ? error.message : "Saving failed. Try again.", outcome });
+      if (error instanceof UnsureDecision) {
+        update(index, TOO_SLOW[tool] ?? { decision: error.message, outcome: "unsure" });
+        return;
+      }
+      update(index, { decision: error instanceof Error ? error.message : "Saving failed. Try again.", outcome: "refused" });
     } finally {
       update(index, { deciding: false });
     }
@@ -293,7 +306,7 @@ export default function AgentPage() {
                 <ConfirmCardView
                   card={turn.done.pending.card}
                   turn={turn}
-                  onDecide={(decision) => void decide(index, turn.done!.pending!.key, decision)}
+                  onDecide={(decision) => void decide(index, turn.done!.pending!, decision)}
                 />
               )}
             </div>
