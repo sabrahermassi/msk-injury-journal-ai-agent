@@ -1,7 +1,6 @@
 import pytest
 from pydantic import ValidationError
 
-from app.core.data_label import DATA_LABEL
 from app.semantic_search.extraction.extract import extract
 from app.semantic_search.extraction.schema import Injury
 
@@ -39,4 +38,4 @@ def test_extract_retries_once_with_the_error(monkeypatch: pytest.MonkeyPatch) ->
     assert result.body_part == "ankle"
     assert len(calls) == 2
     assert calls[1][-1]["content"].startswith("Invalid:")
-    assert [call[1]["content"] for call in calls] == [DATA_LABEL + note] * 2
+    assert [call[1]["content"] for call in calls] == [note] * 2
