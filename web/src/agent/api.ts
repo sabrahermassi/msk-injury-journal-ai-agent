@@ -137,6 +137,9 @@ export async function streamTrace(
   }
 }
 
+// A Confirm that ran out of time: it may still have been saved, so the page must not say it failed.
+export class UnsureDecision extends Error {}
+
 // Confirm or Cancel a proposed write. Only the key is sent: the server keeps what will be saved.
 export async function decideWrite(
   conversationId: string,
@@ -149,6 +152,7 @@ export async function decideWrite(
     body: JSON.stringify({ conversation_id: conversationId, key, decision }),
   });
   const body = await response.json().catch(() => ({}));
+  if (decision === "confirm" && response.status === 504 && typeof body.error === "string") throw new UnsureDecision(body.error);
   if (!response.ok) throw new Error(body.error ?? `Saving failed: ${response.status}`);
   return body as ConfirmResult;
 }

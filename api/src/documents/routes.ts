@@ -1,7 +1,7 @@
 import { Router, type Response as ExpressResponse } from "express";
 import { Readable } from "node:stream";
 import { MAX_UPLOAD_BYTES } from "../config.js";
-import { sendFailure } from "../python-errors.js";
+import { ranOutOfTime, sendFailure } from "../python-errors.js";
 import { FieldTooLong, UploadRefused, type DocumentsClient } from "./python-client.js";
 import { DocumentFieldsRequest, REFUSALS, type RefusalCode } from "./schemas.js";
 
@@ -98,7 +98,7 @@ export function documentsRoutes(python: DocumentsClient): Router {
         return;
       }
       console.error(error);
-      if (error instanceof Error && error.name === "TimeoutError") {
+      if (ranOutOfTime(error)) {
         // Python may still finish and save it, so say that: the same file again then answers "already saved".
         res.status(504).json({ error: "Reading this PDF took too long. It may still finish: check your documents, then try again." });
         return;

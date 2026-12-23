@@ -1,3 +1,4 @@
+import { SAVE_TIMEOUT_MS } from "../config.js";
 import { readEvents } from "../ask-notes/python-client.js";
 import type { AgentRequest, ConfirmRequest } from "./schemas.js";
 
@@ -29,6 +30,7 @@ export const agentClient: AgentClient = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
     });
     return { status: response.status, body: await response.json() };
   },

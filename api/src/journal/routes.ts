@@ -46,7 +46,8 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.highlights(parsed.data));
     } catch (error) {
-      sendFailure(res, error, "The highlights could not be made right now. Try again.");
+      const text = "The highlights could not be made right now. Try again.";
+      sendFailure(res, error, text, text);
     }
   });
 
