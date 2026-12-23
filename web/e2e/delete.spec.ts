@@ -134,3 +134,41 @@ test("opening a quote of a deleted note says it was not found", async ({ page })
   await page.locator("button.cite").click();
   await expect(page.getByRole("alert")).toHaveText("This note was not found. It may have been deleted.");
 });
+
+test("a late answer about a deleted note does not change the form of the next one", async ({ page }) => {
+  await answerEverything(page);
+  await page.route("**/api/journal", (route) => route.fulfill({ json: [note(1)] }));
+  let saves = 0;
+  await page.route("**/api/notes", (route) => {
+    saves += 1;
+    return route.fulfill({ json: { note_id: saves, chunks: 1, created: true } });
+  });
+  let answerLate = () => {};
+  const late = new Promise<void>((resolve) => (answerLate = resolve));
+  await page.route("**/api/notes/1/fields", async (route) => {
+    await late;
+    await route.fulfill({ status: 404, json: { error: "Note not found." } });
+  });
+  await page.route("**/api/notes/1", (route) =>
+    route.request().method() === "DELETE" ? route.fulfill({ status: 204 }) : route.fulfill({ json: note(1) }),
+  );
+  await page.route("**/api/notes/2", (route) => route.fulfill({ json: { ...note(2), body_part: "ankle" } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByLabel("New note").fill("Made-up note 1.");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await page.getByRole("button", { name: "Save fixes" }).click(); // its answer waits
+  await page.getByRole("button", { name: "Delete this note" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+
+  await page.getByLabel("New note").fill("Made-up note 2.");
+  await page.getByRole("button", { name: "Save note" }).click();
+  const fields = page.locator(".confirm-fields");
+  await expect(fields.getByLabel("Body part")).toHaveValue("ankle");
+  await expect(page.getByRole("button", { name: "Save fixes" })).toBeEnabled(); // not locked by the first note's fix
+  const answered = page.waitForResponse("**/api/notes/1/fields");
+  answerLate();
+  await answered;
+  await expect(fields.getByLabel("Body part")).toHaveValue("ankle");
+  await expect(page.getByText("Saving the fixes failed")).toHaveCount(0);
+});

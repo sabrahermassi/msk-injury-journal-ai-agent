@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState } from "react";
+import { fetchNote } from "../ask-notes/api";
+import { messageFor } from "../server-message";
+import { fixFields, type NoteFields } from "./api";
+import Failed from "./Failed";
+
+// The fields the model read from the note just saved, to confirm or fix. Each saved note gets its own form (a new `key`), so a
+// late answer about a note that was skipped or deleted can't change the next one.
+export default function CheckFields({
+  noteId,
+  created,
+  onSkip,
+  onFixed,
+}: {
+  noteId: number;
+  created: boolean;
+  onSkip: () => void;
+  onFixed: () => void;
+}) {
+  const [fixing, setFixing] = useState(false); // the fixes are being saved: the fields are locked
+  const [error, setError] = useState("");
+  // The fields load after the save: a failed load must not look like a failed save.
+  const [fieldsLoaded, setFieldsLoaded] = useState(false);
+  const [fieldsError, setFieldsError] = useState("");
+  const [attempt, setAttempt] = useState(0); // "Try again" adds one
+  // The fields as the form shows them (strings: "" = unknown).
+  const [bodyPart, setBodyPart] = useState("");
+  const [severity, setSeverity] = useState("");
+  const [noteDate, setNoteDate] = useState("");
+  const shown = useRef(false); // false once this form is closed
+
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let current = true;
+    fetchNote(noteId)
+      .then((note) => {
+        if (!current) return;
+        setBodyPart(note.body_part ?? "");
+        setSeverity(note.severity === null ? "" : String(note.severity));
+        setNoteDate(note.note_date ?? "");
+        setFieldsLoaded(true);
+      })
+      .catch((failure: unknown) => {
+        if (current) setFieldsError(`The note is saved, but the fields it read couldn't be loaded. ${messageFor(failure, "")}`.trim());
+      });
+    return () => {
+      current = false;
+    };
+  }, [noteId, attempt]);
+
+  function handleFix() {
+    const fields: NoteFields = {
+      body_part: bodyPart.trim() || null,
+      severity: severity ? Number(severity) : null,
+      note_date: noteDate || null,
+    };
+    setFixing(true);
+    setError("");
+    fixFields(noteId, fields)
+      .then(() => {
+        if (shown.current) onFixed(); // the fields were locked while saving, so what was saved is what was shown
+      })
+      .catch((failure: unknown) => setError(messageFor(failure, "Saving the fixes failed. Check the fields and try again.")))
+      .finally(() => setFixing(false));
+  }
+
+  return (
+    <div className="confirm">
+      <p>
+        {created ? "Saved." : "This note was already saved."}{" "}
+        {fieldsLoaded && "Are these fields right? Fix any that are wrong; leave one empty if it isn't known."}
+      </p>
+      {fieldsError && (
+        <Failed
+          message={fieldsError}
+          onRetry={() => {
+            setFieldsError("");
+            setAttempt((n) => n + 1);
+          }}
+        />
+      )}
+      {!fieldsLoaded && !fieldsError && <p className="loading">Loading the fields it read…</p>}
+      {fieldsLoaded && (
+        <fieldset className="confirm-fields" disabled={fixing}>
+          <div className="filters">
+            <label>
+              Body part
+              <input value={bodyPart} maxLength={100} onChange={(event) => setBodyPart(event.target.value)} />
+            </label>
+            <label>
+              Severity
+              <select value={severity} onChange={(event) => setSeverity(event.target.value)}>
+                <option value="">Unknown</option>
+                {Array.from({ length: 10 }, (_, i) => String(i + 1)).map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Date
+              <input type="date" value={noteDate} onChange={(event) => setNoteDate(event.target.value)} />
+            </label>
+          </div>
+        </fieldset>
+      )}
+      {error && <p className="error">{error}</p>}
+      <div className="confirm-buttons">
+        <button type="button" className="secondary" disabled={fixing} onClick={onSkip}>
+          {fieldsLoaded ? "Looks right" : "Skip"}
+        </button>
+        {fieldsLoaded && (
+          <button type="button" disabled={fixing} onClick={handleFix}>
+            {fixing ? "Saving…" : "Save fixes"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

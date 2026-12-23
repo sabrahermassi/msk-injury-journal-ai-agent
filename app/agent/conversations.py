@@ -35,12 +35,13 @@ class Conversation:
     # For paused and turn. Never held during a model call, unlike `lock`, so a delete can take it at once.
     state_lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def next_turn(self) -> int:
-        """A new message: it drops the waiting question, and older runs may no longer store one."""
+    def next_turn(self) -> tuple[PausedRun | None, int]:
+        """A new message takes the waiting question, if any, and older runs may no longer store one. In one step: a delete
+        between the two would let this run put the question back."""
         with self.state_lock:
-            self.paused = None
+            paused, self.paused = self.paused, None
             self.turn += 1
-            return self.turn
+            return paused, self.turn
 
     def keep_question(self, paused: PausedRun, turn: int) -> None:
         """Wait for the answer to this question, unless a newer message or a delete came after the run started."""

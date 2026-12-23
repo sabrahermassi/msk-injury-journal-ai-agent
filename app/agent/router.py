@@ -162,8 +162,8 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
         return crisis
     level = emergency_level(question)
     with conversation.lock:
-        paused = still_waiting(conversation.paused, question)
-        turn = conversation.next_turn()  # a newer message in this conversation makes this one stale
+        waiting, turn = conversation.next_turn()  # a newer message in this conversation makes this one stale
+        paused = still_waiting(waiting, question)
         conversation.memory.warned |= level == "medical"
         warned = conversation.memory.warned
         history = [] if paused else conversation.memory.context(recall(question, user_id))

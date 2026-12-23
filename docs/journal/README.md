@@ -12,7 +12,7 @@ old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent
 | `app/journal/notes.py`          | The queries: notes (newest first, or matching the text), body parts, timeline |
 | `app/journal/router.py`         | `POST /journal`, `GET /journal/body-parts`, `GET /journal/timeline`, `GET /journal/summary` |
 | `api/src/journal/`              | TS API: the same three under `/api/journal`, Zod schemas                    |
-| `web/src/journal/`              | `NewEntryPage.tsx` with `AddNote.tsx` (write a note, fix its fields); `JournalPage.tsx` with `Timeline.tsx` (the chart) and the search; `SummaryPage.tsx` (the doctor summary); `NoteList.tsx` lists notes a few rows at a time |
+| `web/src/journal/`              | `NewEntryPage.tsx` with `AddNote.tsx` (write a note) and `CheckFields.tsx` (fix its fields); `JournalPage.tsx` with `Timeline.tsx` (the chart) and the search; `SummaryPage.tsx` (the doctor summary); `NoteList.tsx` lists notes a few rows at a time |
 | `tests/journal/`                | Its tests (`test_notes.py` needs Postgres running)                          |
 
 ## How it works

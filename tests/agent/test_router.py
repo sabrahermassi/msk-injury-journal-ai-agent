@@ -927,7 +927,10 @@ def test_a_card_decided_after_a_delete_does_not_bring_its_question_back(decision
 
 def test_a_run_that_fails_after_a_delete_does_not_bring_its_question_back() -> None:
     conversation = agent_router.conversations.get("waiting")
-    turn = conversation.next_turn()
+    question = PausedRun("How bad was it?", [], 1)
+    conversation.paused = question
+    taken, turn = conversation.next_turn()
+    assert taken is question and conversation.paused is None  # taken in the same step as the new turn
     app.state.forget_chats()
-    conversation.keep_question(PausedRun("How bad was it?", [], 1), turn)
+    conversation.keep_question(question, turn)
     assert conversation.paused is None
