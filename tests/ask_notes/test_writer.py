@@ -24,7 +24,7 @@ def admin_url() -> str:
 
 
 def drop_writer() -> None:
-    with psycopg.connect(os.environ["ADMIN_DATABASE_URL"]) as conn:
+    with psycopg.connect(os.environ["ADMIN_DATABASE_URL"]) as conn:  # noqa: TID251 - the admin removes the test user
         if conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (WRITER,)).fetchone():
             conn.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(WRITER)))  # takes back its grants
             conn.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(WRITER)))

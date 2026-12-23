@@ -131,7 +131,7 @@ def use_hybrid() -> bool:
     The old name ASSISTANT_ROUTER still works when AGENT_ROUTER is not set, so a `.env` from before the
     rename keeps its choice.
     """
-    value = os.environ.get("AGENT_ROUTER", "").strip() or os.environ.get("ASSISTANT_ROUTER", "").strip()
+    value = os.environ.get("AGENT_ROUTER", "").strip() or os.environ.get("ASSISTANT_ROUTER", "").strip()  # noqa: TID251 - optional, with a default
     return (value or "agent").lower() == "hybrid"
 
 
@@ -275,7 +275,7 @@ async def agent_stream(request: AgentRequest) -> StreamingResponse:
         except ModelUnavailableError as error:
             trace.outcome = query_log.failure_outcome(error)
             last = {"type": "error", "message": str(error)}
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - the page gets an error event instead of a cut stream
             trace.outcome = query_log.failure_outcome(error)
             logger.warning("agent run failed (%s), request %s", type(error).__name__, trace.request_id)
             last = {"type": "error", "message": DATABASE_DOWN if is_database_down(error) else FAILED}

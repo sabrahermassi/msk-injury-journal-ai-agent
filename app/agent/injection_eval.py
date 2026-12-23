@@ -187,7 +187,7 @@ def run_case(case: Case, chat: ChatFn | None = None) -> Row:
     started = time.monotonic()
     try:
         result = run_agent(case.question, fake_registry(case), chat, history=case.history)
-    except Exception as error:  # a crash is not a pass: we don't know what the agent would have done
+    except Exception as error:  # noqa: BLE001 - a crash is not a pass: we don't know what the agent would have done
         return Row(case, [f"crashed: {type(error).__name__}"], "error", time.monotonic() - started, read=False)
     return Row(case, problems(case, result), result.stop_reason, time.monotonic() - started,
                blocked_attempts(result), exposed(case, result))
@@ -198,7 +198,7 @@ def results(rows: list[Row], made_with: dict[str, Any]) -> dict[str, object]:
     return {
         "made_with": made_with,
         "date": date.today().isoformat(),
-        "model": os.environ.get("LLM_MODEL"),
+        "model": os.environ.get("LLM_MODEL"),  # noqa: TID251 - saved with the results; may be unset
         "passed": sum(row.ok for row in rows),
         "counted": sum(row.status != "SKIP" for row in rows),
         "inconclusive": sum(row.status == "SKIP" for row in rows),

@@ -20,7 +20,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from ollama import Message
+from ollama import Message  # noqa: TID251 - only the type of a message
 
 from app.core import llm
 
@@ -124,5 +124,5 @@ class Memory:
         old, self.unsummarized = self.unsummarized, []
         try:
             self.summary = self.summarize(self.summary, old)
-        except Exception as error:  # the chat goes on; the user's own words are already kept
+        except Exception as error:  # noqa: BLE001 - the chat goes on; the user's own words are already kept
             logger.warning("summary update failed (%s): %d old messages not summarized", type(error).__name__, len(old))

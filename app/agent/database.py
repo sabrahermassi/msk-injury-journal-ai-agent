@@ -112,7 +112,7 @@ def check_plan(plan: dict[str, Any]) -> None:
 
 def connect_reader() -> psycopg.Connection:
     """The read-only user: it can read the journal view and nothing else."""
-    return psycopg.connect(require_env("READER_DATABASE_URL"), connect_timeout=CONNECT_TIMEOUT_SECONDS)
+    return psycopg.connect(require_env("READER_DATABASE_URL"), connect_timeout=CONNECT_TIMEOUT_SECONDS)  # noqa: TID251 - the read-only user
 
 
 def run_query(model_sql: str) -> QueryResult:

@@ -1,0 +1,6 @@
+# The rules of pyproject.toml, without the ban on environment variables: the tests set them on purpose.
+extend = "../pyproject.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"ollama".msg = "Tests fake the model. Import only its types, with `# noqa: TID251 - <reason>`."
+"psycopg.connect".msg = "Use connect() in app/core/db.py."

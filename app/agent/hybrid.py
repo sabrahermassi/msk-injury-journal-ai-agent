@@ -247,7 +247,7 @@ def search_arguments(question: str, known: Callable[[], Sequence[str]] | None = 
     arguments: dict[str, Any] = {"query": question}
     try:
         part = body_part_in(question, (known or known_body_parts)())
-    except Exception as error:  # no body part list: search without the filter rather than fail
+    except Exception as error:  # noqa: BLE001 - no body part list: search without the filter rather than fail
         logger.warning("body part list unavailable (%s)", type(error).__name__)
         part = None
     if part:
@@ -369,7 +369,7 @@ def run_hybrid(
     started = time.monotonic()
     try:
         decision = router.decide(question)
-    except Exception as error:  # the embedding model is down: the agent can still answer
+    except Exception as error:  # noqa: BLE001 - the embedding model is down: the agent can still answer
         decision = Decision("agent", f"router failed: {type(error).__name__}")
     route_seconds = time.monotonic() - started
     emit({"type": "route", "route": decision.route, "reason": decision.reason, "seconds": round(route_seconds, 3)})

@@ -37,7 +37,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 
 ## Commands
 
-- Python: `uv run --env-file .env.test pytest -q -rs` (its own database, see the README; `-rs` lists the skipped tests) and `uv run mypy app tests`
+- Python: `uv run --env-file .env.test pytest -q -rs` (its own database, see the README; `-rs` lists the skipped tests), `uv run mypy app tests` and `uv run ruff check app tests`
 - TS API: `cd api && npm test && npm run typecheck`
 - React: `cd web && npm run build && npm run lint`
 - Browser test: `cd web && npm run test:e2e` (the API answers are fakes; once: `npx playwright install chromium`)

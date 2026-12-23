@@ -25,7 +25,7 @@ def file_hashes(paths: Iterable[Path]) -> dict[str, str]:
 def model_digests(names: list[str]) -> dict[str, str | None]:
     """Ollama's digest for each model name, so a model that changed under the same name shows up."""
     try:
-        from ollama import Client
+        from ollama import Client  # noqa: TID251 - reads the model digests, not a model call
 
         listed = Client(host=require_env("OLLAMA_URL")).list().models
         found = {str(m.model): str(m.digest) for m in listed}
@@ -56,7 +56,7 @@ def run_record(question_files: Iterable[Path], rerankers: Iterable[str] = (), ju
     """The hashes of the question files a run reads, the commit, and the models that are set, with their digests.
 
     Call it before the first question: a branch, a question file or a model that changes during the run is not what ran."""
-    models = {name: os.environ.get(name) or None for name in ("LLM_MODEL", "EMBED_MODEL", "GUARD_MODEL")}
+    models = {name: os.environ.get(name) or None for name in ("LLM_MODEL", "EMBED_MODEL", "GUARD_MODEL")}  # noqa: TID251 - saved with the run; may be unset
     if judge_model:
         models["JUDGE_MODEL"] = judge_model
     return {

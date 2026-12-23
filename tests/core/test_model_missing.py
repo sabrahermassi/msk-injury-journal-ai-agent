@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from ollama import Message, ResponseError
+from ollama import Message, ResponseError  # noqa: TID251 - the types of a fake answer and of the client's error
 
 from app.agent import hybrid
 from app.agent import router as agent_router
