@@ -12,7 +12,7 @@ Code: `app/agent/mcp_server.py`. Tests: `tests/agent/test_mcp_server.py`.
 | Tool | What it does |
 |---|---|
 | `searchNotes` | Finds notes and lists them, with filters |
-| `askNotes` | Answers a question about the notes, with quotes |
+| `askNotes` | Answers a question about the notes and saved PDFs, with quotes |
 | `askDatabase` | Counts and ranks with one read-only SELECT |
 
 They are the same tools the agent uses, from the same registry: same arguments, same checks, same
