@@ -1,7 +1,45 @@
+import os
+import re
+from collections.abc import Mapping
+
+import psycopg
 import pytest
+from psycopg.conninfo import conninfo_to_dict
 
 from app.ask_notes import answer, guard
 from app.core import query_log
+
+DATABASE_URLS = ("DATABASE_URL", "READER_DATABASE_URL", "ADMIN_DATABASE_URL")
+
+
+def wrong_databases(env: Mapping[str, str]) -> list[str]:
+    """The database URLs that are set but do not name a *_test database. Never shows a URL: it holds a password."""
+    wrong = []
+    for key in DATABASE_URLS:
+        if not env.get(key):
+            continue
+        try:
+            name = str(conninfo_to_dict(env[key]).get("dbname") or "")  # the name psycopg connects to, ?dbname= included
+        except psycopg.ProgrammingError:
+            wrong.append(f"{key} is not a valid database URL")
+            continue
+        if not re.fullmatch(r"[\w-]+", name):  # empty, or a "/" in the password moved part of it into the name
+            wrong.append(f"{key} has no plain database name")
+        elif not name.endswith("_test"):
+            wrong.append(f"{key} names the database {name!r}")
+    return wrong
+
+
+def pytest_sessionstart() -> None:
+    """Stop before the first test: the tests write and delete rows. Once per run, because some tests set fake URLs."""
+    wrong = wrong_databases(os.environ)
+    if wrong:
+        pytest.exit(
+            f"The tests run only on a database whose name ends in _test. {'; '.join(wrong)}.\n"
+            "Create one with: docker compose exec db createdb -U injury injury_test\n"
+            "Then run: uv run --env-file .env.test pytest -q -rs   (README.md, \"Test database\", says what goes in .env.test)",
+            returncode=2,
+        )
 
 
 @pytest.fixture(autouse=True)

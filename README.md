@@ -173,6 +173,21 @@ uv run --env-file .env python -m app.ask_notes.setup_db
 
 **Optional, recommended: a writer user.** By default the service connects as the database owner, who can also change the schema. To run it as a user that can change rows only: in `.env`, add `ADMIN_DATABASE_URL=` with the value `DATABASE_URL` has now, then set `DATABASE_URL` to `postgresql://injury_writer:<a password you pick>@localhost:5432/injury_ai`, and run `setup_db` again. It creates the user. See the [data model](docs/redesign/data-model.md#database-roles).
 
+**Test database**, once, before you run the Python tests. They write and delete rows, so they refuse a database whose name does not end in `_test`.
+
+```bash
+docker compose exec db createdb -U injury injury_test
+```
+
+Then make a file named `.env.test` (git ignores it) with these two lines:
+
+```
+DATABASE_URL=postgresql://injury:injury@localhost:5432/injury_test
+READER_DATABASE_URL=postgresql://injury_reader_test:reader-test@localhost:5432/injury_test
+```
+
+Keep the name `injury_reader_test`: Postgres users are shared by all databases on the server, and the tests set this user's password. With the app's own reader, they would break the app's database questions.
+
 **Start**, each in its own terminal:
 
 | Terminal | Command                                         | Runs                 |
@@ -189,7 +204,7 @@ Open http://localhost:5173.
 | Command                                        | What it does                              |
 | ---------------------------------------------- | ----------------------------------------- |
 | `docker compose up -d` / `docker compose down` | Start / stop Postgres (data is kept)      |
-| `uv run --env-file .env pytest -q`             | All Python tests, database tests included |
+| `uv run --env-file .env.test pytest -q -rs`    | All Python tests, and the skipped ones    |
 | `uv run mypy app tests`                        | Python type checks                        |
 | `cd api && npm test && npm run typecheck`      | TS API tests and type checks              |
 | `cd web && npm run build && npm run lint`      | React build and lint                      |

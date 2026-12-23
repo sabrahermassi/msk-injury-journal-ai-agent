@@ -304,13 +304,22 @@ def test_the_file_route_says_not_found_or_file_missing_and_rejects_a_bad_id(monk
 needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
 
 
-@pytest.fixture
-def user() -> Iterator[str]:
+def new_user() -> Iterator[str]:
     setup_db()
     name = f"test-{uuid.uuid4()}"
     yield name
     with connect() as conn:
-        conn.execute("DELETE FROM documents WHERE user_id LIKE 'test-%'")  # its chunks go with it (ON DELETE CASCADE)
+        conn.execute("DELETE FROM documents WHERE user_id = %s", (name,))  # its chunks go with it (ON DELETE CASCADE)
+
+
+@pytest.fixture
+def user() -> Iterator[str]:
+    yield from new_user()
+
+
+@pytest.fixture
+def other_user() -> Iterator[str]:
+    yield from new_user()
 
 
 def rows(sql: str, *params: object) -> list[tuple[Any, ...]]:
@@ -359,9 +368,8 @@ def test_two_uploads_at_the_same_moment_save_one_document_and_one_set_of_chunks(
 
 
 @needs_db
-def test_another_user_has_their_own_copy_and_cannot_see_fix_or_open_this_one(models: Models, user: str) -> None:
+def test_another_user_has_their_own_copy_and_cannot_see_fix_or_open_this_one(models: Models, user: str, other_user: str) -> None:
     mine = ingest_document(pdf(), "knee.pdf", MODEL, user)
-    other_user = f"test-{uuid.uuid4()}"
     theirs = ingest_document(pdf(), "knee.pdf", MODEL, other_user)
     assert theirs.created and theirs.document.id != mine.document.id
     assert [d.id for d in list_documents(user)] == [mine.document.id]

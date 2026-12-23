@@ -32,7 +32,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 
 ## Commands
 
-- Python: `uv run pytest -q` and `uv run mypy app tests`
+- Python: `uv run --env-file .env.test pytest -q -rs` (its own database, see the README; `-rs` lists the skipped tests) and `uv run mypy app tests`
 - TS API: `cd api && npm test && npm run typecheck`
 - React: `cd web && npm run build && npm run lint`
 - Run: `uv run --env-file .env fastapi dev app/api.py`, `cd api && npm run dev`, `cd web && npm run dev`

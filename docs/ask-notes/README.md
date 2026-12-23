@@ -175,7 +175,7 @@ docker compose exec db psql -U injury -d injury_ai -c "\dt" -c "\d chunks"
 | Command                                                   | What it does                               |
 | --------------------------------------------------------- | ------------------------------------------ |
 | `uv run --env-file .env python -m app.ask_notes.setup_db` | Creates the tables (safe to repeat)        |
-| `uv run --env-file .env pytest -q tests/ask_notes`        | This project's tests, on the real database |
+| `uv run --env-file .env.test pytest -q -rs tests/ask_notes` | This project's tests, on the test database |
 
 ## Docs
 

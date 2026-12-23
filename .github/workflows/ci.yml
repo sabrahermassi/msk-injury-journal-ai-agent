@@ -16,22 +16,22 @@ jobs:
         env:
           POSTGRES_USER: injury
           POSTGRES_PASSWORD: injury
-          POSTGRES_DB: injury_ai
+          POSTGRES_DB: injury_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U injury -d injury_ai"
+          --health-cmd "pg_isready -U injury -d injury_test"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://injury:injury@localhost:5432/injury_ai
-      READER_DATABASE_URL: postgresql://injury_reader:reader-ci@localhost:5432/injury_ai  # step 9, made by setup_db
+      DATABASE_URL: postgresql://injury:injury@localhost:5432/injury_test
+      READER_DATABASE_URL: postgresql://injury_reader:reader-ci@localhost:5432/injury_test  # step 9, made by setup_db
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
-      - run: uv run pytest -q
+      - run: uv run pytest -q -rs  # -rs lists the skipped tests
       - run: uv run mypy app tests
 
   # The TS API and the web app. No database and no model: the tests use fakes.
