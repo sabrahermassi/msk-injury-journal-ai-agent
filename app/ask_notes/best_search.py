@@ -23,10 +23,8 @@ logger = logging.getLogger(__name__)
 
 BEST_MODE = "weighted-0.7+minilm"
 RERANKER = BEST_MODE.rsplit("+", 1)[1]  # "minilm"
-# A chunk MiniLM scores under this is not sent to the model; with none left the answer is "I could not find that in your notes."
-# Measured on 80 note questions and 16 PDF questions with an answer, and 13 without: 87 of 89 found questions kept, 3 of 13
-# unanswerable ones refused (docs/redesign/pdf-ingestion-spec.md, "Rerank cutoff, measured"). It belongs to MiniLM: measure again
-# if the reranker changes. Only the answer uses it; the journal has its own (MIN_MATCH).
+# MiniLM's score under which a chunk is not sent to the model: it kept 87 of 89 found questions and refused 3 of 13 unanswerable
+# ones (docs/redesign/pdf-ingestion-spec.md, "Rerank cutoff, measured"). Another reranker needs a new measurement.
 RERANK_CUTOFF = -10.0
 
 

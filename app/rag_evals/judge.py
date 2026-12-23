@@ -99,7 +99,7 @@ def judge(question: str, chunks: list[RetrievedChunk], answer: str, model: str |
     """The judge's verdict, or None if its reply is not valid JSON in the right shape.
 
     The model checks claim by claim; plain code decides faithful = every claim supported. Asking a small
-    model for one overall yes/no made it answer "not faithful" to every answer (step 10's first run).
+    model for one overall yes/no made it answer "not faithful" to every answer.
     model: the judge model (default LLM_MODEL). A bigger model than the one that wrote the answer is better.
     """
     try:

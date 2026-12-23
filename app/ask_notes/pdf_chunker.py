@@ -25,9 +25,8 @@ from typing import Literal
 from app.ask_notes.chunker import sentence_spans
 from app.ask_notes.pdf_layout import Item, Line, Table
 
-# Measured (app/ask_notes/evaluation/chunk_size.py, docs/redesign/pdf-ingestion-spec.md) with nomic-embed-text: 1600 characters
-# (about 330 real tokens) with no overlap tied for the best hit@5 and had the best MRR@5 (tied with two 2400 settings that
-# show more text), so the tie-break chose it.
+# Measured with nomic-embed-text (docs/redesign/pdf-ingestion-spec.md): 1600 characters (about 330 tokens) with no overlap tied
+# for the best hit@5 and MRR@5, and shows less text than the 2400 settings it tied with.
 MAX_CHARS = 1600
 OVERLAP = 0.0  # a share of MAX_CHARS repeated at the start of the next chunk: 10% and 20% did not help
 

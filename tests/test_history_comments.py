@@ -1,18 +1,17 @@
-"""A comment or docstring in app/ gives the reason itself, never the history of the project ("fix list #7", "step 9").
-
-tests/history_comments.txt holds today's count per file, and the counts can only go down.
-"""
+"""A comment or docstring gives the reason itself, never the history of the project ("fix list #7", "step 9")."""
 
 import ast
-import io
 import re
-import tokenize
+import subprocess
 from pathlib import Path
 
 import pytest
 
+from tests.comments import SUFFIXES, comments
+
 ROOT = Path(__file__).parents[1]
-COUNTS = ROOT / "tests" / "history_comments.txt"
+CHECKED = ("app", "api/src", "api/tests", "web/src", "web/e2e", "tests")
+ITSELF = "tests/test_history_comments.py"  # it names what it refuses
 HISTORY = re.compile(
     r"\bfix\s+list\b"
     r"|\bfix\s+(?:[b-z]|(?-i:A))\b"  # "fix C", but not "fix a typo"
@@ -25,8 +24,7 @@ WHAT_TO_DO = "Write the reason itself (a measured number, a safety reason, an od
 
 def comments_and_docstrings(source: str) -> list[tuple[int, str]]:
     """Each comment and docstring with its first line. Other strings are not read: they can be prompts or messages."""
-    found = [(token.start[0], token.string) for token in tokenize.generate_tokens(io.StringIO(source).readline)
-             if token.type == tokenize.COMMENT]
+    found = [(line, comment.text) for line, comment in comments("a.py", source).items()]
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             text = ast.get_docstring(node, clean=False)
@@ -41,30 +39,21 @@ def history_in(source: str) -> list[str]:
             for line, text in sorted(comments_and_docstrings(source)) for match in HISTORY.finditer(text)]
 
 
-def problems(root: Path, counts: dict[str, int]) -> list[str]:
-    """A file over its count, or under it: then the count must go down too, so it can only shrink."""
-    now = {path.relative_to(root).as_posix(): history_in(path.read_text(encoding="utf-8"))
-           for path in sorted((root / "app").rglob("*.py"))}
-    found = []
-    for name in sorted(now.keys() | counts.keys()):
-        mentions, allowed = now.get(name, []), counts.get(name, 0)
-        if len(mentions) > allowed:
-            found.append(f"{name} has {len(mentions)} mentions of the project's history, {allowed} allowed. {WHAT_TO_DO}\n    "
-                         + "\n    ".join(mentions))
-        elif len(mentions) < allowed:
-            new = f"lower its count from {allowed} to {len(mentions)}" if mentions else "remove its line"
-            found.append(f"{name} has fewer history comments now: {new} in tests/history_comments.txt.")
-    return found
+def mentions(name: str, source: str) -> list[str]:
+    """In Python: comments and docstrings. Elsewhere: comments."""
+    if name.endswith(".py"):
+        return history_in(source)
+    return [f"line {number}: {match.group()}" for number, comment in sorted(comments(name, source).items())
+            for match in HISTORY.finditer(comment.text)]
 
 
-def saved_counts() -> dict[str, int]:
-    lines = COUNTS.read_text(encoding="utf-8").splitlines()
-    return {name: int(count) for count, name in (line.split(maxsplit=1) for line in lines)}
-
-
-def test_no_new_history_comments() -> None:
-    found = problems(ROOT, saved_counts())
-    assert not found, "\n".join(found)
+def test_no_history_comments() -> None:
+    files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", *CHECKED], cwd=ROOT, capture_output=True,
+                           text=True, check=True)
+    found = [f"{name} {mention}" for name in files.stdout.splitlines()
+             if name.endswith(SUFFIXES) and name != ITSELF and (ROOT / name).is_file()
+             for mention in mentions(name, (ROOT / name).read_text(encoding="utf-8"))]
+    assert not found, f"{WHAT_TO_DO}\n" + "\n".join(found)
 
 
 # ---------- the check itself, on made-up files ----------
@@ -85,19 +74,6 @@ def test_a_normal_comment_passes(comment: str) -> None:
     assert history_in(f"x = 1  # {comment}\n") == []
 
 
-def test_the_count_of_a_file_can_only_go_down(tmp_path: Path) -> None:
-    file = tmp_path / "app" / "a.py"
-    file.parent.mkdir()
-    file.write_text("# step 1\nx = 1\n# fix list #2\n", encoding="utf-8")
-    assert problems(tmp_path, {"app/a.py": 2}) == []
-    (over,) = problems(tmp_path, {"app/a.py": 1})
-    assert "line 1: step 1" in over and "line 3: fix list" in over and WHAT_TO_DO in over
-    (unlisted,) = problems(tmp_path, {})
-    assert "2 mentions" in unlisted and "0 allowed" in unlisted
-    (under,) = problems(tmp_path, {"app/a.py": 3})
-    assert "from 3 to 2" in under
-    file.write_text("x = 1\n", encoding="utf-8")
-    (clean,) = problems(tmp_path, {"app/a.py": 2})
-    assert "remove its line" in clean
-    file.unlink()
-    assert len(problems(tmp_path, {"app/a.py": 2})) == 1  # a deleted file leaves the list too
+def test_other_files_are_checked_in_their_comments_only() -> None:
+    source = "// step 1\nconst a = 'step 2';\n{/* fix list */}\nconst b = 2; // step 3\n"
+    assert mentions("a.ts", source) == ["line 1: step 1", "line 3: fix list", "line 4: step 3"]

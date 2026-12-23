@@ -35,7 +35,7 @@ export function ranOutOfTime(error: unknown): boolean {
 
 export const TOO_SLOW = "The AI service took too long to answer. Try again. If it happens again, restart the AI service.";
 
-// For a route: 503 with Python's message, 504 when the call ran out of time, or 502 with the route's own text for any other failure.
+// For a route: 503 with Python's message, 504 on a time-out, or 502 with the route's own text for any other failure.
 export function sendFailure(res: ExpressResponse, error: unknown, fallback: string, tooSlow = TOO_SLOW): void {
   console.error(error);
   if (error instanceof PythonUnavailable) res.status(503).json({ error: error.message });

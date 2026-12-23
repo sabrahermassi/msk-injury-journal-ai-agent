@@ -17,10 +17,8 @@ function byDate(a: Entry, b: Entry): number {
   return second.localeCompare(first);
 }
 
-// Project 4.1: notes as rows (date, body part, text, severity). Project 4.2: documents (PDFs) in the same list, by date.
-// Only `step` rows at first; "Show more" adds the next ones, so a long journal never fills the page.
-// With no documents the notes keep the order they came in (a typed search puts the best match first).
-// A note has a Delete button; a PDF is deleted on the Documents page.
+// Only `step` rows at first, so a long journal never fills the page. With no documents the notes keep the order they came in:
+// a typed search puts the best match first.
 export default function NoteList({
   notes,
   documents = [],

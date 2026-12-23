@@ -29,13 +29,11 @@ MAX_PAGES = 50
 MIN_TOTAL_CHARS = 200
 MIN_CHARS_PER_PAGE = 25
 
-# How long the check may run in its child process, start-up included. The slowest of the 15 fake PDFs (39 pages) takes
-# 0.6 s in the parser. The cap is about 8 times that, so a slow real report passes and a file built to make the
-# parser work for minutes is stopped early, before it can use gigabytes of memory.
+# The slowest of the 15 fake PDFs (39 pages) takes 0.6 s. About 8 times that lets a slow real report pass, and stops a file
+# built to keep the parser busy before it can use gigabytes of memory.
 CHECK_SECONDS = 5.0
-# How many children may run at once. Each can use gigabytes for up to CHECK_SECONDS, so this bounds the memory many
-# uploads together can take. One user on a laptop needs 2. The upload route enforces it (documents_router.py): the
-# wait has to happen before a thread of the server's shared pool is taken, not inside it.
+# 2 is enough for one user on a laptop, and each child can use gigabytes for up to CHECK_SECONDS.
+# documents_router.py enforces it: the wait must come before a thread of the server's shared pool is taken.
 MAX_CHILDREN = 2
 
 # code: (status, message). The same table as "Refusals" in the spec; the model and disk refusals are made by ingest_document.py.
@@ -99,9 +97,8 @@ def check_pdf(data: bytes) -> PdfText:
     except PdfRefused:  # our own refusal from inside the block: not a damaged file
         raise
     except Exception as error:
-        # The file is untrusted. A damaged, truncated or password protected one fails inside the parser in many
-        # ways (PdfminerException, MalformedPDFException, TypeError, ...), and every one means "can't be read".
-        # Only library calls sit in this block. The class name is logged, never the message: it can hold file content.
+        # A damaged or locked file fails in the parser in many ways. Keep only library calls in this try, or our own bugs read as
+        # "can't be read". Only the class name is logged: the message can hold file content.
         logger.warning("PDF could not be read: %s", type(error).__name__)
         raise PdfRefused("unreadable") from error
     if not pages:  # a PDF with no pages has no text either

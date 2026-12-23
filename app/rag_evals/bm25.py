@@ -22,9 +22,8 @@ from app.core.search_filters import SearchFilters
 K1 = 1.2  # how fast repeated words stop adding score (the usual default)
 B = 0.75  # how much long chunks are penalised (the usual default)
 
-# Every eligible chunk of this user (same filters as Project 2), split into lexemes and their counts.
 # unnest(tsvector) gives one row per (lexeme, positions); the number of positions is the count (tf).
-# The second arm is the user's PDFs (documents.user_id), off unless %(documents)s is true: see retrieve.SQL.
+# The second arm is the user's PDFs, off unless %(documents)s is true, as in retrieve.SQL.
 CHUNK_TERMS = """
 WITH eligible AS (
     SELECT c.id, c.note_id, NULL::bigint AS document_id, c.position, c.start_offset, c.end_offset, c.text,

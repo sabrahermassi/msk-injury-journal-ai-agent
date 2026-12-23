@@ -1,9 +1,8 @@
-// Project 4 step 8: the shapes the TS API sends back, and the two calls the Agent page makes.
-// Project 4.1: the answer comes with the quotes it rests on (citations).
+// The shapes the TS API sends back, and the calls the Agent page makes.
 
 import { failure } from "../server-message";
 
-// empty: the reply had no text and no tool call, and what happened next (fix list #11)
+// empty: the reply had no text and no tool call, and what happened next
 export type ModelCallEvent = {
   type: "model_call";
   n: number;
@@ -21,7 +20,7 @@ export type ToolEvent = {
   seconds: number;
 };
 
-// Step 14: where the hybrid router sent the question, and why (a rule, or the closest example's score).
+// Where the hybrid router sent the question, and why (a rule, or the closest example's score).
 // code: answered by code before the router (a question about the agent, a statement, letters that are no words)
 export type RouteEvent = {
   type: "route";
@@ -39,7 +38,7 @@ type ResetEvent = { type: "reset" };
 export type Emergency = { level: "crisis" | "medical"; message: string };
 type EmergencyEvent = { type: "emergency" } & Emergency;
 
-// Step 11: the validator checked a final answer. No problems = passed.
+// The validator checked a final answer. No problems = passed.
 export type CheckEvent = { type: "check"; round: number; problems: string[] };
 
 // The confirm card: written by our code from the checked arguments, never by the model.

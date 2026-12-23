@@ -1,4 +1,4 @@
-"""Project 4.2, Medical PDFs, step 6 of the upload: the model reads the 8 fields of a document.
+"""The model reads the 8 fields of a document.
 
 The rules are in docs/redesign/pdf-ingestion-spec.md, "What is extracted". In short:
 - The 8 fields are doc_date, doctor, clinic, diagnosis, medications, follow_ups, body_part and doc_type. A value the PDF does
@@ -26,16 +26,13 @@ from app.semantic_search.extraction.check import PART_WORD, PARTS, SIDE_PART, SI
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
-# Measured (app/ask_notes/evaluation/pdf_fields.py, docs/redesign/pdf-ingestion-spec.md): the model reads the first 2 pages, where
-# the header holds the clinic, the doctor and the date. Adding every section titled diagnosis, plan and so on (the other reading)
-# tied on wrong and on missed values and read more text, so the rule picked the first 2 pages. A long report whose follow-up is on
-# its last page therefore gets no follow-up (null), never a guess.
+# Measured (docs/redesign/pdf-ingestion-spec.md): also reading every diagnosis or plan section gave the same wrong and missed
+# values for more text. So a follow-up on the last page of a long report is null, never a guess.
 READ_PAGES = 2
 READ_SECTIONS = re.compile(r"diagnos|assessment|impression|opinion|plan|follow[ -]?up|medication|advice|recommendation", re.IGNORECASE)
 
-# The 8 fields of the longest answer written by hand for the fake PDFs take about 500 characters, so 600 tokens is several
-# times what a right answer needs. Without a limit a model that keeps adding items to a list (seen on the 3-page PDF 16) runs
-# until the 60 s timeout; with it, the answer is cut, is not valid JSON, and takes the same path as any other bad answer.
+# Several times what the longest right answer needs (about 500 characters). Without a limit, a model that keeps adding items to a
+# list (seen on the 3-page PDF 16) runs until the 60 s timeout; cut off, it is not valid JSON and is handled as a bad answer.
 MAX_OUTPUT_TOKENS = 600
 
 SYSTEM = """You read the text of a medical document and extract 8 fields from it.
@@ -100,7 +97,8 @@ class DocumentFields(BaseModel):
     @classmethod
     def must_be_a_real_date(cls, value: str | None) -> str | None:
         if value is not None:
-            return date.fromisoformat(value).isoformat()  # a ValueError becomes a validation error the model is shown; "20240312" becomes "2024-03-12"
+            # a ValueError becomes a validation error the model is shown; "20240312" becomes "2024-03-12"
+            return date.fromisoformat(value).isoformat()
         return value
 
 
@@ -155,7 +153,8 @@ def extract_fields(text: str, model: str | None = None) -> DocumentFields:
     try:
         return DocumentFields.model_validate_json(second)
     except ValidationError:
-        raise FieldsFailed("the model's answer was not valid twice") from None  # the error holds the model's output: not even in a traceback
+        # the error holds the model's output: not even in a traceback
+        raise FieldsFailed("the model's answer was not valid twice") from None
 
 
 def squash(text: str) -> str:

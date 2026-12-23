@@ -276,7 +276,8 @@ def test_the_overlap_never_repeats_a_whole_chunk() -> None:
 def test_an_overlap_that_would_push_the_chunk_over_the_limit_is_left_out() -> None:
     first, second, long = "One two three.", "Four five six seven.", "Eight nine ten eleven twelve thirteen fourteen fifteen."
     layout: list[Item] = [line(f"{first} {second} {long}", 100)]
-    chunks = chunk_pdf(layout, max_chars=55, overlap=0.4)  # budget 22: "Four five six seven." fits it, but not beside the long one
+    # budget 22: "Four five six seven." fits it, but not beside the long one
+    chunks = chunk_pdf(layout, max_chars=55, overlap=0.4)
     assert [c.text for c in chunks] == [f"{first} {second}", long]
     assert all(len(c.text) <= 55 for c in chunks)
 
@@ -440,7 +441,8 @@ def test_layout_two_headings_in_capitals() -> None:
 def test_layout_three_two_columns_come_out_in_reading_order() -> None:
     chunks = real("07-neck-two-columns.pdf")
     assert titles(chunks) == [None, "Background", "Examination", "Diagnosis", "Advice given", "Follow-up"]
-    assert chunks[1].text.startswith("Neck stiffness and headaches for six weeks in a desk worker.")  # not mixed with the right column
+    # not mixed with the right column
+    assert chunks[1].text.startswith("Neck stiffness and headaches for six weeks in a desk worker.")
     assert chunks[3].text == "Mechanical neck pain with tension-type headache."
 
 
@@ -454,7 +456,8 @@ def test_the_real_lab_table_keeps_every_value_with_its_column_titles() -> None:
     chunks = real("03-lab-results.pdf")
     tables = [c for c in chunks if c.kind == "table"]
     assert len(tables) == 1 and tables[0].section_title == "Blood panel"
-    assert tables[0].text.startswith("Test Result Unit Reference range\nC-reactive protein 8.2 mg/L 0.0 - 5.0\n")  # the row, word for word
+    # the row, word for word
+    assert tables[0].text.startswith("Test Result Unit Reference range\nC-reactive protein 8.2 mg/L 0.0 - 5.0\n")
 
 
 def test_the_real_weekly_table_over_two_pages_keeps_its_header_and_page_in_each_chunk() -> None:

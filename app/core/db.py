@@ -8,9 +8,8 @@ from app.core.env import require_env
 # Every connection gives up after this. psycopg waits 130 s by default, and a statement timeout doesn't cover connecting.
 CONNECT_TIMEOUT_S = 3
 
-# Short waits for reads on the request path (read_limits=True). A tool call that times out (agent or MCP
-# server) leaves its thread running, so a query blocked on a lock must end on its own instead of holding
-# a thread and a connection until the lock clears. Same limits as the read-only role (5 s) and the query log.
+# For reads on the request path (read_limits=True): a tool call that times out leaves its thread running, so a query blocked on a
+# lock must end by itself. The same limits as the read-only role (5 s) and the query log.
 READ_WAIT_LIMITS = "-c statement_timeout=5000 -c lock_timeout=1000"  # milliseconds
 
 # What the user is told, on every path. Never the database's own text: it can hold connection details.

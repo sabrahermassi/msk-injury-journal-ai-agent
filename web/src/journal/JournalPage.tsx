@@ -7,24 +7,15 @@ import { messageFor } from "../server-message";
 import { fetchBodyParts, fetchNotes, type JournalFilters, type JournalNote } from "./api";
 import "./JournalPage.css";
 
-// Project 4.1: how you've been feeling (the chart), then search your notes in Postgres, with plain filters (no language model guesses them).
-// Body part matches part of the name, in any case, for notes and documents: "knee" finds "right knee".
-// No results show until you search. No text: newest first. Text: the notes that match it, best first
-// (the agent's search: BM25 + vector, then MiniLM). No text and no filter: a message, no request.
-// Project 4.2: documents (PDFs) show in the same list, by date, when no text is typed and no minimum severity is set: they are
-// filtered by body part and dates on the fields saved with them. Text is found in documents through Ask, not here.
-// Writing a note lives on the New entry page.
-// The page stays mounted while hidden. `visit` goes up each time it is shown (0 = not shown yet):
-// the chart and the dropdown reload, so a note added meanwhile shows up, and the old chart stays on
-// screen until the new data arrives.
-// `deleted`: the ids of the notes deleted on any page. A search that started before a delete can still return one.
+// No language model guesses the filters. PDFs have no severity and are not searched by text here (Ask does that), so either one
+// leaves them out. The page stays mounted while hidden, so the old chart shows until the new data arrives.
 export default function JournalPage({
   visit,
   deleted,
   onDeleted,
 }: {
-  visit: number;
-  deleted: ReadonlySet<number>;
+  visit: number; // goes up each time the page is shown (0 = not shown yet): the chart and the dropdown reload
+  deleted: ReadonlySet<number>; // deleted on any page: a search that started before a delete can still return one
   onDeleted: (noteId: number) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -37,7 +28,8 @@ export default function JournalPage({
   const [found, setFound] = useState<JournalNote[] | null>(null); // null = nothing searched yet
   const notes = found && found.filter((note) => !deleted.has(note.id));
   const [documents, setDocuments] = useState<SavedDocument[]>([]); // every saved document, loaded when the page is shown
-  const [documentFilters, setDocumentFilters] = useState<JournalFilters | null>(null); // filters of the search last submitted; null = documents are left out of it
+  // filters of the search last submitted; null = documents are left out of it
+  const [documentFilters, setDocumentFilters] = useState<JournalFilters | null>(null);
   const [documentsError, setDocumentsError] = useState("");
   const [typedSearch, setTypedSearch] = useState(false); // the search shown had text: documents are not searched by text here
   const [loading, setLoading] = useState(false);

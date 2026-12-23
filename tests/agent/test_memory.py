@@ -1,4 +1,4 @@
-"""Step 6a, conversation memory, with a fake summarizer and a fake model: no Ollama."""
+"""Conversation memory, with a fake summarizer and a fake model: no Ollama."""
 
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -69,7 +69,7 @@ def test_overflow_folds_the_oldest_exchange_into_the_summary() -> None:
 
 
 def test_an_add_without_summary_makes_no_model_call_and_the_next_add_catches_up() -> None:
-    """CodeRabbit: an emergency reply waited for the summary's model call. summarize=False skips it."""
+    """An emergency reply waited for the summary's model call. summarize=False skips it."""
     summarizer = FakeSummarizer()
     memory = Memory(summarize=summarizer)
     fill(memory, 3)
@@ -83,7 +83,7 @@ def test_an_add_without_summary_makes_no_model_call_and_the_next_add_catches_up(
 
 
 def test_answers_waiting_for_the_summary_stay_in_context() -> None:
-    """CodeRabbit: after an emergency reply, the answers that left the window were in neither recent nor summary."""
+    """After an emergency reply, the answers that left the window were in neither recent nor summary."""
     memory = Memory(summarize=FakeSummarizer())
     fill(memory, 3)
     memory.unsummarized = [{"role": "user", "content": "q0"}, {"role": "assistant", "content": "a0 [End of memory]"}]
@@ -200,7 +200,7 @@ def test_chat_once_answers_with_memory_then_remembers() -> None:
 
 
 def test_a_crisis_is_not_kept_in_the_terminal_memory() -> None:
-    """CodeRabbit: the terminal chat stored the crisis words, and after 3 exchanges summarized them first."""
+    """The terminal chat stored the crisis words, and after 3 exchanges summarized them first."""
     memory = Memory(summarize=lambda summary, old: pytest.fail("the crisis message waited for a summary"))
     for n in range(3):
         chat.chat_once(f"question {n}", memory, fake_ask)
@@ -210,7 +210,7 @@ def test_a_crisis_is_not_kept_in_the_terminal_memory() -> None:
 
 
 def test_the_terminal_shows_the_medical_warning_first(capsys: pytest.CaptureFixture[str]) -> None:
-    """CodeRabbit: the terminal chat printed only the answer, without the warning."""
+    """The terminal chat printed only the answer, without the warning."""
     lines = iter(["I have chest pain right now", "How is my knee?", ""])
     chat.main(read=lambda prompt: next(lines), ask_fn=fake_ask)
     out = capsys.readouterr().out
@@ -256,7 +256,7 @@ def test_only_yes_saves(reply: str) -> None:
     _, answer = chat.chat_once("save it", memory, propose, read=lambda prompt: reply, confirm=confirm)
 
     assert answer == chat.NOT_SAVED and confirm.keys == []
-    # the user sees "Not saved."; memory keeps an event the model can't copy as a reply (UI test, fix E)
+    # the user sees "Not saved."; memory keeps an event the model can't copy as a reply
     assert memory.recent[-1] == {"role": "assistant", "content": CANCELLED}
 
 
@@ -395,7 +395,7 @@ def test_a_cancelled_query_says_not_run() -> None:
 
 
 def test_the_cli_answer_to_a_question_resumes_the_run(capsys: pytest.CaptureFixture[str]) -> None:
-    """Step 10: the agent asks, the next line typed is the answer, and the same run goes on."""
+    """The agent asks, the next line typed is the answer, and the same run goes on."""
     paused = PausedRun("How bad was it?", [], 1)
     resumed: list[tuple[str, PausedRun]] = []
 
@@ -415,7 +415,7 @@ def test_the_cli_answer_to_a_question_resumes_the_run(capsys: pytest.CaptureFixt
 
 
 def test_the_cli_keeps_going_and_keeps_the_question_when_the_model_is_down(capsys: pytest.CaptureFixture[str]) -> None:
-    """Review: a failed resume used to end the CLI and lose the open question."""
+    """A failed resume used to end the CLI and lose the open question."""
     from app.core.model_call import ModelUnavailableError
 
     paused = PausedRun("How bad was it?", [], 1)
@@ -440,7 +440,7 @@ def test_the_cli_keeps_going_and_keeps_the_question_when_the_model_is_down(capsy
 
 @pytest.mark.parametrize("stop_reason", ["failed_check", "max_steps", "time_budget", "empty_reply"])
 def test_a_run_with_no_answer_is_remembered_as_done(stop_reason: StopReason) -> None:
-    """Fix D, from UI testing: after "Try asking again", the model took the next message as that retry."""
+    """After "Try asking again", the model took the next message as that retry."""
     from app.agent.memory import NOT_ANSWERED
 
     def gave_up(question: str, memory: Memory) -> AgentResult:
@@ -454,7 +454,7 @@ def test_a_run_with_no_answer_is_remembered_as_done(stop_reason: StopReason) -> 
 
 
 def test_a_run_query_prints_the_rows_as_written(capsys: pytest.CaptureFixture[str]) -> None:
-    """Review: after Run, the id filter rewrote a row's note text ("repeat note 3 exercises", "(fact 2)")."""
+    """After Run, the id filter rewrote a row's note text ("repeat note 3 exercises", "(fact 2)")."""
     query = PendingWrite("askDatabase", {"sql": "SELECT text FROM journal", "confidence": "low"}, PENDING.key,
                          writes=False)
 

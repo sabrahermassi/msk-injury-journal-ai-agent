@@ -1,11 +1,8 @@
 import type { RequestHandler } from "express";
 import { ALLOWED_HOSTS, ALLOWED_ORIGINS } from "./config.js";
 
-// Who may call this API (D25 in docs/redesign/threat-model.md). There is no login, and binding to 127.0.0.1 stops
-// other devices, not a web page open in the user's own browser. A page's script can't change these two headers:
-// - Host: the name the browser used. With DNS rebinding a foreign name points at this computer, but Host still says the foreign name.
-// - Origin: the page that sent the request. No Origin is served: a plain GET from the app's own page has none.
-// The Python service makes the same check (app/core/allowed_callers.py).
+// A web page in the user's browser can reach 127.0.0.1, but its script can't change Host or Origin (threat-model.md, D25).
+// No Origin is served, because a plain GET from the app's own page has none. The Python service makes the same check.
 
 const HOST_REFUSED = "Refused: this address is not in the allowed list. Open the app on localhost, or add the name to ALLOWED_HOSTS.";
 const ORIGIN_REFUSED = "Refused: this website may not call the service. Use the app's own page, or add its address to ALLOWED_ORIGINS.";

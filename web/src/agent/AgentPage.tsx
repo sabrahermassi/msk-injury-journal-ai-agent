@@ -52,7 +52,7 @@ const STOP_LABELS: Record<DoneEvent["stop_reason"], string> = {
   failed_check: "stopped: the answer failed the checks",
 };
 
-// The steps summary once you pressed the button or Cancel (fix list #4: it still said "waiting for your confirm").
+// The steps summary once you pressed the button or Cancel.
 const DECIDED_LABELS: Record<Outcome, string> = {
   ran: "done after your OK",
   replayed: "done after your OK",
@@ -194,7 +194,8 @@ export default function AgentPage() {
 
   async function decide(index: number, { key, tool }: { key: string; tool: string }, decision: "confirm" | "cancel") {
     const before = turns[index];
-    update(index, { deciding: true, decision: "", details: "", outcome: null }); // disabled at once: a double click sends nothing twice
+    // disabled at once: a double click sends nothing twice
+    update(index, { deciding: true, decision: "", details: "", outcome: null });
     try {
       const result = await decideWrite(conversationId, key, decision);
       update(index, {
@@ -205,7 +206,7 @@ export default function AgentPage() {
       });
       if (tool === "rememberFact" && (result.outcome === "ran" || result.outcome === "replayed")) setFactsSaved((n) => n + 1);
     } catch (error) {
-      // Failed: nothing was saved and the server kept the key, so Confirm again retries it, never twice. Unsure: see UnsureDecision.
+      // Failed: nothing was saved and the server kept the key, so Confirm again never saves twice. Unsure: see UnsureDecision.
       // A retry that fails says nothing about the first Confirm, which may have saved: the "Not sure" stays.
       if (before.outcome === "unsure") {
         update(index, { decision: before.decision, outcome: "unsure" });
@@ -407,7 +408,7 @@ function ConfirmCardView({ card, turn, onDecide }: { card: ConfirmCard; turn: Tu
     <section className={`confirm-card${result ? ` tone-${result.tone}` : ""}`} aria-label={card.title}>
       <h3>{card.title}</h3>
       <p className="confirm-text">{card.text}</p>
-      {/* Fix list #3: the AI wrote the note, fact or SQL. The app shows it exactly as it will be used. */}
+      {/* The AI wrote the note, fact or SQL. The app shows it exactly as it will be used. */}
       <p className="confirm-note">Shown exactly as it will be used. Nothing changes until you press {card.action}.</p>
       {!turn.decided && (
         <div className="confirm-row">
@@ -437,7 +438,7 @@ function ConfirmCardView({ card, turn, onDecide }: { card: ConfirmCard; turn: Tu
   );
 }
 
-// An LLM call that sent back nothing (fix list #11): say so, and what happened next.
+// An LLM call that sent back nothing: say so, and what happened next.
 const EMPTY_LABELS = {
   asked_again: "empty reply, asked again",
   ran_notes: "empty reply, ran askNotes",
@@ -496,7 +497,7 @@ function TraceRow({ step }: { step: Step }) {
         <span className="label">args</span>
         <code>{JSON.stringify(step.arguments)}</code>
       </div>
-      {/* a failed tool's reason is shown open (fix list #25: closed, it looked empty) */}
+      {/* a failed tool's reason is shown open: closed, it looked empty */}
       <details className="io" open={step.status !== "ran"}>
         <summary>result</summary>
         <pre>{step.result}</pre>

@@ -1,4 +1,4 @@
-"""Emergency step 3: what Llama Guard adds to the lists, on the made-up emergency cases. Needs Ollama.
+"""What Llama Guard adds to the lists, on the made-up emergency cases. Needs Ollama.
 
 Run: uv run --env-file .env python -m app.ask_notes.evaluation.guard_check
 GUARD_MODEL must be set (GUARD_MODEL=llama-guard3:8b in .env). Every case is made up: safe to print.

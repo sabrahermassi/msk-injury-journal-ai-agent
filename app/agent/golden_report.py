@@ -1,4 +1,4 @@
-"""Project 4.1, SLO step 6: turn the golden run files into the baseline section of docs/agent/slo-performance.md.
+"""Turn the golden run files into the baseline section of docs/agent/slo-performance.md.
 
 Reads 3 (or more) results files that were graded by hand (golden_grade), takes the median of each metric,
 compares it with every target, and prints markdown: the setup, a results table with pass or fail, and a table per

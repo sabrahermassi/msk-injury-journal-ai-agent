@@ -20,11 +20,12 @@ from app.core.search_filters import SearchFilters
 GOLDEN_PATH = Path("eval/rag_evals/golden.json")
 NOTES_PATH = Path("eval/ask_notes/notes.json")
 
-# keyword: exact words, names or numbers from the note (BM25 should be strong)
-# paraphrase: the question says it in other words (vectors should be strong)
-# multi: the answer needs passages from two notes (recall matters)
-# filtered: vague on its own; a date filter picks the right note
-Kind = Literal["keyword", "paraphrase", "multi", "filtered"]
+Kind = Literal[
+    "keyword",  # exact words, names or numbers from the note (BM25 should be strong)
+    "paraphrase",  # the question says it in other words (vectors should be strong)
+    "multi",  # the answer needs passages from two notes (recall matters)
+    "filtered",  # vague on its own; a date filter picks the right note
+]
 
 
 class RelevantPassage(BaseModel):

@@ -1,6 +1,5 @@
-// Takes a screenshot of one page of the running app, and refuses every request that would save something.
-// Run it from the root of the repository. SKILL.md in this folder says how to start the app first.
-//   node .claude/skills/run-app/screenshot.mjs <page> <file.png> [--ask "<question>"] [--steps <file.mjs>] [--phone]
+// Refuses every request that would save something. Run it from the root; SKILL.md says how to start the app first.
+// node .claude/skills/run-app/screenshot.mjs <page> <file.png> [--ask "<question>"] [--steps <file.mjs>] [--phone]
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";

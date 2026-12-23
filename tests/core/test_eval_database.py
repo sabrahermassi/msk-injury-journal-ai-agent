@@ -51,8 +51,7 @@ def test_a_missing_url_is_refused() -> None:
         require_eval_database({"DATABASE_URL": EVAL}, reader=True)
 
 
-# ---------- every eval calls it ----------
-# Reads the code, runs nothing: from a script's main(), follow every name it uses, and see if one opens a database.
+# From a script's main(), follow every name it uses, and see if one opens a database. Nothing runs.
 # It follows too much rather than too little (a class counts as all its methods), so a new eval can't slip through.
 
 APP = Path(__file__).parents[2] / "app"

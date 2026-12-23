@@ -62,7 +62,7 @@ The eval questions, expected answers and targets are fixed: `tests/test_fixed_ev
 - Prefer the simple solution over a new layer or abstraction.
 - Refusals and "no answer" messages say why, and what the user can try next (for example the emergency message, and "I could not find that in your notes.").
 - Read files as UTF-8; writes to stores are atomic.
-- A comment only gives a reason the code can't show (a measured number, a safety reason, an odd model or database behaviour), in one or two lines. "Don't do X" becomes a check, not a comment. No project history ("step 9", "fix list #7", "review:"): `tests/test_history_comments.py` refuses it. When you edit a file for another reason, clean its old history comments too, and lower its count in `tests/history_comments.txt`.
+- A comment only gives a reason the code can't show (a measured number, a safety reason, an odd model or database behaviour), in one or two lines; a line holding one is 130 characters at most. `tests/test_comment_length.py` checks both in code files, not in `.claude/hooks/` or in workflow, TOML or env files. "Don't do X" becomes a check, not a comment. No project history ("step 9", "fix list #7", "review:"): `tests/test_history_comments.py` refuses it.
 - Docs: one README per project in `docs/<project>/`: what it does, how it works, decisions and trade-offs, results, commands. A separate doc only for a data model, a security or safety design, a setup guide or generated results. No build steps, no status checklists, no table of every file. Mermaid labels 14 characters or fewer, one line, no `<br/>`.
 
 ## Safe changes

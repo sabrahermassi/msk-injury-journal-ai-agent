@@ -117,9 +117,8 @@ def read_page(page: Any, number: int) -> list[Item]:
     def in_margin(obj: dict[str, Any]) -> bool:
         return bool(obj["top"] < height * MARGIN or obj["bottom"] > height * (1 - MARGIN))
 
-    # A table across both columns cuts the page into bands, by the top of each such table: a band is read left, then
-    # right, then the table that ends it. The text beside a table (outside its width) falls in the band that starts at the
-    # table's top, so it is read after the table, and nothing is left between two bands.
+    # A table across both columns ends a band: a band is read left, then right, then its table.
+    # Text beside a table falls in the band that starts at the table's top, so it is read after the table and never lost.
     across = sorted((entry for entry in tables if entry[0][0] < split < entry[0][2]), key=lambda entry: entry[0][1])
     bands: list[tuple[float, float, Table | None]] = []
     low = -1.0

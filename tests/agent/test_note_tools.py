@@ -144,7 +144,7 @@ def test_the_model_sees_seven_tools_with_clear_jobs() -> None:
 
 
 def test_the_notes_search_notes_lists_become_sources(searched: list[dict[str, Any]]) -> None:
-    """Fix list #14: an answer from searchNotes had no Sources, only askNotes answers did."""
+    """An answer from searchNotes had no Sources, only askNotes answers did."""
     with tools.collecting_citations() as found:
         default_registry("test-user").run("searchNotes", {"query": "knee"})
     assert [(c.note_id, c.chunk_id, c.start, c.end) for c in found] == [(1, 10, 0, 24), (2, 20, 0, 400)]

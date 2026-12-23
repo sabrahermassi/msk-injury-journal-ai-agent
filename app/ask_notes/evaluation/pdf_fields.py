@@ -149,7 +149,8 @@ def measure(reading: Reading, documents: dict[str, bytes], gold: dict[str, Gold]
             raw = extract_fields(text, model)
         except ModelMissingError:  # it would fail every PDF: a setup mistake, never a score
             raise
-        except (FieldsFailed, ModelUnavailableError) as error:  # either way nothing was read: every field null, a miss, never a guess
+        # either way nothing was read: every field null, a miss, never a guess
+        except (FieldsFailed, ModelUnavailableError) as error:
             (failed if isinstance(error, FieldsFailed) else timed_out).append(name)
             raw = DocumentFields(**dict.fromkeys(FIELDS))
         print(f"{reading.label}: {name} {time.time() - one_started:.0f} s{' (no answer)' if name in failed + timed_out else ''}", flush=True)

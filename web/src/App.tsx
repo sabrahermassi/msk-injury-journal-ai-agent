@@ -14,9 +14,6 @@ const PAGES: { id: Page; label: string; icon: React.ReactNode }[] = [
   { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
 ];
 
-// Five pages: the Agent for questions, New entry to write a note, the Journal to search notes and documents,
-// Documents to upload medical PDFs, the Doctor summary to show at a visit.
-// Project 4.1 design: a sidebar on the left (a top bar with a menu button on a phone).
 function App() {
   const [page, setPage] = useState<Page>("agent");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in

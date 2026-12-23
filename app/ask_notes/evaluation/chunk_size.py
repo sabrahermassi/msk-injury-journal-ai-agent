@@ -127,7 +127,8 @@ def measure(
     summary = summarize(cases)
     longest = max((chunk.text for _, chunk in chunks), key=len)
     tokens = count_tokens(longest)
-    cut = any(count_tokens(chunk.text) >= input_limit for _, chunk in chunks)  # a chunk with fewer characters can have more tokens
+    # a chunk with fewer characters can have more tokens
+    cut = any(count_tokens(chunk.text) >= input_limit for _, chunk in chunks)
     return Row(
         model=model,
         setting=setting.label,

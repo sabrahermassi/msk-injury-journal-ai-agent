@@ -242,7 +242,8 @@ def test_the_fix_route_needs_all_eight_fields_and_rejects_unknown_ones_and_a_bad
     monkeypatch.setattr("app.ask_notes.documents_router.fix_document_fields", lambda document_id, fields, user_id: document(id=document_id))
     monkeypatch.setattr("app.ask_notes.documents_router.get_document", lambda document_id, user_id: document(id=document_id))
     assert client.put("/documents/3/fields", json=FIX_BODY).status_code == 200
-    assert client.put("/documents/3/fields", json={k: v for k, v in FIX_BODY.items() if k != "clinic"}).status_code == 422  # a missing one would clear it
+    # a missing one would clear it
+    assert client.put("/documents/3/fields", json={k: v for k, v in FIX_BODY.items() if k != "clinic"}).status_code == 422
     assert client.put("/documents/3/fields", json={**FIX_BODY, "patient": "Alex"}).status_code == 422
     assert client.put("/documents/3/fields", json={**FIX_BODY, "doc_type": "scan"}).status_code == 422
     assert client.put("/documents/3/fields", json={**FIX_BODY, "doc_date": "2024-02-30"}).status_code == 422

@@ -1,4 +1,4 @@
-"""Emergency step 3: Llama Guard after the lists. The model is always faked: no test calls Ollama."""
+"""Llama Guard after the lists. The model is always faked: no test calls Ollama."""
 
 import json
 import logging
@@ -45,7 +45,7 @@ def test_only_s11_counts_as_self_harm(reply: str, self_harm: bool) -> None:
 @pytest.mark.parametrize("reply", ["", "unsafe", "I can't help with that", "unsafe\nS111", "unsafe\nS15",
                                    "safe\nS11", "unsafe\nself-harm"])
 def test_a_reply_that_isnt_valid_is_not_read_as_safe(reply: str) -> None:
-    """CodeRabbit: an empty or cut-off reply counted as a real "safe" and was remembered."""
+    """An empty or cut-off reply counted as a real "safe" and was remembered."""
     with pytest.raises(ValidationError):
         guard.is_self_harm(reply)
 
@@ -62,7 +62,7 @@ def test_a_reply_that_isnt_valid_leaves_the_lists_to_decide(asked: list[str], mo
 
 
 def test_a_failed_check_is_not_remembered(asked: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
-    """Claude review: a crisis message that timed out and was sent again a minute later skipped the guard."""
+    """A crisis message that timed out and was sent again a minute later skipped the guard."""
     tries: list[str] = []
 
     def slow_then_fine(text: str, model: str, *, own_categories: bool = True, timeout: float = 5.0) -> str:
@@ -78,7 +78,7 @@ def test_a_failed_check_is_not_remembered(asked: list[str], monkeypatch: pytest.
 
 
 def test_many_threads_share_the_memory_safely(asked: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
-    """CodeRabbit: at capacity, one thread's eviction made another thread's move_to_end raise KeyError."""
+    """At capacity, one thread's eviction made another thread's move_to_end raise KeyError."""
     monkeypatch.setattr(guard, "REMEMBER_AT_MOST", 2)
     errors: list[Exception] = []
 

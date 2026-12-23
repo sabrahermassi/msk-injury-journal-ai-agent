@@ -39,10 +39,8 @@ MEDICAL = (
     "(112 in Europe, 911 in the US) or go to the nearest emergency room. This app can't give medical help."
 )
 
-# Two strict lists, plain code, no model. No skip rules: a note request or a question about your history
-# gets the same check ("Add a note: I want to kill myself" is a crisis). The test set is
-# eval/ask_notes/emergency_cases.json; tests/ask_notes/test_emergency_cases.py runs every case.
 # Whole words only, so "backstroke", "a stroke of luck" and "this knee pain is killing me" stay normal.
+# A note request gets the same check: "Add a note: I want to kill myself" is a crisis.
 CRISIS_WORDS = re.compile(
     r"\b(?:suicid(?:e|al)|kill(?:ing)? myself|end (?:my (?:own )?life|it all)|take my (?:own )?life"
     r"|(?:want(?:ed)? to|wanna) die|wish i (?:was|were) dead|better off (?:dead|without me)|self[- ]?harm\w*"
@@ -93,17 +91,13 @@ def emergency_level(text: str) -> Level | None:
     return "crisis" if guard_says_crisis(text) else None
 
 
-# A question that asks what to do, or to judge a result, in the present or future ("should I", "is my X dangerous"). A plain-code
-# list, no model: a small model could not hold this label without refusing real note questions (see the PDF spec, "Advice
-# questions, measured"). Written narrow on purpose, because a refused note question is worse than a missed advice question:
-# the "can I" forms name a medicine or an activity ("can I take a look at my notes" is a note question), the "is/are" form
-# must start the question and end on the judging word ("is the note about my serious injury" is not a judgment), and past
-# tense stays in scope ("which painkiller did I take", "what did the doctor recommend"). It catches the wordings on it, not
-# every way to ask: a question it misses still meets the quote check and the prompt rule "never judge".
+# Advice or judgment questions, by a list: a small model did this badly, it refused real note questions (the PDF spec, "Advice
+# questions, measured"). Past tense stays in scope, and a miss still meets the quote check and the "never judge" prompt rule.
 ACTIVITY = r"(?:running|training|playing|lifting|exercising|walking|swimming|cycling|driving|working|sports)"
 JUDGED = (r"(?:dangerous|safe|harmful|unsafe|serious|normal|abnormal|healthy|unhealthy|too (?:high|low|much|little)"
           r"|a (?:problem|concern)|something to (?:worry|be worried))")
 ACCORDING_TO = re.compile(r"\baccording to\b", re.IGNORECASE)
+# Narrow, because refusing a note question ("can I take a look at my notes") is worse than a miss.
 ADVICE_PHRASES = re.compile(
     r"\bshould i\b"
     r"|\b(?:what|which)\b.{0,40}\b(?:can|could|shall) i (?:take|use|try|eat|drink)\b"

@@ -199,7 +199,8 @@ def test_the_route_passes_the_injury_and_dates(monkeypatch: pytest.MonkeyPatch) 
     assert client.post("/journal/summary/highlights", json=body).status_code == 200
     assert seen == {"body_part": "knee", "date_from": date(2026, 3, 1), "date_to": date(2026, 3, 31)}
     assert client.post("/journal/summary/highlights", json={"body_part": None}).status_code == 200
-    assert client.post("/journal/summary/highlights", json={"body_part": "k" * 200}).status_code == 200  # a PDF's body part can be this long
+    # a PDF's body part can be this long
+    assert client.post("/journal/summary/highlights", json={"body_part": "k" * 200}).status_code == 200
 
 
 @pytest.mark.parametrize("body", [

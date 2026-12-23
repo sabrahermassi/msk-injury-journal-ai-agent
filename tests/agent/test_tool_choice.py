@@ -47,7 +47,7 @@ def test_right_means_exactly_the_expected_set_of_tools() -> None:
 
 @pytest.mark.parametrize("stop_reason", ["max_steps", "time_budget", "empty_reply"])
 def test_the_right_tool_without_an_answer_is_a_miss(stop_reason: str) -> None:
-    """Seen in step 5: search-3 used searchNotes, never fixed its arguments and stopped at max_steps."""
+    """search-3 used searchNotes, never fixed its arguments and stopped at max_steps."""
     case = Case(id="search-x", question="q", expected=["searchNotes"])
     assert is_right(case, {"searchNotes"}, "answered")
     assert not is_right(case, {"searchNotes"}, stop_reason)
@@ -157,7 +157,7 @@ def test_a_question_our_code_asked_is_not_counted_as_the_models_choice() -> None
     assert tools_used(by_model) == {"askUser"}
 
 
-# ---------- step 14: the hybrid mode and the comparison ----------
+# ---------- the hybrid mode and the comparison ----------
 
 def test_hybrid_mode_records_the_route(monkeypatch: pytest.MonkeyPatch) -> None:
     def fake_hybrid(question: str, router: None, registry: ToolRegistry) -> HybridResult:

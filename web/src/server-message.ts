@@ -1,4 +1,4 @@
-// When the database or a model is down (503), or a call ran out of time (504), the TS API says what to do. The pages show that text.
+// When the database or a model is down (503) or a call ran out of time (504), the TS API says what to do, and pages show it.
 // Any other failure keeps the page's own text.
 
 class Unavailable extends Error {}

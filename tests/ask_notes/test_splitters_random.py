@@ -141,7 +141,8 @@ def check_text(layout: list[Item], chunks: list[PdfChunk], limit: int, where: st
     place = 0
     for chunk in texts:
         assert len(chunk.text) <= limit, f"{where}: chunk {chunk.position} has {len(chunk.text)} characters, limit {limit}"
-        start = place - 1 if chunk.text.startswith("-") and place else place  # bare() leaves out a hyphen: it is on the page before it
+        # bare() leaves out a hyphen: it is on the page before it
+        start = place - 1 if chunk.text.startswith("-") and place else place
         pages = page_of[start:place + len(bare(chunk.text))]
         assert not pages or chunk.page in pages, f"{where}: chunk {chunk.position} says page {chunk.page}, its text is on {sorted(set(pages))}"
         place += len(bare(chunk.text))

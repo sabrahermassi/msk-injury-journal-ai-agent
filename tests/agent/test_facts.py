@@ -1,4 +1,4 @@
-"""Step 6b: long-term facts in Postgres. Real database, fake embeddings: no Ollama."""
+"""Long-term facts in Postgres. Real database, fake embeddings: no Ollama."""
 
 import os
 import uuid

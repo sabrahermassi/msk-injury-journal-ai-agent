@@ -175,7 +175,7 @@ def test_remember_fact_saves_after_confirmation(monkeypatch: pytest.MonkeyPatch,
 
 
 def test_a_confirmed_query_gives_a_plain_answer_and_details(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fix list #2: after Run, a plain sentence, with the SQL and rows (no body part hint) folded under it."""
+    """After Run, a plain sentence, with the SQL and rows (no body part hint) folded under it."""
     from app.agent.agent import PendingWrite
     from app.agent.database import QueryResult
     from app.agent.writes import WriteResult, confirm_write

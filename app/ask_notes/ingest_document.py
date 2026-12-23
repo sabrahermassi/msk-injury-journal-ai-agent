@@ -220,9 +220,8 @@ def ingest_document(data: bytes, original_name: str | None, embed_model: str, us
         raise PdfRefused("save_failed") from error
     if already is not None and complete:  # only the text check runs again: no model, nothing new saved
         document, saved_chunks = already
-        # Not saved with the document: found again from the file just sent (a text check, no model), so the warning for a
-        # partly scanned file is not lost when the answer to the first upload never arrived. The document is saved either way:
-        # if the check fails (it ran out of time under load, say), the answer is still the saved document, without the list.
+        # Blank pages are not saved, so they are found again: the first upload's answer, with its warning, may never have arrived.
+        # If this check fails, the document is still saved, so the answer is the document without the list.
         try:
             blank_pages = check_pdf_isolated(data).blank_pages
         except PdfRefused as error:

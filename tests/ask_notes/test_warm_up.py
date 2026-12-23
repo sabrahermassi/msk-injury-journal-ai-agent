@@ -1,4 +1,4 @@
-"""Fix list #7: FastAPI loads MiniLM when it starts. Fake loader: no PyTorch, no download."""
+"""FastAPI loads MiniLM when it starts. Fake loader: no PyTorch, no download."""
 
 import pytest
 

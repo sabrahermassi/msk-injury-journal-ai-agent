@@ -93,7 +93,8 @@ def test_the_loader_saves_a_pdf_as_a_document_with_its_fields_and_chunks_without
     try:
         counts = load_documents(user, embed, only=["01-knee-consultation.pdf"])
         assert list(counts) == ["01-knee-consultation.pdf"] and counts["01-knee-consultation.pdf"] >= 1
-        assert all(text.startswith("Report 2024-03-12 | Dr. Nora Halloway") for text in seen[0])  # the header is in what is embedded
+        # the header is in what is embedded
+        assert all(text.startswith("Report 2024-03-12 | Dr. Nora Halloway") for text in seen[0])
         found = retrieve("knee", pdf_search.MODEL, None, 50, user_id=user, documents=True)
         assert len(found) == counts["01-knee-consultation.pdf"]
         assert not any(c.text.startswith("Report 2024-03-12") for c in found)  # and not in what is saved

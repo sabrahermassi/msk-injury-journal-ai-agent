@@ -8,7 +8,7 @@
   padding: 20px 22px;
 }
 
-/* The browser's own file button is hidden: the label below it is the button. The input stays in the page, so the keyboard works. */
+/* The browser's own file button is hidden and the label below is the button. The input stays in the page for the keyboard. */
 .file-pick {
   display: flex;
   flex-wrap: wrap;

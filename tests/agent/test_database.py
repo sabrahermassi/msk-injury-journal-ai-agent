@@ -1,4 +1,4 @@
-"""Step 9: askDatabase. The checks without a database, then the read-only user against a real Postgres.
+"""askDatabase. The checks without a database, then the read-only user against a real Postgres.
 
 The database tests read counts and ids only, never note text, and never write anything.
 """
@@ -207,13 +207,13 @@ def test_empty_values_sort_last(sql: str, expected: str) -> None:
     assert nulls_last(sql) == expected
 
 
-# ---------- fix list #2 and #24: what the page shows after Run ----------
+# ---------- what the page shows after Run ----------
 
 @pytest.mark.parametrize(("result", "expected"), [
     (QueryResult("SELECT count(*) FROM journal WHERE body_part ILIKE '%knee%'", ["count"], [(4,)], False),
      "4 notes about knee."),
     (QueryResult("SELECT count(*) FROM journal", ["count"], [(1,)], False), "1 note."),
-    # UI test: run_query returns every cell as text, and this showed "Count: 3"
+    # run_query returns every cell as text: this once showed "Count: 3"
     (QueryResult("SELECT COUNT(*) FROM journal WHERE body_part ILIKE '%ankle%'", ["count"], [("3",)], False),
      "3 notes about ankle."),
     (QueryResult("SELECT count(*) FROM journal", ["count"], [("1",)], False), "1 note."),
@@ -231,14 +231,14 @@ def test_after_run_the_user_gets_a_plain_answer(result: QueryResult, expected: s
 
 
 def test_the_user_never_sees_the_body_part_hint(monkeypatch: pytest.MonkeyPatch) -> None:
-    """UI test: "When did I last have a seizure?" showed "No rows." and every body part in the notes."""
+    """"When did I last have a seizure?" showed "No rows." and every body part in the notes."""
     monkeypatch.setattr(database, "known_body_parts", lambda: pytest.fail("the hint was looked up"))
     text = format_result(QueryResult("SELECT count(*) FROM journal", ["count"], [], False), hint=False)
     assert text == "SQL: SELECT count(*) FROM journal\nNo rows."
 
 
 @pytest.mark.parametrize(("sql", "rows", "expected"), [
-    # review: a NOT or another condition means the query didn't simply look for the word
+    # a NOT or another condition means the query didn't simply look for the word
     ("SELECT note_date FROM journal WHERE body_part NOT ILIKE '%knee%' LIMIT 1", [], "Nothing in your journal matches."),
     ("SELECT note_date FROM journal WHERE body_part ILIKE '%knee%' AND severity > 8", [], "Nothing in your journal matches."),
     ("SELECT count(*) FROM journal WHERE body_part ILIKE '%knee%' AND severity > 5", [("2",)], "2 notes match."),

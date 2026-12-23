@@ -1,4 +1,4 @@
-"""Project 4.1 step 1: one table of every compare run, rebuilt from the saved results.
+"""One table of every compare run, rebuilt from the saved results.
 
 Each run of app.redesign.compare saves one JSON file in eval/redesign/results/. This reads them all,
 checks every row, keeps the full runs (each golden question exactly once; --limit tries are left out) and writes
@@ -20,9 +20,8 @@ OUT = Path("docs/redesign/benchmark-results.md")
 KINDS = ("count", "date", "value", "advice", "trend", "quote", "none", "aggregate")
 UNNAMED_MODEL = "qwen2.5-3b"  # files saved before --model existed always used LLM_MODEL from .env, which was 3B
 
-# Three name formats, oldest first: compare-80-notes-<time>, compare-80-notes-<model>-<time>,
-# compare-<user>-80-notes-<model>-<time>. Files without a user were all on the extracted fields.
-# <time> is 20261210-2351, or 20261210-235107-a1b2c3 since runs got seconds and a random part.
+# Three formats, oldest first: compare-80-notes-<time>, compare-80-notes-<model>-<time>, compare-<user>-80-notes-<model>-<time>.
+# <time> is 20261210-2351 or 20261210-235107-a1b2c3. Files without a user were all on the extracted fields.
 NAME = re.compile(
     r"compare-(?:(?P<user>synthetic(?:-truth)?)-)?(?P<notes>\d+)-notes-(?:(?P<model>.+)-)?"
     r"(?P<stamp>\d{8}-\d{4}(?:\d{2}-[0-9a-f]{6})?)\.json"

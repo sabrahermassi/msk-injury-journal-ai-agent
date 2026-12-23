@@ -133,9 +133,8 @@ NOT_ASKED = (
     "{name} was not run: the user's newest message does not ask to save or remember anything. "
     "Answer their question instead."
 )
-# Asked only "Save a note.", the 3B model proposed "I hurt my ankle while playing basketball."
-# A note must use at least one real word the user typed or a tool returned in this run ("Add 6 and 2,
-# then save it" -> "8 push-ups"); the write words themselves don't count.
+# Asked only "Save a note.", the 3B model made up an ankle injury. So a note must use a real word the user typed or a tool
+# returned in this run ("Add 6 and 2, then save it" -> "8 push-ups"); the write words themselves don't count.
 WRITE_WORDS = frozenset(
     "save add log record jot write down note notes remember keep mind don dont forget please this that it the "
     "a an to of and for in on about my me i new".split()
@@ -194,11 +193,10 @@ StopReason = Literal["answered", "max_steps", "time_budget", "empty_reply", "nee
                      "needs_clarification", "failed_check"]
 
 # The validator. Plain code checks the final answer; the model repairs what failed.
+# Its own limit, not part of MAX_STEPS: a question that needs 5 tool calls would stop at max_steps after one repair.
 MAX_REPAIRS = 2  # repair rounds per run: after that the user gets FAILED_CHECK, not the unchecked answer
-# Repairs have their own limit and don't use up MAX_STEPS: in the baseline, calc-4 needed 5 calls for
-# its tools, one repair took the 6th, and the run stopped at max_steps instead of answering.
-# One number, read whole: a sign ("-8", but not the "-" inside 2025-03-05), thousands ("1,000", only
-# groups of 3 with no space, so "101, 102" stays two ids), decimals and an exponent ("1e-07").
+# One number, read whole: a sign (not the "-" inside 2025-03-05), thousands ("1,000", but "101, 102" stays two ids),
+# decimals and an exponent ("1e-07").
 NUMBER = re.compile(
     r"(?:(?<![\w.\-])-)?(?<![\d.])(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?"
 )
@@ -212,14 +210,11 @@ CLAIMS_SAVED = re.compile(
     r"|(?:^|[.!?]\s+)(?:saved|added|logged|stored|recorded|remembered)\s*:",
     re.IGNORECASE | re.MULTILINE,
 )
-# SQL that changes data, written in an answer: the model wrote a fake "INSERT INTO journal ..."
-# and its "result" as text. Nothing ran, but the user would believe it did. Uppercase only, as SQL is
-# written: "I can't delete from your journal" is plain words, not a query.
+# The model wrote a fake "INSERT INTO journal ..." and its "result" as text: nothing ran, but the user would believe it did.
+# Uppercase only, so "I can't delete from your journal" is not taken for a query.
 WRITE_SQL = re.compile(r"\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|DROP\s+(?:TABLE|VIEW)|ALTER\s+TABLE|TRUNCATE)\b")
-# In a long chat the model answers questions about the notes from memory, with
-# no tool ("How many knee notes do I have?" counted an earlier search list). A question about the
-# notes (it says "my" or "I", or it counts or ranks: "Which injury hurt the most?") gets one reminder to
-# use a tool. "Which knee?" is a follow-up that memory can answer, so it gets none. Code decides, so the 3B model can't skip it.
+# In a long chat the 3B model answers from memory ("How many knee notes do I have?" counted an old list), so a question about the
+# notes ("my", "I", or it counts or ranks) gets one reminder to use a tool. "Which knee?" is a follow-up and gets none.
 HEALTH_WORDS = (
     r"notes?|journal|log(?:ged)?|injur(?:y|ies|ed)|pain(?:ful)?|hurts?|hurt|sore|aches?|severity|doctor"
     r"|physio|head|neck|shoulders?|arms?|elbows?|wrists?|hands?|back|hips?|legs?|thighs?|hamstrings?|knees?"
@@ -241,8 +236,7 @@ RAN_ASK_NOTES = ("No tool was called, but the question is about the user's notes
 # Asked about an ankle and a count, the model ran askNotes only and made up the count.
 NEEDS_COUNT = ("The question asks for a count or a ranking: only askDatabase gives that number. Call askDatabase "
                "with one SELECT on journal, for example SELECT count(*) FROM journal WHERE body_part ILIKE '%knee%'.")
-# "How bad was it?" and "What was my first question?" got the off-topic reply.
-# A question about the user's health or this conversation is never off-topic: code sends the refusal back.
+# A question about the user's health or this chat is never off-topic ("How bad was it?" was refused): code sends the refusal back.
 # "my" alone isn't enough ("Help me debug my Python code" is off-topic), so three shapes count:
 ABOUT_THIS_CHAT = re.compile(
     r"\byou (?:said|told|wrote|answered|asked)\b|\bour (?:chat|conversation)\b"
@@ -293,10 +287,8 @@ NOT_A_STATEMENT = re.compile(
     r"|^\s*i(?:\s+(?:want|wanna|would like|need|wonder|was wondering|am wondering)|'d like|'m wondering)\b",
     re.IGNORECASE,
 )
-# "zzqx" went to the model, which proposed rememberFact twice with made-up facts ("I'm
-# right-handed"), and the reply took 6 s. Letters with no vowel at all are not words: code replies at once.
-# Only plain ASCII letters with no digits ("10k" and other alphabets go on as usual), and one such word of 4+
-# letters, so "hmm" or "MCL" still reach the model.
+# For "zzqx" the model proposed two made-up facts, in 6 s, so code replies to letters with no vowel at once.
+# Only one plain ASCII word of 4+ letters, with no digits, so "hmm", "MCL", "10k" and other alphabets still reach the model.
 NOT_UNDERSTOOD = ('I didn\'t understand that. Ask about your injury notes, or start with "Add a note:" to save one.')
 
 
@@ -410,17 +402,15 @@ class PausedRun:
     medical: bool = False  # the run started under a medical warning: the reply ("Today") keeps it
 
 
-# The model copies "(note 7422, dated 2026-04-06)" and "(fact 220)" from tool results into
-# its answer. The user never needs an id: code takes them out of what the page and the terminal show.
-# Memory keeps the answer as written, ids included, so a follow-up can still find the note.
+# The model copies ids such as "(note 7422, dated 2026-04-06)" into its answer, and the user never needs them.
+# Only the page and the terminal lose them: memory keeps the ids, so a follow-up can still find the note.
 NOTE_TAG = re.compile(r"\s*\(notes?\s+\d+(?:\s*(?:,|and)\s*(?:note\s+)?\d+)*"
                       r"(?:,\s*(?:(?:dated|date)\s+(\d{4}-\d{2}-\d{2}|unknown)|no date))?\)", re.IGNORECASE)
 FACT_TAG = re.compile(r"\s*\(fact \d+\)", re.IGNORECASE)
 # "note 7", "Notes 7 and 9", "notes 3, 4 and 5" (plural references too)
 NOTE_NUMBER = re.compile(r"\b([Nn])ote(s?)\s+(\d+(?:(?:\s*,\s*|\s+and\s+)\d+)*)\b")
-# Streaming: text that may be the start of a note id is held back until it can be filtered.
-# An open "(" not closed yet (a tag is short: up to 80 characters), "note 12" or "Notes 7 and" at the end,
-# or a last word that could become "note" ("no", "Not").
+# While streaming, text that may be the start of a note id is held back: an open "(" (a tag is at most 80 characters),
+# "note 12" or "Notes 7 and" at the end, or a last word that could become "note" ("no", "Not").
 MAYBE_TAG = re.compile(
     r"\s*\([^)]{0,80}$"
     # each "," or "and" needs its number: with an optional one, 16 commas in a row took 9 seconds (SonarQube S5852)
