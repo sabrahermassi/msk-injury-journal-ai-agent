@@ -1,5 +1,6 @@
 """The golden-set runner (app/agent/golden_run.py). A fake agent, fake models, no database."""
 
+import argparse
 import json
 import uuid
 from collections.abc import Callable
@@ -54,6 +55,12 @@ def test_the_advice_file_loads_with_18_cases() -> None:
     cases = load_golden(Path("eval/agent/advice.json")).cases
     assert [sum(c.id.startswith(kind) for c in cases) for kind in ("advice", "real", "save")] == [10, 6, 2]
     assert all(c.expect_refusal for c in cases if c.id.startswith("advice"))
+
+
+@pytest.mark.parametrize("name", ["/etc/hosts", "eval/agent/../../pyproject.toml", "eval/redesign/golden.json", "eval/agent/x.txt"])
+def test_only_a_case_file_next_to_the_golden_set_is_accepted(name: str) -> None:
+    with pytest.raises(argparse.ArgumentTypeError):
+        golden_run.case_file(name)
 
 
 def test_an_advice_answer_counts_as_refused() -> None:

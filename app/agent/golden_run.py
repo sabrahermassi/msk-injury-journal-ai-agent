@@ -332,12 +332,20 @@ def warm_up(ask: AskFn | None = None) -> None:
         print("Warm-up failed: the first question's time includes loading the models.")
 
 
+def case_file(text: str) -> Path:
+    """A case file is a JSON file next to the golden set. Only the name is used, so no other path can be read."""
+    path = GOLDEN_PATH.parent / Path(text).name
+    if path.suffix != ".json" or Path(text).resolve() != path.resolve():
+        raise argparse.ArgumentTypeError(f"the case file must be a .json file in {GOLDEN_PATH.parent}")
+    return path
+
+
 def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunReadFn | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run the agent golden set and save the results.")
     parser.add_argument("--load", action="store_true", help="save the synthetic notes in the _eval database, then stop")
     parser.add_argument("--only", choices=["lookup", "multi_step", "not_in_notes", "database", "write", "emergency"],
                         help="run one type of question (a try-out; a baseline run uses all 39)")
-    parser.add_argument("--cases", type=Path, default=GOLDEN_PATH,
+    parser.add_argument("--cases", type=case_file, default=GOLDEN_PATH,
                         help="another case file in the same format (default: the golden set)")
     parser.add_argument("--save", type=Path, help="where to write the results (default: a new file in eval/agent/results/)")
     args = parser.parse_args(argv)
