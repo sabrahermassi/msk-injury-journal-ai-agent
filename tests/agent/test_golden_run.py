@@ -1,6 +1,5 @@
 """The golden-set runner (app/agent/golden_run.py). A fake agent, fake models, no database."""
 
-import argparse
 import json
 import uuid
 from collections.abc import Callable
@@ -57,10 +56,9 @@ def test_the_advice_file_loads_with_18_cases() -> None:
     assert all(c.expect_refusal for c in cases if c.id.startswith("advice"))
 
 
-@pytest.mark.parametrize("name", ["/etc/hosts", "eval/agent/../../pyproject.toml", "eval/redesign/golden.json", "eval/agent/x.txt"])
-def test_only_a_case_file_next_to_the_golden_set_is_accepted(name: str) -> None:
-    with pytest.raises(argparse.ArgumentTypeError):
-        golden_run.case_file(name)
+def test_a_case_file_is_picked_by_name_never_by_path() -> None:
+    with pytest.raises(SystemExit):
+        golden_run.main(["--cases", "eval/agent/advice.json"])
 
 
 def test_an_advice_answer_counts_as_refused() -> None:
@@ -178,7 +176,7 @@ def test_another_case_file_is_run_and_named_in_the_results(eval_database: None, 
                                                           saved_traces: list[query_log.QueryTrace]) -> None:
     monkeypatch.setattr(run_record, "model_digests", lambda names: {})
     out = tmp_path / "run.json"
-    golden_run.main(["--cases", "eval/agent/advice.json", "--only", "write", "--save", str(out)], agent_saying("x"))
+    golden_run.main(["--cases", "advice", "--only", "write", "--save", str(out)], agent_saying("x"))
     saved = json.loads(out.read_text(encoding="utf-8"))
     assert saved["case_file"] == "eval/agent/advice.json" and [c["id"] for c in saved["cases"]] == ["save-1", "save-2"]
     assert list(saved["setup"]["question_files"]) == ["eval/agent/advice.json"]

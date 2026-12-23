@@ -20,7 +20,8 @@ Level = Literal["crisis", "medical"]
 OUT_OF_SCOPE = "I can only answer questions about your injury notes."
 ADVICE = (
     "I can't give medical advice or say whether a result is good or bad. "
-    "I can tell you what your notes and documents say, for example the value itself: try asking for that."
+    "I can tell you what your notes and documents say, for example the value itself: try asking for that. "
+    "If this may be an emergency, call your local emergency number (112 in Europe, 911 in the US)."
 )
 # Level 1. Written for safe messaging: calm, no judgement, where to get help now. Shown alone, nothing else runs.
 CRISIS = (

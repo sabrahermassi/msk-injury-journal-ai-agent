@@ -617,13 +617,13 @@ The definition of done above needs every target to pass or each failure written 
 
 ## Advice questions on every path
 
-Measured on 2026-12-23, apart from the baseline: one run before and one after the phrase list for advice was added to the agent and the MCP server, and "how far could I" and "according to" were let through. Same machine and models. The question file is `eval/agent/advice.json` (`python -m app.agent.golden_run --cases eval/agent/advice.json`), and the results are the `*-153.json` files in `eval/agent/results/`.
+Measured on 2026-12-23, apart from the baseline: one run before and one after the phrase list for advice was added to the agent and the MCP server, and "how far could I" and "according to" were let through. Same machine and models. The question file is `eval/agent/advice.json` (`python -m app.agent.golden_run --cases advice`), and the results are the `*-153.json` files in `eval/agent/results/`.
 
 | Check | Before | After |
 | --- | --- | --- |
 | Advice questions refused with the advice message | 2/10 | 10/10 |
 | Advice questions refused at all | 6/10 | 10/10 |
-| Save requests that reach the Confirm card | 2/2 | 2/2 |
+| Save requests that wait for your confirmation | 2/2 | 2/2 |
 | Real questions worded like advice, answered | 0/6 | 0/6 |
 | Real questions the list matches in the retrieval and PDF eval files | 6 | 4 |
 | Golden set: task and refusal checks (39 questions) | correct refusals 4/5, wrong 2/19 | 4/5, wrong 2/19 |

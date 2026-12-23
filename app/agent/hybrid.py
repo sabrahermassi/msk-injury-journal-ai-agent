@@ -353,11 +353,14 @@ def run_hybrid(
     *,
     on_event: EventFn | None = None,
     tool_timeout: float = TOOL_TIMEOUT_SECONDS,
+    warned: bool = False,
     **agent_options: Any,
 ) -> HybridResult:
     """Answer directly when the router is sure, otherwise run the agent exactly as before. No router: the default one."""
     emit = on_event or (lambda event: None)
-    replied = code_reply(question)  # about the agent itself, or a statement: code answers, before the router
+    if warned:
+        agent_options["warned"] = True
+    replied = code_reply(question, warned)  # about the agent itself, or a statement: code answers, before the router
     if replied is not None:
         # the page and the log show this turn's route too
         emit({"type": "route", "route": "code", "reason": "answered by code", "seconds": 0.0})

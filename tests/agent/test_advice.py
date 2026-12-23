@@ -6,9 +6,10 @@ from typing import Any
 import pytest
 from ollama import Message  # noqa: TID251 - the type of a message
 
-from app.agent import hybrid, mcp_server, router
+from app.agent import chat, hybrid, mcp_server, router
 from app.agent.agent import AgentResult, code_reply, run_agent
 from app.agent.conversations import Conversation
+from app.agent.memory import Memory
 from app.agent.tools import default_registry
 from app.ask_notes.input_check import ADVICE, MEDICAL
 from app.core import llm, query_log
@@ -95,3 +96,32 @@ def test_mcp_keeps_the_warning_on_an_emergency() -> None:
     registry = mcp_server.exposed_registry(fake_source())
     result = with_client(registry, lambda client: client.call_tool("askNotes", {"query": EMERGENCY}))
     assert text_of(result).startswith(f"{mcp_server.WARNING_LABEL}{MEDICAL}")
+
+
+def test_a_follow_up_after_a_medical_warning_is_not_refused(web: Conversation, monkeypatch: pytest.MonkeyPatch) -> None:
+    def stream(messages: Any, tools: Any, on_text: Any, *, time_left: float | None = None) -> Message:
+        on_text("Your notes say nothing about it.")
+        return Message(role="assistant", content="Your notes say nothing about it.")
+
+    monkeypatch.setattr(llm, "chat_with_tools_stream", stream)
+    router.answer("I have chest pain", web, lambda event: None, "test-user")
+    result = router.answer("Should I go to the ER?", web, lambda event: None, "test-user")
+    assert result.answer != ADVICE and result.model_calls > 0
+
+
+def test_a_warned_chat_is_not_refused_in_the_terminal_or_the_hybrid_router() -> None:
+    memory = Memory(summarize=lambda *args, **kwargs: "")
+    seen: list[bool] = []
+
+    def ask(question: str, memory: Memory) -> AgentResult:
+        seen.append(memory.warned)
+        return AgentResult("ok", "answered", 1)
+
+    for question in ("I have chest pain", "Should I go to the ER?"):
+        chat.chat_once(question, memory, ask)
+    assert seen == [True, True]
+    assert code_reply("Should I go to the ER?", warned=True) is None
+
+
+def test_the_refusal_names_the_emergency_numbers() -> None:
+    assert "112" in ADVICE and "911" in ADVICE

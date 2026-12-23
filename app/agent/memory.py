@@ -86,6 +86,7 @@ class Memory:
         self.summary = ""  # older answers, summarized
         self.recent: list[dict[str, str]] = []
         self.unsummarized: list[dict[str, str]] = []  # left the window, not in the summary yet
+        self.warned = False  # a medical warning was shown: "Should I go to the ER?" next must not be refused
 
     def context(self, facts: Sequence[str] = ()) -> list[dict[str, str]]:
         """The messages that go between the rules and the new question.

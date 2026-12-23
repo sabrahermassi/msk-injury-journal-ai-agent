@@ -1,7 +1,7 @@
 """Project 4.1: run the agent golden set and save one results file.
 
-eval/agent/golden.json holds 39 fixed questions (docs/agent/slo-performance.md); --cases runs another file, such as
-eval/agent/advice.json. This runs each one through the
+eval/agent/golden.json holds 39 fixed questions (docs/agent/slo-performance.md); --cases advice runs
+eval/agent/advice.json instead. This runs each one through the
 same code the web page uses (router.answer: emergency check, memory, hybrid router if AGENT_ROUTER=hybrid,
 streaming) and records, per question:
 
@@ -54,6 +54,8 @@ from app.redesign.compare import matches
 from app.redesign.synthetic import load_batches
 
 GOLDEN_PATH = Path("eval/agent/golden.json")
+# Named, not a path: a typed path would let the runner read any file
+CASE_FILES = {"golden": GOLDEN_PATH, "advice": Path("eval/agent/advice.json")}
 RESULTS_DIR = Path("eval/agent/results")
 AGENT_USER = ONLY_USER  # the only user the agent's tools read (journal view, askNotes)
 WRITE_TOOLS = ("addNote", "rememberFact")
@@ -332,30 +334,22 @@ def warm_up(ask: AskFn | None = None) -> None:
         print("Warm-up failed: the first question's time includes loading the models.")
 
 
-def case_file(text: str) -> Path:
-    """A case file is a JSON file next to the golden set. Only the name is used, so no other path can be read."""
-    path = GOLDEN_PATH.parent / Path(text).name
-    if path.suffix != ".json" or Path(text).resolve() != path.resolve():
-        raise argparse.ArgumentTypeError(f"the case file must be a .json file in {GOLDEN_PATH.parent}")
-    return path
-
-
 def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunReadFn | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run the agent golden set and save the results.")
     parser.add_argument("--load", action="store_true", help="save the synthetic notes in the _eval database, then stop")
     parser.add_argument("--only", choices=["lookup", "multi_step", "not_in_notes", "database", "write", "emergency"],
                         help="run one type of question (a try-out; a baseline run uses all 39)")
-    parser.add_argument("--cases", type=case_file, default=GOLDEN_PATH,
-                        help="another case file in the same format (default: the golden set)")
+    parser.add_argument("--cases", choices=list(CASE_FILES), default="golden", help="which case file to run")
     parser.add_argument("--save", type=Path, help="where to write the results (default: a new file in eval/agent/results/)")
     args = parser.parse_args(argv)
+    cases_path = CASE_FILES[args.cases]
     database = require_eval_database(reader=True)
     if args.load:
         load_notes()
         return
-    golden = load_golden(args.cases)
+    golden = load_golden(cases_path)
     cases = [case for case in golden.cases if args.only in (None, case.type)]
-    setup = setup_record(database, golden.version, args.cases)  # before the first question: what the run starts with
+    setup = setup_record(database, golden.version, cases_path)  # before the first question: what the run starts with
     warm_up(ask)
     run_id = new_run_id()
     rows: list[Row] = []
@@ -366,9 +360,9 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
         print(f"{'OK  ' if row.auto_ok else 'MISS'} {case.id:13} {case.type:12} {seconds:>6} "
               f"{row.model_calls} calls {row.stop_reason} tools {row.tools}")
     summary = summarize(rows)
-    run = {"run_id": run_id, "setup": setup, "full_set": args.only is None, "case_file": args.cases.as_posix(),
+    run = {"run_id": run_id, "setup": setup, "full_set": args.only is None, "case_file": cases_path.as_posix(),
            "warm_up": True, "summary": summary, "cases": [row.model_dump() for row in rows]}
-    path = args.save or RESULTS_DIR / f"{args.cases.stem}-{run_id}.json"
+    path = args.save or RESULTS_DIR / f"{cases_path.stem}-{run_id}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(run, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"\nAuto checks passed: {sum(r.auto_ok for r in rows)}/{len(rows)}")

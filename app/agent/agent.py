@@ -547,10 +547,11 @@ def crisis_result(question: str) -> AgentResult | None:
     return AgentResult(answer=CRISIS, stop_reason="answered", model_calls=0, emergency="crisis")
 
 
-def code_reply(question: str) -> AgentResult | None:
+def code_reply(question: str, warned: bool = False) -> AgentResult | None:
     """A reply written by code, with no model call: a question about the agent itself, a
     statement about yourself, letters that are no words, or a request for advice. None: the
-    question goes to the router or the model."""
+    question goes to the router or the model. warned: this chat has had a medical warning, so nothing is
+    refused as advice."""
     plain = question.translate(CURLY)
     if is_gibberish(plain):
         trace = query_log.current()
@@ -558,7 +559,7 @@ def code_reply(question: str) -> AgentResult | None:
             trace.scope = "out_of_scope"
         return AgentResult(answer=NOT_UNDERSTOOD, stop_reason="answered", model_calls=0)
     # Under a medical warning "should I go to the ER?" must not meet a refusal
-    if asks_for_advice(plain) and not ASKS_TO_WRITE.search(plain) and list_level(question) is None:
+    if not warned and asks_for_advice(plain) and not ASKS_TO_WRITE.search(plain) and list_level(question) is None:
         trace = query_log.current()
         if trace is not None:
             trace.scope = "out_of_scope"
@@ -760,6 +761,7 @@ def run_agent(
     on_event: EventFn | None = None,
     resume: PausedRun | None = None,
     stream: StreamChatFn | None = None,
+    warned: bool = False,
 ) -> AgentResult:
     """history: earlier messages of this conversation (memory), placed between the rules
     and the new question. Only questions, final answers and the memory message: never tool chatter.
@@ -774,7 +776,7 @@ def run_agent(
     crisis = crisis_result(question)  # also a reply to a clarifying question
     if crisis is not None:
         return crisis
-    replied = code_reply(question) if resume is None else None  # a reply to askUser is often a statement
+    replied = code_reply(question, warned) if resume is None else None  # a reply to askUser is often a statement
     if replied is not None:
         return replied
     tools = registry.schemas()
