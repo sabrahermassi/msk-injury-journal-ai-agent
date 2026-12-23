@@ -19,7 +19,7 @@ flowchart LR
 - **AI service** (FastAPI, `:8000`): does the work. It checks every request again with Pydantic.
 - **All bodies are JSON**, except the agent stream (Server-Sent Events), the PDF upload (multipart) and the saved PDF file.
 - **No login.** Every endpoint works on the user `demo`. Login comes in Project 4.2.
-- **Only the app's own page may call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. No Origin is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
+- **Other websites may not call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. No Origin is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
 - **Same limits on both hops.** Text limits are written twice, in Zod and in Pydantic, and `api/tests/python-contract.test.ts` checks they match. The TS API rejects first, so Python's errors rarely reach the page.
 
 ## The TS API (what the page calls)
