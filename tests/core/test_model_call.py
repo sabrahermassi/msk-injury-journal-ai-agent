@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from ollama import ResponseError
+from ollama import ResponseError  # noqa: TID251 - the error type of Ollama's client
 
 from app.api import app
 from app.core import model_call

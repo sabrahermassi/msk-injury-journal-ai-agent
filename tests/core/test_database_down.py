@@ -11,7 +11,7 @@ from typing import Any
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from ollama import Message
+from ollama import Message  # noqa: TID251 - the type of a message
 
 from app.agent import agent, chat, database, hybrid
 from app.agent import router as agent_router

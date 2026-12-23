@@ -129,7 +129,7 @@ def record_done(pending: PendingWrite, user_id: str, claim_id: str, message: str
                 " WHERE user_id = %s AND idempotency_key = %s AND status = 'running' AND claim_id = %s",
                 (message, user_id, pending.key, claim_id),
             ).rowcount
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - the write already happened, so the user must not see "Not saved"
         logger.warning("write %s done, but recording it failed (%s)", pending.tool, type(error).__name__)
         return
     if updated == 1:

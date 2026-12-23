@@ -34,7 +34,7 @@ def main() -> None:
                 for field in FIELDS:
                     if is_match(result[field], test_case["expected"][field]):
                         correct_fields += 1
-            except Exception:
+            except Exception:  # noqa: BLE001 - a failed note is counted, and the benchmark goes on
                 failed_notes += 1
             total_seconds += time.perf_counter() - start_time
 

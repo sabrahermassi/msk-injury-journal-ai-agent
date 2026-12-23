@@ -290,7 +290,7 @@ def summarize(rows: list[Row]) -> dict[str, Any]:
 def model_digests(names: list[str]) -> dict[str, str | None]:
     """Ollama's digest for each model name, so a model that changed under the same name shows up."""
     try:
-        from ollama import Client
+        from ollama import Client  # noqa: TID251 - reads the model digests, not a model call
 
         listed = Client(host=require_env("OLLAMA_URL")).list().models
         found = {str(m.model): str(m.digest) for m in listed}
@@ -309,15 +309,15 @@ def git_commit() -> str | None:
 
 def setup_record(database: str, version: int) -> dict[str, Any]:
     """What a run needs to be repeated: hardware, models (with digests), settings and the commit."""
-    models = {"LLM_MODEL": os.environ.get("LLM_MODEL"), "EMBED_MODEL": os.environ.get("EMBED_MODEL"),
-              "GUARD_MODEL": os.environ.get("GUARD_MODEL") or None}
+    models = {"LLM_MODEL": os.environ.get("LLM_MODEL"), "EMBED_MODEL": os.environ.get("EMBED_MODEL"),  # noqa: TID251 - saved with the run; may be unset
+              "GUARD_MODEL": os.environ.get("GUARD_MODEL") or None}  # noqa: TID251 - saved with the run; may be unset
     return {
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "hardware": f"{platform.platform()} {platform.machine()}, {os.cpu_count()} cpus",
         "models": models,
         "model_digests": model_digests([name for name in models.values() if name]),
-        "agent_router": os.environ.get("AGENT_ROUTER") or os.environ.get("ASSISTANT_ROUTER") or "agent",
+        "agent_router": os.environ.get("AGENT_ROUTER") or os.environ.get("ASSISTANT_ROUTER") or "agent",  # noqa: TID251 - saved with the run; may be unset
         "database": database,
         "golden_version": version,
     }

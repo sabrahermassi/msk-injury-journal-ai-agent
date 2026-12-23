@@ -40,11 +40,11 @@ def connect(with_vectors: bool = True, read_limits: bool = False, admin: bool = 
     It needs the vector extension to exist, so setup_db connects with with_vectors=False first.
     read_limits=True: a slow query stops after 5 s, and waiting for a lock stops after 1 s.
     """
-    url = (os.environ.get("ADMIN_DATABASE_URL") if admin else None) or require_env("DATABASE_URL")
+    url = (os.environ.get("ADMIN_DATABASE_URL") if admin else None) or require_env("DATABASE_URL")  # noqa: TID251 - optional: only setup_db needs the admin
     if read_limits:
-        conn = psycopg.connect(url, connect_timeout=READ_CONNECT_TIMEOUT_S, options=READ_WAIT_LIMITS)
+        conn = psycopg.connect(url, connect_timeout=READ_CONNECT_TIMEOUT_S, options=READ_WAIT_LIMITS)  # noqa: TID251 - the one place that connects
     else:
-        conn = psycopg.connect(url)
+        conn = psycopg.connect(url)  # noqa: TID251 - the one place that connects
     if with_vectors:
         register_vector(conn)
     return conn

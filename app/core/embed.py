@@ -1,4 +1,4 @@
-from ollama import Client
+from ollama import Client  # noqa: TID251 - the one place that embeds
 
 from app.core import model_call
 from app.core.env import require_env

@@ -6,7 +6,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 import httpx
-from ollama import ResponseError
+from ollama import ResponseError  # noqa: TID251 - the error type of Ollama's client
 
 logger = logging.getLogger(__name__)
 

@@ -26,6 +26,7 @@ dependencies = [
 dev = [
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 # Linux (CI, servers) gets the CPU-only PyTorch: about 200 MB instead of several GB of NVIDIA GPU
@@ -43,6 +44,21 @@ explicit = true  # used only for torch, never for other packages
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+select = [
+    "BLE001",  # a broad `except` that neither raises again nor logs the traceback
+    "F401",    # an unused import
+    "F841",    # an unused variable
+    "TID251",  # the bans below
+]
+
+# Approve one line, never a whole file: `# noqa: TID251 - <reason>`. The tests have their own list: tests/ruff.toml.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"ollama".msg = "Use app/core/llm.py for the chat model and app/core/embed.py for embeddings."
+"os.environ".msg = "Use require_env() in app/core/env.py."
+"os.getenv".msg = "Use require_env() in app/core/env.py."
+"psycopg.connect".msg = "Use connect() in app/core/db.py."
 
 [tool.mypy]
 strict = true
