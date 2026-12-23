@@ -25,7 +25,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 
 ## Layout
 
-- `app/`: Python AI service (FastAPI, port 8000). `app/core/` is shared; one folder per project (`semantic_search`, `ask_notes`, `rag_evals`, `agent`, `redesign`, `journal`). Later projects may reuse earlier projects' code (Ask Notes imports Project 1's extraction and filters); an earlier project never imports a later one. `tests/test_import_rule.py` checks this, and any new exception needs the owner's OK. The only exceptions:
+- `app/`: Python AI service (FastAPI, port 8000). `app/core/` is shared; one folder per project (`semantic_search`, `ask_notes`, `rag_evals`, `agent`, `redesign`, `journal`). Later projects may reuse earlier projects' code (Ask Notes imports Project 1's extraction); an earlier project never imports a later one. `tests/test_import_rule.py` checks this, and any new exception needs the owner's OK. The only exceptions:
   - `app/ask_notes/best_search.py` uses Project 3's search, because it won and askNotes uses it.
   - `app/ask_notes/evaluation/` uses Project 3's metrics, judge and search. It is eval code, not the live app.
   - `app/agent/golden_run.py` uses `app/redesign/` for its synthetic notes and its comparison. It is eval code too.

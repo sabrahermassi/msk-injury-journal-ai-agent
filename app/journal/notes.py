@@ -18,7 +18,7 @@ from app.ask_notes.ingest import Note
 from app.ask_notes.retrieve import RetrievedChunk, like_pattern
 from app.core.db import connect
 from app.rag_evals.bm25 import BM25Retriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 MAX_NOTES = 50  # one page of the Journal
 

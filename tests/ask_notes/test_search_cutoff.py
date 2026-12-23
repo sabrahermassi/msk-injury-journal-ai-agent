@@ -4,7 +4,7 @@ from app.ask_notes import answer
 from app.ask_notes.best_search import RERANK_CUTOFF
 from app.ask_notes.retrieve import RetrievedChunk
 from app.core import query_log
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def chunk(chunk_id: int, score: float, document: bool = False) -> RetrievedChunk:

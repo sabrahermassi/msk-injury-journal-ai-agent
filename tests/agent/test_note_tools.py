@@ -10,7 +10,7 @@ from app.agent import tools
 from app.agent.tools import default_registry
 from app.ask_notes.answer import MIN_SCORE, AskResult, Citation
 from app.ask_notes.retrieve import RetrievedChunk
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def chunk(note_id: int, score: float, text: str = "Twisted my knee running.", body_part: str | None = "knee",

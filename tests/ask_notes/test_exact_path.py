@@ -9,7 +9,7 @@ import pytest
 from app.ask_notes import exact_path
 from app.ask_notes.exact_path import Named, dates_named, doctor_named, last_name, question_names, with_exact_filters
 from app.ask_notes.retrieve import DocumentFilters, RetrievedChunk
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 DOCTORS = ["Dr. Nora Halloway", "Dr. Ines Marlow"]
 

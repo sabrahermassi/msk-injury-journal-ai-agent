@@ -13,7 +13,7 @@ from app.rag_evals.cross_encoder import (
     load_scorer,
 )
 from app.rag_evals.retrievers import make_retriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def chunk(chunk_id: int, text: str) -> RetrievedChunk:

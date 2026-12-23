@@ -18,7 +18,7 @@ from app.ask_notes.answer import (
 )
 from app.ask_notes.retrieve import RetrievedChunk
 from app.ask_notes.stream_answer import AnswerStream
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 from app.core.data_label import DATA_LABEL, DOCUMENT_LABEL
 from app.core.links import passed_on_links
 

@@ -7,7 +7,7 @@ from app.ask_notes.retrieve import RetrievedChunk
 from app.core import query_log
 from app.rag_evals.rerank import RerankRetriever, build_messages, rerank
 from app.rag_evals.retrievers import make_retriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def chunk(chunk_id: int, text: str) -> RetrievedChunk:

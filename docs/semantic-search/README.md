@@ -2,73 +2,21 @@
 
 Search injury notes by meaning, and filter by the fields an LLM extracted from each note. Finished version: tag [p1-semantic-search](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p1-semantic-search).
 
-> **Since Project 4.1** the Search page, `/search`, `/body-parts` and their TS routes are gone: the [Journal](../journal/README.md) browses the Postgres notes with the same filters. `/extract` and `/index` stay. The old code is in the tag above.
+> **What is left of it:** the field extraction, which runs every time you save a note, and the benchmarks. The search, the JSON file it read, its routes and its indexing command are gone: the [Journal](../journal/README.md) browses the Postgres notes with the same filters, and [Ask Notes](../ask-notes/README.md) searches them. The old code is in the tag above.
 
 ## Files
 
 | File                              | Job                                                             |
 | --------------------------------- | --------------------------------------------------------------- |
 | `app/semantic_search/extraction/` | The LLM turns a messy note into validated fields (`Injury`)     |
-| `app/semantic_search/store.py`    | `NoteRecord`, and atomic load and save of the notes file        |
-| `app/semantic_search/index.py`    | Skip saved notes, embed new ones, extract their fields, save    |
-| `app/semantic_search/search.py`   | Hybrid search: filter by fields, rank by cosine, threshold      |
-| `app/semantic_search/router.py`   | Endpoints `/extract` and `/index`                               |
 | `app/semantic_search/evaluation/` | Extraction benchmark, embedding benchmark, threshold experiment |
 | `tests/semantic_search/`          | Its tests                                                       |
 
 ## How it works
 
-Every RAG app has two flows: **indexing** (saving data) and **querying** (searching it).
+`"Twisted my knee running, pain 6"` becomes `{ body_part: "knee", severity: 6, cause: "running" }`. The model answers with structured outputs, Pydantic validates the answer, and `extraction/check.py` corrects what the note's text does not support. The fields are used for filters, display and charts.
 
-### Indexing: when you save a note
-
-```mermaid
-flowchart TB
-    N["Messy note"]
-
-    subgraph BOTH["SIDE BY SIDE"]
-        E["LLM extraction"]
-        V["Embeddings"]
-    end
-
-    S["notes.json"]
-
-    N --> E
-    N --> V
-    E -->|fields| S
-    V -->|vector| S
-```
-
-The same note goes to **both** models, side by side:
-
-- **LLM extraction** (structured outputs): `"Twisted my knee running, pain 6"` becomes `{ body_part: "knee", severity: 6, cause: "running" }`, validated with Pydantic. Used for filters, display and charts.
-- **Embeddings**: the note text becomes a vector `[0.12, -0.48, 0.91, ...]`. Used for search by meaning.
-- Both are saved together as one record in `data/semantic_search/notes.json`.
-
-### Querying: when you search
-
-```mermaid
-flowchart LR
-    Q["Search"]
-    F["Filter fields"]
-    V["Embed search"]
-    C["Cosine score"]
-    M["Min score 0.54"]
-    T["Top 5 notes"]
-
-    Q --> F
-    F --> V
-    V --> C
-    C --> M
-    M --> T
-```
-
-- **Search** plus optional filters, for example `"pain after running"` with `body_part = knee`.
-- **Filter fields** keeps only notes whose extracted fields match.
-- **Embed search** turns the search into a vector (not saved).
-- **Cosine score** compares it with each remaining note's vector.
-- **Min score 0.54** drops weak matches, so an off-topic search returns nothing.
-- **Top 5 notes** are shown with their fields, highest score first.
+The finished version also embedded each note, saved both in a JSON file, and searched it: filter by the fields, rank by cosine, drop scores under 0.54, keep the top 5. The embedding and threshold choices below were measured for that search.
 
 ## Extraction model choice
 
@@ -143,36 +91,23 @@ The scores overlap ("pain after eating" scored 0.62, above 4 real questions), so
 
 ## Trade-offs
 
+These were the choices of the finished version. Its JSON file, cosine search and threshold are gone.
+
 | Choice                                  | Instead of                                       | Why                                                                                                |
 | --------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | Local Ollama                            | A cloud API (OpenAI, Claude)                     | Free and private for health data; slower, weaker models                                            |
 | qwen2.5:3b                              | qwen2.5:7b                                       | Twice as fast for 1 fewer correct field (43 vs 44 of 50)                                           |
 | nomic-embed-text on the raw note        | Bigger models, or embedding the extracted fields | Small (274 MB), same accuracy on the test set; search still works when extraction makes a mistake  |
 | LLM extraction                          | A form or regex                                  | Works on messy text; can be wrong, so Pydantic validation and a retry                              |
-| JSON file, compare every note in Python | A database with a vector index                   | Simple to build; fine for hundreds of notes, too slow for millions, so Project 2 moved to Postgres |
+| JSON file, compare every note in Python | A database with a vector index                   | Simple to build, but too slow for millions of notes, so Project 2 moved to Postgres               |
 | Filters + cosine (hybrid)               | Meaning only                                     | More precise; depends on the extracted fields being right                                          |
 | Threshold 0.54                          | No threshold                                     | Blocks off-topic results; can drop a weak true match (precision vs recall)                         |
 | Python AI service + TS API              | One service                                      | Each language does what it's best at; more services to run                                         |
-
-## Run locally
-
-Set up the whole app first (root README). Then create `data/semantic_search/raw_notes.json`: a UTF-8 JSON array of strings, one note each. `data/` is in `.gitignore`, so personal notes are never committed.
-
-```json
-["knee pain after running", "lower back hurts after sitting all day"]
-```
-
-Index them, then start the app (root README) and open http://localhost:5173, or read the list of endpoints on http://localhost:8000/docs (its "Try it out" buttons work for `GET` only):
-
-```bash
-uv run --env-file .env python -m app.semantic_search.index
-```
 
 ## Commands
 
 | Command                                                                                | What it does                         |
 | -------------------------------------------------------------------------------------- | ------------------------------------ |
-| `uv run --env-file .env python -m app.semantic_search.index`                           | Extracts, embeds and saves new notes |
 | `uv run --env-file .env python -m app.semantic_search.evaluation.extraction_benchmark` | Extraction benchmark                 |
 | `uv run --env-file .env python -m app.semantic_search.evaluation.embedding_benchmark`  | Embedding benchmark                  |
 | `uv run --env-file .env python -m app.semantic_search.evaluation.threshold`            | Threshold experiment                 |

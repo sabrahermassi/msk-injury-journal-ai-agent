@@ -110,11 +110,12 @@ def test_crashed_model_gives_a_clear_error(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_endpoint_answers_503_when_the_model_is_down(monkeypatch: pytest.MonkeyPatch) -> None:
-    def model_down(note: str) -> None:
+    def model_down(text: str, embed_model: str, user_id: str) -> None:
         raise ModelUnavailableError("The language model is not responding. Is Ollama running?")
 
-    monkeypatch.setattr("app.semantic_search.router.extract", model_down)
-    response = TestClient(app, base_url="http://localhost").post("/extract", json={"note": "knee pain"})
+    monkeypatch.setenv("EMBED_MODEL", "nomic-embed-text")
+    monkeypatch.setattr("app.ask_notes.router.ingest_note", model_down)
+    response = TestClient(app, base_url="http://localhost").post("/notes", json={"text": "knee pain"})
     assert response.status_code == 503
     assert response.json() == {"detail": "The language model is not responding. Is Ollama running?"}
 

@@ -27,7 +27,7 @@ from app.agent.facts import MAX_FACT_CHARS, save_fact
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core.env import require_env
 from app.core.users import ONLY_USER
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 class UnknownToolError(Exception):

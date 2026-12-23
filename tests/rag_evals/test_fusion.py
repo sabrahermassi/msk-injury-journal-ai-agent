@@ -6,7 +6,7 @@ from app.rag_evals.fusion import HybridRetriever, rrf
 from app.rag_evals.golden import load_golden, load_notes
 from app.rag_evals.harness import resolve_note_ids, run_eval
 from app.rag_evals.retrievers import VectorRetriever, make_retriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def chunk(chunk_id: int, score: float = 0.5) -> RetrievedChunk:

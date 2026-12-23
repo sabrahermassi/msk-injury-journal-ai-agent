@@ -2,7 +2,7 @@ import pytest
 
 from app.ask_notes import best_search
 from app.ask_notes.retrieve import RetrievedChunk
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def test_uses_project_3_chosen_pipeline() -> None:

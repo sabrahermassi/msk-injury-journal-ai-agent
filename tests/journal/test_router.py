@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.api import app
 from app.core.users import ONLY_USER
 from app.journal.notes import JournalNote, TimelinePoint
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 client = TestClient(app, base_url="http://localhost")
 NOTE = JournalNote(id=5, text="knee pain after running", body_part="knee", severity=4,

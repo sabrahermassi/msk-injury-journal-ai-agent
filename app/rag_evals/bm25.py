@@ -17,7 +17,7 @@ from datetime import date
 
 from app.ask_notes.retrieve import RetrievedChunk, filter_params
 from app.core.db import connect
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 K1 = 1.2  # how fast repeated words stop adding score (the usual default)
 B = 0.75  # how much long chunks are penalised (the usual default)

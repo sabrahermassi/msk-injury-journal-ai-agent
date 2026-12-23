@@ -10,7 +10,7 @@ import pytest
 from app.ask_notes.retrieve import like_pattern, retrieve
 from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 # These tests need a real Postgres (docker compose up -d). Without DATABASE_URL they are skipped.
 pytestmark = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")

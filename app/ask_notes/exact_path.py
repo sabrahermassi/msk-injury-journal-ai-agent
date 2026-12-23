@@ -24,7 +24,7 @@ from app.ask_notes.pdf_fields import TITLES, dates_in
 from app.ask_notes.retrieve import DocumentFilters, doctor_pattern, filter_params
 from app.core.db import connect
 from app.semantic_search.extraction.check import month_number
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 MONTH_YEAR = re.compile(r"\b([A-Za-z]{3,9})\.?,?\s+(\d{4})\b")
 DAY_MONTH_YEAR = re.compile(r"\b\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\.?,?\s+\d{4}\b")  # the one full-date form that holds a month and a year

@@ -16,7 +16,7 @@ from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
 from app.rag_evals.bm25 import BM25Retriever
 from app.rag_evals.retrievers import VectorRetriever, make_retriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 

@@ -43,7 +43,7 @@ from app.core.embed import embed_documents
 from app.rag_evals.metrics import summarize
 from app.rag_evals.retriever import Retriever
 from app.rag_evals.retrievers import make_retriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 MODEL = "nomic-embed-text"
 USER = "eval-pdf-search"  # a synthetic user: its documents are deleted before and after the run
