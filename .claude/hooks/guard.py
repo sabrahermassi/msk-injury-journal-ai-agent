@@ -20,11 +20,13 @@ PROTECTED_FILES = [":(top)" + path for path in (".github/workflows", ".claude/ho
 PROTECTED_NAMES = ".github/workflows/, .claude/hooks/ or .claude/settings*.json"
 FORCE = {"-f", "--force", "--force-if-includes", "--mirror", "--all"}
 DELETE = {"-d", "--delete"}
+PUSH_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec"}  # push options whose value is the next word
 READERS = {"cat", "ls", "head", "tail", "grep", "rg", "wc"}
 GIT_READERS = {"diff", "log", "show", "status", "blame", "grep", "ls-files"}
 TOPLEVEL = "$(git rev-parse --show-toplevel)"  # a cd to it stays on the same branch
 UNCLEAR = "the guard cannot check "  # a refusal that says how to write the command instead
-HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*)\n.*?^\s*\3\s*$", re.DOTALL | re.MULTILINE)  # its text is data, its first line is a command
+HEREDOC = re.compile(r"(?<!<)<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)  # its text is data, its first line is a command
+REDIRECT = re.compile(r"(\d*)([<>]&\s*(?:\d+|-)(?![^\s;&|()<>])|&>>?|<<<|<>|[<>]&|>>?[|!]?|<)")  # 2>&1, 2>/dev/null, > file
 SCRIPT = re.compile(r"\b(python[\d.]*|bash|sh|zsh|node|ruby|perl)\b")  # programs that run a heredoc's text
 
 
@@ -33,9 +35,45 @@ def git(cwd, *args):
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
+def shell_text(text):
+    """The command as the shell reads it: no comments, no heredoc text, and each redirect to a file as a word, > or <."""
+    out, i, quote, opened = [], 0, "", 0
+    fresh = True  # a new word starts here, so a # starts a comment and digits before a > belong to the redirect
+    while i < len(text):
+        char = text[i]
+        heredoc = HEREDOC.match(text, i) if not quote or (quote == '"' and "$(" in text[opened:i]) else None
+        redirect = None if quote else REDIRECT.match(text, i)
+        if heredoc:  # keep the rest of its first line
+            text = text[:i] + heredoc.group(3) + "\n" + text[heredoc.end():]
+        elif char == "\\" and quote != "'":
+            if text[i:i + 2] != "\\\n":  # a \ at the end of a line joins it with the next one
+                out.append(text[i:i + 2])
+                fresh = False
+            i += 2
+        elif quote:
+            out.append(char)
+            quote = "" if char == quote else quote
+            i += 1
+        elif char == "#" and fresh:
+            end = text.find("\n", i)
+            i = len(text) if end < 0 else end
+        elif redirect and (fresh or not redirect.group(1)):
+            to_file = not re.match(r"[<>]&\s*[\d-]", redirect.group(2))
+            out.append((" > " if ">" in redirect.group(2) else " < ") if to_file else " ")
+            fresh = True
+            i = redirect.end()
+        else:
+            if char in "'\"":
+                quote, opened = char, i
+            out.append(char)
+            fresh = char in " \t\n;&|()"
+            i += 1
+    return "".join(out)
+
+
 def commands(text):
     """Each simple command of a shell line, as words. Quoted text stays one word, so a message about a push is no push."""
-    lexer = shlex.shlex(HEREDOC.sub(r"\1\n", text).replace("\\\n", " ").replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
+    lexer = shlex.shlex(shell_text(text).replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     lexer.commenters = ""
     words = []
@@ -57,16 +95,29 @@ def program(words):
     return words
 
 
+def without_redirects(words):
+    return [word for before, word in zip([""] + words, words) if word not in ("<", ">") and before not in ("<", ">")]
+
+
 def push_refusal(args, branch):
-    flags = {a.split("=")[0] for a in args if a.startswith("--")}
-    groups = [a[1:].split("o")[0] for a in args if re.match(r"-[^-]", a)]  # -fu is -f and -u; what follows -o is its value
-    flags |= {"-" + letter for group in groups for letter in group}
+    flags, names, left = set(), [], iter(args)
+    for arg in left:
+        if arg.startswith("--"):
+            flags.add(arg.split("=")[0])
+            if arg in PUSH_VALUES:
+                next(left, None)
+        elif arg.startswith("-"):  # -fu is -f and -u; what follows -o is its value
+            letters, option, value = arg[1:].partition("o")
+            flags |= {"-" + letter for letter in letters}
+            if option and not value:
+                next(left, None)
+        else:
+            names.append(arg)
     if flags & FORCE or "--force-with-lease" in flags:
         return "a force push, or a push of every branch"
     if flags & DELETE:
         return "deleting a remote branch"
-    refs = [a for a in args if not a.startswith("-")][1:]  # the first one is the remote
-    for ref in refs or ["HEAD"]:
+    for ref in names[1:] or ["HEAD"]:  # the first name is the remote
         if ref.startswith("+"):
             return "a force push"
         source, _, target = ref.partition(":")
@@ -79,6 +130,18 @@ def push_refusal(args, branch):
             target = branch
         if target.replace("refs/heads/", "") == "main":
             return "a push to main"
+    return None
+
+
+def gh_refusal(words):
+    line = " ".join(words)
+    names = [w for before, w in zip(words, words[1:]) if not w.startswith("-") and before not in ("-R", "--repo")]  # gh pr -R owner/repo merge
+    if names[:2] == ["pr", "merge"] or (names[:1] == ["api"] and re.search(r"pulls/\d+/merge\b|/merges\b|mergePullRequest", line)):
+        return "merging a pull request"
+    if names[:2] == ["pr", "close"] and any(re.match(r"--delete-branch|-[^-c]*d", w) for w in words):  # after -c comes a comment
+        return "deleting a remote branch"
+    if names[:1] == ["api"] and "git/refs/heads" in line and re.search(r"(-X|--method)[ =]?DELETE\b", line, re.IGNORECASE):
+        return "deleting a remote branch"
     return None
 
 
@@ -101,22 +164,24 @@ def only_reads(words):
 def bash_refusal(command, cwd):
     try:
         found = list(commands(command))
-    except ValueError:  # quotes that don't close: the shell would refuse it too
+    except ValueError:  # quotes that don't close, or that this reads differently from the shell
+        if re.search(r"\b(git|gh)\b", command):
+            return UNCLEAR + "a command whose quotes do not seem to close. Put the text in a file and pass the file"
         return None
     folders = [cwd or os.getcwd()]  # every folder a later command may run in: the shell can skip a `cd`, or it can fail
     moved = False  # an earlier command may have changed the folder or the branch
     # True when an earlier command in the same line, or a script in a heredoc, names a protected file: it may write there
     names_protected = any(PROTECTED.search(m.group()) and SCRIPT.search(command[:m.start()].rpartition("\n")[2]) for m in HEREDOC.finditer(command))
-    for words in filter(None, map(program, found)):
+    for written in filter(None, map(program, found)):
+        words = program(without_redirects(written)) or [""]
         if words[0] == "cd":
             path = next((w for w in words[1:] if not w.startswith("-") or w == "-"), "~")
             folders = folders + move(folders, path)
             moved = moved or path != TOPLEVEL
         if words[0] == "gh":
-            line = " ".join(words)
-            names = [w for before, w in zip(words, words[1:]) if not w.startswith("-") and before not in ("-R", "--repo")]  # gh pr -R owner/repo merge
-            if names[:2] == ["pr", "merge"] or (names[:1] == ["api"] and re.search(r"pulls/\d+/merge\b|/merges\b|mergePullRequest", line)):
-                return "merging a pull request"
+            reason = gh_refusal(words)
+            if reason:
+                return reason
         if words[0] == "git":
             here, rest = folders, words[1:]
             while rest and rest[0].startswith("-"):  # git -C folder, git -c name=value
@@ -138,7 +203,7 @@ def bash_refusal(command, cwd):
                     merging = git(folder, "rev-parse", "-q", "--verify", "MERGE_HEAD")  # main's own changes to them may come in with a merge
                     if not merging and (names_protected or git(folder, "status", "--porcelain", "--", *PROTECTED_FILES)):
                         return "committing a change to " + PROTECTED_NAMES
-        names_protected = names_protected or (any(PROTECTED.search(word) for word in words) and not only_reads(words))
+        names_protected = names_protected or (any(PROTECTED.search(word) for word in written) and not only_reads(written))
     return None
 
 

@@ -62,6 +62,21 @@ def run(repo: Path, tool: str, **given: str) -> int:
     "gh pr --repo o/r merge 12",
     "gh pr --repo=o/r merge 12",
     "gh api -X PUT repos/o/r/pulls/12/merge",
+    "# don't wait for CI\ngit push origin main",
+    "git push origin main # it's ready",
+    "ls;# it's ready\ngit push origin main",
+    "# don't wait for CI\ngit push --force origin feature",
+    "# don't wait for CI\ngh pr merge 12",
+    "git push origin main 2>&1 | tail -5",
+    "git push origin \\\n  main",
+    "> log.txt git push origin main",
+    "git push -o ci.skip origin main",
+    "git push -fo ci.skip origin feature",
+    "gh pr close 12 --delete-branch",
+    "gh pr close 12 -d",
+    "gh pr -R o/r close 12 -d",
+    "gh api -X DELETE repos/o/r/git/refs/heads/x",
+    "gh api --method=delete repos/o/r/git/refs/heads/x",
 ])
 def test_it_refuses_pushes_to_main_force_pushes_deletes_and_merges(repo: Path, command: str) -> None:
     assert run(repo, "Bash", command=command) == 2
@@ -87,13 +102,41 @@ def test_it_refuses_pushes_to_main_force_pushes_deletes_and_merges(repo: Path, c
     "gh pr checks 12",
     "gh pr -R o/r checks 12",
     "echo 'an open quote",
+    "git push -u origin task/138-x 2>&1 | tail -5",
+    "git push -u origin task/138-x > push.log 2>/dev/null",
+    "git push 2>&1 | tail -5",
+    "git push -o ci.skip origin feature",
+    "git push origin feature # not main, it's fine",
+    "git commit -m 'fix: close #12'",
+    'git commit -m "fix: don\'t skip #12"',
+    "git commit -m fix#12 && git push origin feature",
+    """git commit -m "$(cat <<'EOF'\nfix: it's done # not \"main\"\nEOF\n)" && git push origin feature""",
+    "cat .claude/settings.json 2>&1 | head -5 && git add README.md",
+    "gh pr close 12 -c done",
+    "gh api repos/o/r/git/refs/heads/x",
+    "gh api -X DELETE repos/o/r/issues/comments/1",
 ])
 def test_it_allows_the_commands_the_loop_needs(repo: Path, command: str) -> None:
     assert run(repo, "Bash", command=command) == 0
 
 
-def test_a_plain_push_is_refused_on_main(repo: Path) -> None:
-    assert run(repo.parent / "main-folder", "Bash", command="git push") == 2
+@pytest.mark.parametrize("command", [
+    "git push",
+    "git push origin 2>&1 | tail -5",
+    "git push origin 2>/dev/null",
+    "git push origin &> log.txt",
+    "git push > /tmp/log",
+    "git push -o ci.skip origin",
+    "git push --push-option ci.skip origin",
+    "git push origin # it's the feature branch",
+])
+def test_a_push_without_a_branch_is_refused_on_main(repo: Path, command: str) -> None:
+    assert run(repo.parent / "main-folder", "Bash", command=command) == 2
+
+
+@pytest.mark.parametrize("command", ["git push origin feature 'an open quote", "gh pr view 12 \"open"])
+def test_a_git_or_gh_command_it_cannot_read_is_refused(repo: Path, command: str) -> None:
+    assert run(repo, "Bash", command=command) == 2
 
 
 @pytest.mark.parametrize("command", [
