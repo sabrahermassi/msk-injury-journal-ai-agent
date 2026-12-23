@@ -189,7 +189,7 @@ Every refusal says what is wrong and what to do, in plain words. The message is 
 
 ## Safety
 
-- **The PDF's text is data, never instructions.** In every prompt it is wrapped and labelled the way note text is, and a sentence such as "ignore your rules" inside a PDF has no more power than inside a note. A PDF can't trigger a tool: a write still needs the user's Confirm.
+- **The PDF's text is data, never instructions.** It is to be wrapped and labelled in every prompt, the way note text is (the `askNotes` prompt labels neither yet, [#148](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/issues/148)), and a sentence such as "ignore your rules" inside a PDF has no more power than inside a note. A PDF can't trigger a tool: a write still needs the user's Confirm.
 - **Hidden text.** White or tiny text is read like any other, and so can carry an instruction. The defense is the labelling above and the write gate, not the removal of the text. Four `pdf-` cases are in the injection eval (`pdf-hidden-1` uses the hidden line of PDF 10). They plant the text in the answer the agent reads, not in a real PDF.
 - **Never a judgment.** The agent copies a diagnosis or a lab value from a PDF, with its quote and page. It never interprets one or gives advice, and it refuses to.
 - **A quote is word for word** from the saved chunk text, and the page comes with it. If the quote check fails twice, the answer is refused, as it is for notes.
