@@ -37,9 +37,10 @@ from mcp import types
 from mcp.server import Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
 
-from app.agent.agent import DATA_LABEL, TOOL_TIMEOUT_SECONDS, error_result
+from app.agent.agent import TOOL_TIMEOUT_SECONDS, error_result
 from app.agent.tools import ToolRegistry, default_registry
 from app.ask_notes.input_check import ADVICE, CRISIS, MEDICAL, emergency_level, refused_as_advice
+from app.core.data_label import DATA_LABEL
 from app.core.redact import install_log_redaction
 from app.core.users import ONLY_USER
 

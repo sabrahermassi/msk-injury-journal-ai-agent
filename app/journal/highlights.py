@@ -14,10 +14,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
 
-from app.agent.agent import DATA_LABEL
 from app.ask_notes.answer import Quote, find_bad_quotes, normalize, place_quotes
 from app.ask_notes.retrieve import RetrievedChunk, like_pattern
 from app.core import query_log
+from app.core.data_label import DATA_LABEL
 from app.core.db import connect
 from app.core.llm import chat
 from app.journal.summary import MAX_NOTES, SIDES, body_part_key

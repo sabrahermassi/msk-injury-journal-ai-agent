@@ -11,7 +11,7 @@ from mcp import Client, types
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agent import mcp_server
-from app.agent.agent import DATA_LABEL
+from app.core.data_label import DATA_LABEL
 from app.agent.tools import Tool, ToolRegistry, default_registry
 from app.ask_notes.input_check import CRISIS, MEDICAL
 
