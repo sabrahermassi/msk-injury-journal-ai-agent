@@ -59,7 +59,7 @@ class Document(BaseModel):
 
 class UploadResult(BaseModel):
     document: Document
-    created: bool  # False: the same file was already saved, and nothing new was added
+    created: bool  # False: its document was already there (a new EMBED_MODEL still adds chunks)
     chunks: int
     blank_pages: list[int] = []  # page numbers (from 1) with no text: not searchable
 
