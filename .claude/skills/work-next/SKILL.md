@@ -130,5 +130,5 @@ Then list the PRs in merge order, bottom first, with one line each, and the issu
 I merge from the bottom up with a merge commit, and keep the branches until the whole stack is merged. For the next PR of the stack:
 
 1. `git status --porcelain` must be empty. If not, stop and tell me. Then `git fetch origin`, switch to its branch, `git merge origin/main`. A conflict where one side's behaviour would be lost is NEEDS YOU.
-2. Run the checks and push, with no force.
+2. Run the checks and push, with no force. My typing `/work-next merged` is my approval for this push, so the approval check in step 6 of "For each issue" is not needed here.
 3. Set its base: `gh api -X PATCH repos/<owner>/<repo>/pulls/<PR> -f base=main`. Check that the PR now shows only its own changes, and that CI passes on it.
