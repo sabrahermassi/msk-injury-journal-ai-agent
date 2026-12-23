@@ -1,5 +1,6 @@
 """What made an eval result (app/core/run_record.py). No Ollama: the digests are faked."""
 
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -46,3 +47,22 @@ def test_a_digest_is_found_with_or_without_latest_and_is_none_when_ollama_is_dow
 
     monkeypatch.setattr("ollama.Client", down)
     assert record.model_digests(["embed"]) == {"embed": None}
+
+
+def test_uncommitted_code_is_noticed_but_a_new_results_file_is_not(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args],
+                       cwd=tmp_path, check=True, capture_output=True)
+
+    monkeypatch.setattr(record, "ROOT", tmp_path)
+    assert record.git_commit() is None and record.uncommitted_changes() is None  # not a repository
+    for name in ("app/prompt.py", "eval/results.json", "pyproject.toml", "uv.lock"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text("1", encoding="utf-8")
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "first")
+    (tmp_path / "eval" / "new-results.json").write_text("2", encoding="utf-8")
+    assert record.uncommitted_changes() is False
+    (tmp_path / "app" / "prompt.py").write_text("2", encoding="utf-8")
+    assert record.uncommitted_changes() is True

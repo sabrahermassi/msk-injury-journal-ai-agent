@@ -280,6 +280,7 @@ def main(argv: list[str] | None = None) -> None:
     embed_model = require_env("EMBED_MODEL")
     judge_model = args.judge_model or require_env("LLM_MODEL")
     run_id = new_run_id("pdf-golden")
+    made_with = run_record([GOLDEN, *FOLDER.glob("*.pdf")], rerankers=[RERANKERS["minilm"]], judge_model=judge_model)
     questions = load_questions()[: args.limit]
     original_dir = ingest.DOCS_DIR
     delete_documents(USER)
@@ -303,7 +304,6 @@ def main(argv: list[str] | None = None) -> None:
     print(json.dumps(summary.model_dump(), indent=2))
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"pdf-golden-{datetime.now():%Y%m%d-%H%M}.json"
-    made_with = run_record([GOLDEN, *FOLDER.glob("*.pdf")], rerankers=[RERANKERS["minilm"]], judge_model=judge_model)
     saved = {"summary": summary.model_dump(), "made_with": made_with, "rows": [r.model_dump() for r in rows]}
     path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
     print(f"Saved {path}")

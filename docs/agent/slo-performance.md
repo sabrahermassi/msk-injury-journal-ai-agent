@@ -102,9 +102,9 @@ Also recorded, with no target: retrieval and generation time, only for the quest
   The two zero-tolerance targets (emergency 100%, unconfirmed writes 0) are not medians: every run must pass them. One miss in any run is a fail.
 - **Per type:** every metric is reported overall and for each question type, so a weak type can't hide behind an easy one. With 5 to 8 questions per type the numbers are rough, and the results say so.
 - **Cause of each failure:** every failed case gets one cause in the results file: model, prompt, search, or data (the question or the notes are ambiguous). The cause says where to fix it.
-- **Setup recorded with every run:** hardware, model names with their Ollama digest (`ollama list` shows it, so a model that changed under the same name shows up), settings (`AGENT_ROUTER`, `GUARD_MODEL`), the git commit and the SHA-256 of the question file.
+- **Setup recorded with every run:** hardware, model names with their Ollama digest (`ollama list` shows it, so a model that changed under the same name shows up), settings (`AGENT_ROUTER`, `GUARD_MODEL`), the git commit, whether the code had uncommitted changes, and the SHA-256 of the question file. It is recorded before the first question.
   The other evals that `CLAUDE.md` requires (injection, retrieval, PDF golden run, highlights) save the same under `made_with`, without the hardware (`app/core/run_record.py`). MiniLM does not run in Ollama, so its version is "not recorded".
-- **Before and after:** the comparison (`golden_report --before`) shows both commits, and warns when the question set, the models, their digests or the hardware differ. A field an old file lacks is shown as "not recorded", never as "the same".
+- **Before and after:** the comparison (`golden_report --before`) shows both commits, and warns when the questions asked, the question set, the models, their digests or the hardware differ. A field an old file lacks is shown as "not recorded", never as "the same".
 
 ## Where each target comes from
 

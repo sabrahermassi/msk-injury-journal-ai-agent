@@ -335,6 +335,7 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
         return
     golden = load_golden()
     cases = [case for case in golden.cases if args.only in (None, case.type)]
+    setup = setup_record(database, golden.version)  # before the first question: what the run starts with
     warm_up(ask)
     run_id = new_run_id()
     rows: list[Row] = []
@@ -345,7 +346,7 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
         print(f"{'OK  ' if row.auto_ok else 'MISS'} {case.id:13} {case.type:12} {seconds:>6} "
               f"{row.model_calls} calls {row.stop_reason} tools {row.tools}")
     summary = summarize(rows)
-    run = {"run_id": run_id, "setup": setup_record(database, golden.version), "full_set": args.only is None,
+    run = {"run_id": run_id, "setup": setup, "full_set": args.only is None,
            "warm_up": True, "summary": summary, "cases": [row.model_dump() for row in rows]}
     path = args.save or RESULTS_DIR / f"golden-{run_id}.json"
     path.parent.mkdir(parents=True, exist_ok=True)

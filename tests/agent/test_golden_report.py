@@ -30,7 +30,7 @@ def run_file(tmp_path: Path, name: str, *, simple_p95: int = 4000, multi_p95: in
     setup = {"date": "2026-12-12T11:30:49+00:00", "git_commit": commit, "hardware": hardware,
              "models": {"LLM_MODEL": "qwen2.5:3b", "EMBED_MODEL": "nomic-embed-text", "GUARD_MODEL": None},
              "model_digests": {"qwen2.5:3b": "357c53fb659c0000"}, "agent_router": "hybrid", "golden_version": 1,
-             "question_files": {"eval/agent/golden.json": "a" * 64}} | setup_over
+             "question_files": {"eval/agent/golden.json": "a" * 64}, "uncommitted_changes": False} | setup_over
     path = tmp_path / name
     path.write_text(json.dumps({"run_id": name, "setup": setup, "summary": summary, "cases": cases}), encoding="utf-8")
     return path
@@ -134,6 +134,21 @@ def test_compare_warns_about_each_part_of_the_setup_that_differs(tmp_path: Path,
     before, after = run_file(tmp_path, "b.json"), run_file(tmp_path, "a.json", **change)
     assert f"- **Warning:** the runs differ in {label} (" in report.compare([before], [after])
     assert "Warning" in report.compare([before, after], [before])  # also when two runs of the same side differ
+
+
+def test_compare_warns_when_one_run_asked_only_a_part_of_the_questions(tmp_path: Path) -> None:
+    full, part = run_file(tmp_path, "full.json"), run_file(tmp_path, "part.json")
+    run = json.loads(part.read_text(encoding="utf-8"))
+    run["cases"] = run["cases"][:2]
+    part.write_text(json.dumps(run), encoding="utf-8")
+    assert "did not ask the same questions (5 questions → 2 questions)" in report.compare([full], [part])
+
+
+def test_compare_says_when_the_code_was_not_the_code_of_the_commit(tmp_path: Path) -> None:
+    clean, changed = run_file(tmp_path, "b.json"), run_file(tmp_path, "a.json", uncommitted_changes=True)
+    old = run_file(tmp_path, "old.json", uncommitted_changes=None)
+    assert "- **Commit:** abc → abc with uncommitted changes." in report.compare([clean], [changed])
+    assert "abc (uncommitted changes not recorded) → abc." in report.compare([old], [clean])
 
 
 def test_compare_with_the_same_setup_only_shows_the_commits(tmp_path: Path) -> None:

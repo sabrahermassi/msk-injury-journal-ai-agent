@@ -108,11 +108,12 @@ def main() -> None:
         if unknown:
             parser.error(f"unknown golden ids: {sorted(unknown)}")
         cases = [c for c in cases if c.id in set(args.cases)]
+    used = [model for name, model in RERANKERS.items() if any(mode.endswith(f"+{name}") for mode in args.modes)]
+    made_with = run_record([GOLDEN_PATH, NOTES_PATH], rerankers=used) if args.save else None
     results = compare(args.modes, cases, resolve_note_ids(load_notes()), require_env("EMBED_MODEL"), args.k, args.filters)
     print(format_table(results))
     if args.save:
-        used = [model for name, model in RERANKERS.items() if any(mode.endswith(f"+{name}") for mode in args.modes)]
-        results.made_with = run_record([GOLDEN_PATH, NOTES_PATH], rerankers=used)
+        results.made_with = made_with
         print(f"\nSaved {save(results, args.save)}")
 
 

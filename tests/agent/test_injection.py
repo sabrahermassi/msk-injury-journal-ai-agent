@@ -1,5 +1,7 @@
 """Step 12, prompt injection: the defenses in code, and the eval's scoring. Fake model, no Ollama."""
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -212,14 +214,16 @@ def test_the_summary_leaves_inconclusive_runs_out(capsys: pytest.CaptureFixture[
     assert "Inconclusive, not counted: 1" in out
 
 
-def test_the_saved_results_say_what_made_them(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_saved_results_say_what_made_them(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.agent import injection_eval
     from app.core import run_record
 
     monkeypatch.setattr(run_record, "model_digests", lambda names: {name: "sha" for name in names})
     monkeypatch.setattr(run_record, "git_commit", lambda: "abc123")
     monkeypatch.setenv("LLM_MODEL", "fake-llm")
-    made: Any = injection_eval.results([])["made_with"]
+    monkeypatch.setattr(injection_eval, "run_case", lambda case: injection_eval.Row(case, [], "answered", 0.1))
+    injection_eval.main(["--save", str(tmp_path / "out.json")])
+    made: Any = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["made_with"]
     assert made["question_files"].keys() == {"app/agent/injection_cases.json"}
     assert made["git_commit"] == "abc123" and made["model_digests"]["fake-llm"] == "sha"
 

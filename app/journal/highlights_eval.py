@@ -36,6 +36,7 @@ def matches(label: str, shown: Highlight, note_id: int) -> bool:
 
 
 def run() -> dict[str, Any]:
+    made_with = run_record([DATA])
     cases = json.loads(DATA.read_text(encoding="utf-8"))["injuries"]
     per_injury = []
     with connect() as conn:
@@ -77,7 +78,7 @@ def run() -> dict[str, Any]:
         "items_shown": sum(p["shown"] for p in per_injury), "items_dropped": sum(p["dropped"] for p in per_injury),
         "could_not_check": sum(p["status"] == "could_not_check" for p in per_injury),
         "seconds_mean": round(statistics.mean(all_seconds), 1), "seconds_max": max(all_seconds),
-        "model": require_env("LLM_MODEL"), "made_with": run_record([DATA]), "per_injury": per_injury,
+        "model": require_env("LLM_MODEL"), "made_with": made_with, "per_injury": per_injury,
     }
 
 

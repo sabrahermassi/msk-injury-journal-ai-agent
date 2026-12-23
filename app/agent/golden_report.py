@@ -286,12 +286,29 @@ def as_text(value: Any) -> str:
     return ", ".join(f"{name} {str(part)[:12] if len(str(part)) == 64 else part}" for name, part in sorted(value.items()) if part)
 
 
+def commit_of(run: Run) -> str:
+    """The commit, and whether the code that ran was changed after it: then the commit alone does not say what ran."""
+    changed = run["setup"].get("uncommitted_changes")
+    note = {True: " with uncommitted changes", False: "", None: " (uncommitted changes not recorded)"}[changed]
+    return f"{recorded(run, 'git_commit')}{note}"
+
+
+def asked(run: Run) -> list[str]:
+    return sorted(case["id"] for case in run["cases"])
+
+
 def setup_lines(before: list[Run], after: list[Run]) -> list[str]:
     """The commits (another one is normal in a before/after), then a line for all that differs or is not recorded."""
     def side(runs: list[Run], key: str) -> str:
         return "; ".join(sorted({as_text(recorded(run, key)) for run in runs}))
 
-    lines = [f"- **Commit:** {side(before, 'git_commit')} → {side(after, 'git_commit')}."]
+    def commits(runs: list[Run]) -> str:
+        return "; ".join(sorted({commit_of(run) for run in runs}))
+
+    lines = [f"- **Commit:** {commits(before)} → {commits(after)}."]
+    if any(asked(run) != asked(before[0]) for run in before + after):  # the same file, but a run can ask only a part of it
+        counts = ["; ".join(sorted({f"{len(run['cases'])} questions" for run in runs})) for runs in (before, after)]
+        lines.append(f"- **Warning:** the runs did not ask the same questions ({' → '.join(counts)}), so they are not comparable.")
     for label, key in SAME_SETUP:
         values = [recorded(run, key) for run in before + after]
         known = [value for value in values if value != NOT_RECORDED]

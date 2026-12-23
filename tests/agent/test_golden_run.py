@@ -274,6 +274,19 @@ def test_main_runs_all_39_and_writes_one_results_file(eval_database: None, monke
     assert "tool_choice" in run["summary"] and "Saved to" in capsys.readouterr().out
 
 
+def test_the_setup_is_the_one_the_run_started_with(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    commits = ["at the start"]
+    monkeypatch.setattr(run_record, "model_digests", lambda names: {})
+    monkeypatch.setattr(run_record, "git_commit", lambda: commits[-1])
+
+    def ask(question: str, conversation: Conversation, emit: Callable[[Event], None]) -> AgentResult:
+        commits.append("switched during the run")
+        return AgentResult("x", "answered", 1)
+
+    golden_run.main(["--only", "write", "--save", str(tmp_path / "run.json")], ask)
+    assert json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))["setup"]["git_commit"] == "at the start"
+
+
 def test_only_runs_one_type_and_marks_the_file_as_not_a_full_set(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(run_record, "model_digests", lambda names: {})
     out = tmp_path / "run.json"
