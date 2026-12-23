@@ -243,7 +243,7 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 
 Before the first browser test, download its browser once: `cd web && npx playwright install chromium`.
 
-What each page is called and does: [feature map](docs/feature-map.md).
+What each page is called and does: [feature map](docs/feature-map.md). In Claude Code, `/run-app` starts the app on the made-up notes and takes screenshots; it needs the eval database above.
 
 Project-specific commands (benchmarks, indexing, experiments) are in each project's README.
 

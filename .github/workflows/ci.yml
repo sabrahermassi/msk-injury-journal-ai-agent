@@ -61,6 +61,10 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      - run: node_modules/.bin/playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:e2e
+        working-directory: web
 
   # Secret and dependency scan. A separate job: it needs no database, and a new advisory must not hide the test result.
   security:
