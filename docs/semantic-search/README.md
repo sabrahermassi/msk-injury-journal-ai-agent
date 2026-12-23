@@ -141,7 +141,7 @@ Set up the whole app first (root README). Then create `data/semantic_search/raw_
 ["knee pain after running", "lower back hurts after sitting all day"]
 ```
 
-Index them, then start the app (root README) and open http://localhost:5173, or try the endpoints on http://localhost:8000/docs:
+Index them, then start the app (root README) and open http://localhost:5173, or read the list of endpoints on http://localhost:8000/docs (its "Try it out" buttons work for `GET` only):
 
 ```bash
 uv run --env-file .env python -m app.semantic_search.index
