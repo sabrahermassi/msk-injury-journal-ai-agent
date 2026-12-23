@@ -221,9 +221,15 @@ Open http://localhost:5173.
 | `uv run mypy app tests`                        | Python type checks                        |
 | `cd api && npm test && npm run typecheck`      | TS API tests and type checks              |
 | `cd web && npm run build && npm run lint`      | React build and lint                      |
+| `cd web && npm run test:e2e`                   | The browser test, with fake API answers   |
+| `scripts/check.sh`                             | All the checks above, and what failed     |
+
+Before the first browser test, download its browser once: `cd web && npx playwright install chromium`.
+
+What each page is called and does: [feature map](docs/feature-map.md).
 
 Project-specific commands (benchmarks, indexing, experiments) are in each project's README.
 
 ## Tech stack
 
-Python (FastAPI, Pydantic, uv, pytest, mypy, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen2.5:3b`, `nomic-embed-text`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions
+Python (FastAPI, Pydantic, uv, pytest, mypy, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest, Playwright) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen2.5:3b`, `nomic-embed-text`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions
