@@ -9,10 +9,20 @@ export const PythonError = z.object({ detail: z.string() });
 // Python answered 503: the database or a model is down. `message` is Python's text for the user, and it is safe to show.
 class PythonUnavailable extends Error {}
 
+// For a client: the JSON of a failed answer, or null when it isn't JSON. Running out of time while reading it is still a 504.
+export async function errorBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    if (ranOutOfTime(error)) throw error;
+    return null;
+  }
+}
+
 // For a client: turn a failed answer into an error. Only a 503 keeps its message.
 export async function failed(response: Response, path: string): Promise<never> {
   if (response.status === 503) {
-    const body = PythonError.safeParse(await response.json().catch(() => null));
+    const body = PythonError.safeParse(await errorBody(response));
     if (body.success) throw new PythonUnavailable(body.data.detail);
   }
   throw new Error(`Python service answered ${response.status} on ${path}`);

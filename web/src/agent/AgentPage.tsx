@@ -177,6 +177,7 @@ export default function AgentPage() {
   }
 
   async function decide(index: number, key: string, decision: "confirm" | "cancel") {
+    const before = turns[index];
     update(index, { deciding: true, decision: "", details: "", outcome: null }); // disabled at once: a double click sends nothing twice
     try {
       const result = await decideWrite(conversationId, key, decision);
@@ -188,6 +189,11 @@ export default function AgentPage() {
       });
     } catch (error) {
       // Failed: nothing was saved and the server kept the key, so Confirm again retries it, never twice. Unsure: see UnsureDecision.
+      // A retry that fails says nothing about the first Confirm, which may have saved: the "Not sure" stays.
+      if (before.outcome === "unsure") {
+        update(index, { decision: before.decision, outcome: "unsure" });
+        return;
+      }
       const outcome = error instanceof UnsureDecision ? "unsure" : "refused";
       update(index, { decision: error instanceof Error ? error.message : "Saving failed. Try again.", outcome });
     } finally {

@@ -48,3 +48,20 @@ test("a Cancel that ran out of time can be pressed again", async ({ page }) => {
   await expect(page.locator(".decision")).toHaveText("Failed: This took too long. Try again.");
   await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeEnabled();
 });
+
+test("a retry that fails does not turn Not sure into Failed", async ({ page }) => {
+  await askToSave(page, MESSAGE);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".decision")).toHaveText(`Not sure: ${MESSAGE}`);
+
+  // The first Confirm finished late, so Python forgot the key.
+  await page.route("**/api/agent/confirm", (route) =>
+    route.fulfill({ status: 404, json: { error: "No pending save with this key. Ask again." } }),
+  );
+  const answered = page.waitForResponse((response) => response.url().endsWith("/api/agent/confirm") && response.status() === 404);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await answered;
+
+  await expect(page.locator(".decision")).toHaveText(`Not sure: ${MESSAGE}`);
+  await expect(page.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
+});

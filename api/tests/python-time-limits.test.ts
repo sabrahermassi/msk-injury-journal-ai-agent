@@ -62,6 +62,7 @@ const KEYS = { conversation_id: "11111111-1111-4111-8111-111111111111", key: "22
 
 const CALLS: [string, number, string, () => request.Test][] = [
   ["the notes, no text typed", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).post("/api/journal").send({ filters: {} })],
+  ["the notes, only spaces typed", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).post("/api/journal").send({ query: "   ", filters: {} })],
   ["the notes, by text", JOURNAL_SEARCH_TIMEOUT_MS, TOO_SLOW, () => request(app).post("/api/journal").send({ query: "knee", filters: {} })],
   ["the body parts", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).get("/api/journal/body-parts")],
   ["the timeline", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).get("/api/journal/timeline")],
@@ -94,5 +95,23 @@ describe("When Python never answers", () => {
     const response = await request(app).get("/api/journal/body-parts");
     expect(response.status).toBe(504);
     expect(response.body).toEqual({ error: TOO_SLOW });
+  });
+
+  const FAILED: [string, number, string, () => request.Test][] = [
+    ["a 503", 503, TOO_SLOW, () => request(app).get("/api/journal/body-parts")],
+    ["a refused document field", 422, TOO_SLOW, () => request(app).put("/api/documents/3/fields").send(FIELDS)],
+    ["a missing document file", 404, TOO_SLOW, () => request(app).get("/api/documents/3/file")],
+    ["a refused upload", 422, UPLOAD, () => request(app).post("/api/documents").attach("file", Buffer.from("%PDF-1.4"), "a.pdf")],
+  ];
+
+  it.each(FAILED)("stops too when %s never ends", async (_name, status, message, call) => {
+    answer = (req, res) => {
+      req.resume();
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.write("{");
+    };
+    const response = await call();
+    expect(response.status).toBe(504);
+    expect(response.body).toEqual({ error: message });
   });
 });

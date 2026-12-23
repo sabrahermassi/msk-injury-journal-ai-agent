@@ -1,5 +1,5 @@
 import { DOCUMENT_UPLOAD_TIMEOUT_MS, READ_TIMEOUT_MS } from "../config.js";
-import { failed } from "../python-errors.js";
+import { errorBody, failed } from "../python-errors.js";
 import {
   Document,
   DocumentList,
@@ -44,7 +44,7 @@ export const documentsClient: DocumentsClient = {
       signal: AbortSignal.timeout(DOCUMENT_UPLOAD_TIMEOUT_MS), // reading 50 pages takes much longer than any other call
     });
     if (response.ok) return UploadResult.parse(await response.json());
-    const refusal = PythonRefusal.safeParse(await response.clone().json().catch(() => null));
+    const refusal = PythonRefusal.safeParse(await errorBody(response.clone()));
     if (refusal.success) throw new UploadRefused(refusal.data.detail.code, refusal.data.detail.message);
     return failed(response, "/documents");
   },
@@ -62,7 +62,7 @@ export const documentsClient: DocumentsClient = {
     });
     if (response.status === 404) return null;
     if (response.status === 422) {
-      const body = (await response.clone().json().catch(() => null)) as { detail?: { code?: unknown; message?: unknown } } | null;
+      const body = (await errorBody(response.clone())) as { detail?: { code?: unknown; message?: unknown } } | null;
       if (body?.detail?.code === "too_long" && typeof body.detail.message === "string") throw new FieldTooLong(body.detail.message);
     }
     if (!response.ok) return failed(response, `/documents/${id}/fields`);
@@ -71,7 +71,7 @@ export const documentsClient: DocumentsClient = {
   async file(id) {
     const response = await fetch(`${PYTHON_URL}/documents/${id}/file`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
     if (response.status === 404) {
-      const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
+      const body = (await errorBody(response)) as { detail?: unknown } | null;
       return { missing: typeof body?.detail === "string" && body.detail.startsWith("The file is missing") ? "file" : "document" };
     }
     if (!response.ok) return failed(response, `/documents/${id}/file`);
