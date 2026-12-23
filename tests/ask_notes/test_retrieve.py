@@ -13,7 +13,7 @@ from app.core.db import connect
 from app.semantic_search.search import SearchFilters
 
 # These tests need a real Postgres (docker compose up -d). Without DATABASE_URL they are skipped.
-pytestmark = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+pytestmark = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 
 MODEL = "nomic-embed-text"
 

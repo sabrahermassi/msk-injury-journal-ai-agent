@@ -88,7 +88,7 @@ def test_the_exact_path_filters_are_given_to_the_search_only_for_the_method_that
     assert plain.filters == [None] and exact.filters == [narrowed]
 
 
-@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 def test_the_loader_saves_a_pdf_as_a_document_with_its_fields_and_chunks_without_the_header(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.ask_notes.setup_db import setup_db
 

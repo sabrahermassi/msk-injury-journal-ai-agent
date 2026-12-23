@@ -89,7 +89,7 @@ def test_unknown_rates_show_a_dash_and_measured_zero_shows_0_percent() -> None:
 
 # --- with a real database ---
 
-needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 
 
 @pytest.fixture

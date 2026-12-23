@@ -349,7 +349,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env python -m app.agent.hybrid --calibrate`                                   | Suggest MIN_SCORE and MIN_MARGIN                 |
 | `uv run --env-file .env python -m app.agent.injection_eval`                                       | Prompt injection eval                            |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
-| `uv run --env-file .env pytest -q tests/agent`                                                    | This project's tests                             |
+| `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
 
 The web page is the Agent page on http://localhost:5173 (start the whole app, root README).
 `AGENT_ROUTER=hybrid` in `.env` turns the router on for the web; the default is `agent`.
