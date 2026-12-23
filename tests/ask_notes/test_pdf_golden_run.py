@@ -174,6 +174,21 @@ def test_a_judge_failure_leaves_the_verdict_empty_but_keeps_the_answer(monkeypat
     assert (result.error, result.refused, result.faithful, result.relevant) == (False, False, None, None)
 
 
+@pytest.mark.parametrize("missing", ["ask", "judge"])
+def test_a_model_that_is_not_installed_stops_the_run(missing: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every question would fail the same way: saved, that would look like a score of 0."""
+    from app.core.model_call import ModelMissingError
+
+    def not_installed(*args: object, **kwargs: object) -> None:
+        raise ModelMissingError("The language model is not installed.")
+
+    monkeypatch.setattr(run, "ask", lambda *args, **kwargs: AskResult(answer="Return in four weeks.", refused=False, citations=[]))
+    monkeypatch.setattr(run, "chunks_seen", lambda ids: [])
+    monkeypatch.setattr(run, missing, not_installed)
+    with pytest.raises(ModelMissingError):
+        run.run_question(question(), "embed", "run-1", NAMES, None)
+
+
 class FakeConnection:
     """Stands in for the database: returns the rows it was given, and records the SQL it was asked."""
 

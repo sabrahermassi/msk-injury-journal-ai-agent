@@ -45,7 +45,7 @@ from app.core.database_guard import require_eval_database
 from app.core import query_log
 from app.core.db import connect
 from app.core.env import require_env
-from app.core.model_call import ModelUnavailableError
+from app.core.model_call import ModelMissingError, ModelUnavailableError
 from app.rag_evals.harness import new_run_id
 from app.rag_evals.judge import judge
 from app.rag_evals.metrics import CaseScore
@@ -196,6 +196,8 @@ def run_question(question: Question, embed_model: str, run_id: str, names: dict[
         failed = False
         try:
             result = ask(question.question, embed_model, None, K, USER)
+        except ModelMissingError:  # it would fail every question: a setup mistake, never a score
+            raise
         except ModelUnavailableError as error:  # one bad model reply must not stop the other 39 questions
             failed = True
             result = AskResult(answer="", citations=[], refused=False)
@@ -207,6 +209,8 @@ def run_question(question: Question, embed_model: str, run_id: str, names: dict[
         if not result.refused and not failed:
             try:
                 verdict = judge(question.question, chunks, result.answer, judge_model)
+            except ModelMissingError:
+                raise
             except ModelUnavailableError:
                 logger.warning("the judge model failed for %s", question.id)
         faithful = verdict.faithful if verdict else None
