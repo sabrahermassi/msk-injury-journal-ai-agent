@@ -5,7 +5,8 @@ right-handed"; the model proposes the rememberFact tool; the confirm gate asks t
 saves it. Each new question then recalls the closest few facts by meaning and puts them in the
 quoted memory message (never the system message: a fact is still data, not rules).
 
-The user lists facts with /facts and deletes one with /forget <id> in the chat. Facts are never logged.
+The user lists and deletes facts at the bottom of the Ask page, or with /facts and /forget <id> in the terminal chat.
+A fact's text is never logged.
 """
 
 import hashlib
@@ -83,4 +84,6 @@ def forget_fact(fact_id: int, user_id: str) -> bool:
     """Delete one of this user's facts. False if there is no such fact for this user."""
     with connect() as conn:
         deleted = conn.execute("DELETE FROM memory_facts WHERE id = %s AND user_id = %s", (fact_id, user_id)).rowcount
+    if deleted:
+        logger.info("fact %s deleted", fact_id)
     return deleted == 1

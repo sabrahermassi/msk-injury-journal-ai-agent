@@ -30,6 +30,7 @@ from app.agent.chat import LEFT_PENDING, NOT_SAVED
 from app.agent.memory import CANCELLED
 from app.agent.tools import ToolRegistry
 from app.agent.conversations import Conversations
+from app.agent.facts import Fact
 from app.agent.writes import STILL_RUNNING, WriteResult
 from app.core import llm, query_log
 from app.core.model_call import ModelUnavailableError
@@ -895,3 +896,22 @@ def test_a_delete_does_not_wait_for_a_busy_chat() -> None:
         worker.join(5)
         assert not worker.is_alive()
     assert conversation.memory.summary == ""
+
+
+def test_the_facts_route_lists_this_users_facts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(agent_router, "list_facts", lambda user_id: [Fact(4, "I am left-handed.")] if user_id == ONLY_USER else [])
+    assert client.get("/facts").json() == {"facts": [{"id": 4, "text": "I am left-handed."}]}
+
+
+def test_the_chats_forget_after_a_fact_is_deleted_and_not_after_a_404(monkeypatch: pytest.MonkeyPatch) -> None:
+    agent = FakeAgent()
+    use(monkeypatch, agent)
+    monkeypatch.setattr(agent_router, "forget_fact", lambda fact_id, user_id: fact_id == 4 and user_id == ONLY_USER)
+    chat = str(uuid.uuid4())
+    ask("I am left-handed", chat)
+    assert client.delete("/facts/5").status_code == 404
+    ask("Which hand?", chat)
+    response = client.delete("/facts/4")
+    assert response.status_code == 204 and response.content == b""
+    ask("Which hand?", chat)
+    assert len(agent.histories[1]) == 2 and agent.histories[2] == []

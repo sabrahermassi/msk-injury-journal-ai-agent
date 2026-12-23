@@ -1,12 +1,13 @@
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { agentClient } from "../src/agent/python-client.js";
 import { askNotesClient } from "../src/ask-notes/python-client.js";
 import { createApp } from "../src/app.js";
 import { documentsClient } from "../src/documents/python-client.js";
 import { journalClient } from "../src/journal/python-client.js";
 
 // The real clients and routes, with a fake Python behind fetch.
-const app = createApp({ journal: journalClient, askNotes: askNotesClient, documents: documentsClient });
+const app = createApp({ journal: journalClient, askNotes: askNotesClient, agent: agentClient, documents: documentsClient });
 const DOWN = "The journal is unavailable. Is the database running? Try again.";
 const FIELDS = { doc_date: null, doctor: null, clinic: null, diagnosis: null, medications: null, follow_ups: null, body_part: null, doc_type: null };
 
@@ -34,6 +35,8 @@ const ROUTES: [string, () => request.Test][] = [
   ["fixing a document", () => request(app).put("/api/documents/3/fields").send(FIELDS)],
   ["a document's file", () => request(app).get("/api/documents/3/file")],
   ["deleting a document", () => request(app).delete("/api/documents/3")],
+  ["the facts", () => request(app).get("/api/facts")],
+  ["deleting a fact", () => request(app).delete("/api/facts/4")],
 ];
 
 describe.each(ROUTES)("When Python fails on %s", (_name, call) => {

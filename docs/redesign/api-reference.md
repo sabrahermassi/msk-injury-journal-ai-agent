@@ -29,6 +29,8 @@ flowchart LR
 | --- | --- | --- |
 | `POST /api/agent/stream` | Ask the agent a question; the steps stream back | `POST /agent/stream` |
 | `POST /api/agent/confirm` | Confirm or cancel a write the agent proposed | `POST /agent/confirm` |
+| `GET /api/facts` | The facts the agent remembers | `GET /facts` |
+| `DELETE /api/facts/:id` | Delete a remembered fact for good | `DELETE /facts/{fact_id}` |
 | `POST /api/notes` | Save a new note | `POST /notes` |
 | `GET /api/notes/:id` | One full note, to show a citation | `GET /notes/{note_id}` |
 | `PUT /api/notes/:id/fields` | Correct a note's extracted fields | `PUT /notes/{note_id}/fields` |
@@ -123,6 +125,22 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | `504` | `{"error": "This may still have been saved. Check your journal before you try again."}` | A Confirm took longer than 180 s. Python may still finish it, and then it forgets the key: a second Confirm gets the `404` above although the note was saved. The page shows "Not sure", not "Failed", and hides Cancel, because the save may still finish. It stays "Not sure" if a second Confirm fails. This text is for a note. The API gets only the key, so the page uses its own text for a fact (not shown in the Journal: ask again, it is not saved twice) and for a query (it saves nothing: "Failed", ask again). A Cancel gets the general `504` text. |
 | `502` | `{"error": "The AI service sent something unexpected."}` | Python answered with another status or an unknown body. |
 | `502` | `{"error": "The AI service is not available."}` | Python can't be reached. |
+
+### `GET /api/facts`
+
+**Request:** none. **Success:** `200`, `{"facts": [{"id": 4, "text": "..."}]}`, oldest first, this user's only.
+
+**Errors:** `503` with Python's message when the database can't be reached. `502` `{"error": "The AI service is not available."}` when Python fails in another way or can't be reached.
+
+### `DELETE /api/facts/:id`
+
+**Request:** `id` in the path, a whole number of at least 1. No body.
+
+**What it does:** deletes the fact for good, so it is never recalled again. There is no undo. Then every open web chat forgets its memory, because it could still repeat the fact.
+
+**Success:** `204`, no body.
+
+**Errors:** `400` `{"error": "Invalid fact id."}`. `404` `{"error": "Fact not found."}` when there is no such fact for this user, or it is already deleted: no chat is cleared. `503` with Python's message when the database can't be reached. `502` `{"error": "Deleting this fact failed. Try again."}`.
 
 ### `POST /api/notes`
 
@@ -263,6 +281,8 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | --- | --- | --- | --- |
 | `POST /agent/stream` | as `/api/agent/stream` | `200`, the event stream, and the `X-Request-ID` header | TS API |
 | `POST /agent/confirm` | as `/api/agent/confirm` | `200`, the confirm result | TS API |
+| `GET /facts` | none | `200`, `{facts: [{id, text}]}` | TS API |
+| `DELETE /facts/{fact_id}` | none | `204`, no body | TS API |
 | `POST /notes` | as `/api/notes` | `200`, `{note_id, chunks, created}` | TS API |
 | `GET /notes/{note_id}` | none | `200`, the note | TS API |
 | `PUT /notes/{note_id}/fields` | as `/api/notes/:id/fields` | `200`, the note | TS API |
@@ -283,7 +303,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | Status | When |
 | --- | --- |
 | `400` | The `Content-Length` header is not a number. `POST /documents`: no file, or more than one (`bad_upload`). |
-| `404` | `GET /notes/{id}`, `PUT /notes/{id}/fields` or `DELETE /notes/{id}`: no such note for this user. `POST /agent/confirm`: no pending proposal with this key. |
+| `404` | `GET /notes/{id}`, `PUT /notes/{id}/fields` or `DELETE /notes/{id}`: no such note for this user. `DELETE /facts/{id}`: no such fact for this user. `POST /agent/confirm`: no pending proposal with this key. |
 | `413` | The body is larger than 1,000,000 bytes. A declared `Content-Length` over the limit is refused before the body is read. Without one, the body is read and counted until it goes over the limit. `POST /documents` is the exception: it allows about 10 MB and answers the coded `too_large` body in both cases. |
 | `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. `POST /documents` is the exception: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
 | `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). The database can't be reached (any endpoint, except the upload's `save_failed`). `POST /agent/confirm`: the write failed. `DELETE /documents/{document_id}`: the file could not be removed, so nothing was deleted. |
@@ -364,7 +384,7 @@ One list for the whole app. The page shows the `error` text as it is.
 | --- | --- | --- | --- |
 | `400` | TS API | The request is wrong: the body fails the schema, or an id is not a number. `issues` lists the problems. A body that is not valid JSON has no `issues`: `{"error": "The request is not valid JSON."}`. | Fix the input. A bug in the page if it comes from a normal click. |
 | `403` | TS API, Python | The request comes from a foreign website: its Host or Origin is not in the allowed list. Refused before the body is read. The TS API sends `{"error": ...}`, Python `{"detail": ...}`. | Open the app at `http://localhost:5173`, or add the address to `ALLOWED_HOSTS` or `ALLOWED_ORIGINS`. |
-| `404` | TS API, Python | The note, the document or the pending save does not exist for this user. | Reload, or ask again. |
+| `404` | TS API, Python | The note, the document, the fact or the pending save does not exist for this user. | Reload, or ask again. |
 | `413` | TS API, Python | A JSON body over the TS API's limit of 100 KB: `{"error": "The request is too large."}`. Python has its own limit of 1 MB, which a request through the TS API never reaches. | Send less. A PDF upload has its own 10 MB limit, with code `too_large`. |
 | `415`, `413`, `422`, `503`, `500` with a `code` | TS API, Python | A PDF upload was refused: `not_pdf`, `too_large`, `too_many_pages`, `no_text`, `empty`, `unreadable`, `fields_failed`, `model_down` or `save_failed`. The page chooses its text from the `code`. Table in the [PDF ingestion spec](pdf-ingestion-spec.md). | What the message says, for example upload a PDF with selectable text. |
 | `422` | Python | The body fails the Pydantic model. The TS API checks the same rules first. The page never sees a `422`: the TS API turns it into `502` (on the agent stream, into an `error` event). The one exception is a PDF upload: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with a `code`, passed through. | A bug in the schemas. The contract test (`api/tests/python-contract.test.ts`) compares the main schema properties, not every validator, so drift can go unseen. |
@@ -379,5 +399,5 @@ One list for the whole app. The page shows the `error` text as it is.
 
 - **The agent stream has no time limit on the TS API.** A question has a 90 s budget, but it runs inside Python, so it does not help when Python itself is stuck: the page then waits until Node's own limit.
 - **Some rare bad requests still get Express's HTML error page**, not `{"error": ...}`: for example a broken `%` code in the URL, or a body with an unknown `Content-Encoding`. The page never sends one.
-- **Some of Python's status codes are lost on the TS routes.** A `503` is passed on with its message, except on a PDF upload, where only a refusal with a `code` is. Confirm, the note routes and the document routes also pass on a `404`. Any other Python error becomes `502`.
+- **Some of Python's status codes are lost on the TS routes.** A `503` is passed on with its message, except on a PDF upload, where only a refusal with a `code` is. Confirm, the note routes, the document routes and a fact's delete also pass on a `404`. Any other Python error becomes `502`.
 - **The `X-Request-ID` header stops at the TS API.** Python sends it on the agent stream, but the TS API does not pass it to the page, so a user can't quote it.

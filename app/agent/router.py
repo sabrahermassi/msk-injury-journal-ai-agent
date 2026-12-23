@@ -6,6 +6,8 @@ POST /agent/stream   ask a question. Server-Sent Events, one per step as it happ
                          emergency comes first when the question has a medical emergency word: the warning
                          the page shows above the answer.
 POST /agent/confirm  Confirm or Cancel a write the agent proposed, by its idempotency key.
+GET /facts           the facts this user asked the agent to remember.
+DELETE /facts/{id}   delete one for good.
 
 Each question gets one query log row (feature "agent", ids and numbers only). Its id goes back in the
 X-Request-ID header, so a bad answer can be traced to its row.
@@ -43,6 +45,7 @@ from app.agent.agent import (
 )
 from app.agent.chat import LEFT_PENDING, NOT_RUN, NOT_SAVED, recall
 from app.agent.conversations import Conversation, Conversations, Proposal
+from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.hybrid import run_hybrid
 from app.agent.memory import CANCELLED, for_memory
 from app.agent.tools import collecting_citations, default_registry
@@ -125,6 +128,10 @@ class ConfirmResult(BaseModel):
     message: str
     outcome: Literal["ran", "replayed", "still_running", "cancelled", "left_pending", "refused"]
     details: str | None = None  # a confirmed query: the SQL and the rows, folded under the message
+
+
+class FactList(BaseModel):
+    facts: list[Fact]
 
 
 def for_trace(event: Event) -> Event:
@@ -339,3 +346,16 @@ def finish(conversation: Conversation, key: str, proposal: Proposal, message: st
             kept = CANCELLED if outcome == "cancelled" else f"{message}\n{details}" if details else message
             conversation.memory.add(proposal.question, kept)
     return ConfirmResult(message=message, outcome=outcome, details=details)
+
+
+@router.get("/facts")
+def list_facts_endpoint() -> FactList:
+    return FactList(facts=list_facts(ONLY_USER))
+
+
+@router.delete("/facts/{fact_id}", status_code=204)
+def forget_fact_endpoint(fact_id: int) -> None:
+    """Delete a fact for good. 404 if it isn't yours. The chats forget too: one could still repeat it."""
+    if not forget_fact(fact_id, ONLY_USER):
+        raise HTTPException(status_code=404, detail="Fact not found.")
+    forget_chats()

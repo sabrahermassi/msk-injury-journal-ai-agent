@@ -1,0 +1,111 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The API is answered here with made-up data: no Python, no database, no model.
+const note = (id: number) => ({ id, text: `Made-up note ${id}.`, body_part: "knee", severity: 3, note_date: `2024-03-0${id}`, score: null });
+const pdf = (id: number) => ({
+  id, title: `made-up-${id}.pdf`, page_count: 1, doc_date: `2024-03-0${id}`, doctor: null, clinic: null, diagnosis: null,
+  medications: null, follow_ups: null, body_part: "knee", doc_type: "report",
+});
+
+async function answerEverything(page: Page) {
+  await page.route("**/api/**", (route) => route.abort());
+  await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [] } }));
+  await page.route("**/api/journal/body-parts", (route) => route.fulfill({ json: ["knee"] }));
+  await page.route("**/api/journal/timeline", (route) => route.fulfill({ json: [] }));
+}
+
+test("a PDF is deleted only after the second click, and stays when the delete fails", async ({ page }) => {
+  await answerEverything(page);
+  await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [pdf(2), pdf(1)] } }));
+  const refusal = "This PDF was not deleted, because its file could not be removed. Try again.";
+  let calls = 0;
+  await page.route("**/api/documents/2", (route) => {
+    calls += 1;
+    return calls === 1 ? route.fulfill({ status: 503, json: { error: refusal } }) : route.fulfill({ status: 204 });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Documents", exact: true }).click();
+
+  await page.getByRole("button", { name: "Delete this PDF" }).first().dblclick(); // a double click never confirms
+  await expect(page.getByText("Delete this PDF? You can't undo this.")).toBeVisible();
+  expect(calls).toBe(0);
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByRole("alert")).toHaveText(refusal);
+  await expect(page.getByText("made-up-2.pdf")).toBeVisible();
+
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByText("made-up-2.pdf")).toHaveCount(0);
+  await expect(page.getByText("made-up-1.pdf")).toBeVisible();
+});
+
+test("a deleted note leaves the results, and the chart loads again", async ({ page }) => {
+  await answerEverything(page);
+  let charts = 0;
+  await page.route("**/api/journal/timeline", (route) => {
+    charts += 1;
+    return route.fulfill({ json: [] });
+  });
+  await page.route("**/api/journal", (route) => route.fulfill({ json: [note(2), note(1)] }));
+  await page.route("**/api/notes/2", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } })); // already gone
+  await page.goto("/");
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await page.locator(".filters select").selectOption("knee");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Delete this note" }).first().click();
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  const before = charts;
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.locator(".results .note-text")).toHaveText(["Made-up note 1."]);
+  await expect.poll(() => charts).toBeGreaterThan(before);
+});
+
+test("the remembered facts load when opened, again after a new one is confirmed, and can be deleted", async ({ page }) => {
+  await answerEverything(page);
+  let facts: { id: number; text: string }[] = [];
+  let loads = 0;
+  await page.route("**/api/facts", (route) => {
+    loads += 1;
+    return route.fulfill({ json: { facts } });
+  });
+  await page.route("**/api/facts/4", (route) => {
+    facts = [];
+    return route.fulfill({ status: 204 });
+  });
+  const done = {
+    type: "done", answer: "", stop_reason: "needs_confirmation", model_calls: 1, seconds: 1, citations: [],
+    pending: { key: "22222222-2222-4222-8222-222222222222", tool: "rememberFact", arguments: {}, card: { title: "Remember this?", text: "I am left-handed.", action: "Remember" } },
+  };
+  await page.route("**/api/agent/stream", (route) => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(done)}\n\n` }));
+  await page.route("**/api/agent/confirm", (route) => {
+    facts = [{ id: 4, text: "I am left-handed." }];
+    return route.fulfill({ json: { message: "Remembered.", outcome: "ran" } });
+  });
+  await page.goto("/");
+  expect(loads).toBe(0);
+  await page.getByText("What the agent remembers").click();
+  await expect(page.getByText("Nothing yet.")).toBeVisible();
+
+  await page.getByPlaceholder(/Ask about/).fill("Remember that I am left-handed");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.getByRole("button", { name: "Remember", exact: true }).click();
+  await expect(page.locator(".fact-text")).toHaveText(["I am left-handed."]);
+
+  await page.getByRole("button", { name: "Delete this fact" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByText("Nothing yet.")).toBeVisible();
+});
+
+test("opening a quote of a deleted note says it was not found", async ({ page }) => {
+  await answerEverything(page);
+  const done = {
+    type: "done", answer: "Your knee was sore.", stop_reason: "answered", model_calls: 1, seconds: 1, pending: null,
+    citations: [{ note_id: 3, chunk_id: 1, start: 0, end: 4, quote: "knee sore" }],
+  };
+  await page.route("**/api/agent/stream", (route) => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(done)}\n\n` }));
+  await page.route("**/api/notes/3", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } }));
+  await page.goto("/");
+  await page.getByPlaceholder(/Ask about/).fill("How was my knee?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.locator("button.cite").click();
+  await expect(page.getByRole("alert")).toHaveText("This note was not found. It may have been deleted.");
+});

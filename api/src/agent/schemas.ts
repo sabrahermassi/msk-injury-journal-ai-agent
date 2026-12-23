@@ -26,6 +26,10 @@ export const ConfirmResult = z.object({
 });
 export type ConfirmResult = z.infer<typeof ConfirmResult>;
 
+// The facts the user asked the agent to remember.
+export const FactList = z.object({ facts: z.array(z.object({ id: z.number().int().min(1), text: z.string() })) });
+export type FactList = z.infer<typeof FactList>;
+
 const seconds = z.number().min(0);
 const args = z.record(z.string(), z.unknown());
 

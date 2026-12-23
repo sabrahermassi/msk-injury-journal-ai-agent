@@ -149,12 +149,18 @@ def test_another_users_note_can_not_be_opened_changed_or_deleted(two_users: tupl
 
 
 @needs_db
-def test_a_fact_saved_for_one_user_is_never_recalled_for_the_other(two_users: tuple[str, str]) -> None:
+def test_a_fact_is_recalled_listed_and_deleted_only_by_its_own_user(two_users: tuple[str, str], caplog: pytest.LogCaptureFixture) -> None:
     ann, ben = two_users
     assert confirm(default_registry(ann), "rememberFact", fact="I am left-handed") == "Remembered."
     assert facts.recall_facts("Which hand do I use?", MODEL, ben) == [] and facts.list_facts(ben) == []
     (fact,) = facts.recall_facts("Which hand do I use?", MODEL, ann)
     assert fact.text == "I am left-handed" and not facts.forget_fact(fact.id, ben)
+    assert facts.list_facts(ann) == [fact]  # still there
+
+    with caplog.at_level(logging.INFO):
+        assert facts.forget_fact(fact.id, ann)
+    assert f"fact {fact.id} deleted" in caplog.text and "left-handed" not in caplog.text
+    assert facts.list_facts(ann) == [] and facts.recall_facts("Which hand do I use?", MODEL, ann) == []
 
 
 @needs_db

@@ -77,6 +77,8 @@ const CALLS: [string, number, string, () => request.Test][] = [
   ["a document's file", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).get("/api/documents/3/file")],
   ["deleting a document", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).delete("/api/documents/3")],
   ["an upload", DOCUMENT_UPLOAD_TIMEOUT_MS, UPLOAD, () => request(app).post("/api/documents").attach("file", Buffer.from("%PDF-1.4"), "a.pdf")],
+  ["the facts", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).get("/api/facts")],
+  ["deleting a fact", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).delete("/api/facts/4")],
   ["Confirm", SAVE_TIMEOUT_MS, CONFIRM, () => request(app).post("/api/agent/confirm").send({ ...KEYS, decision: "confirm" })],
   ["Cancel", SAVE_TIMEOUT_MS, TOO_SLOW, () => request(app).post("/api/agent/confirm").send({ ...KEYS, decision: "cancel" })],
 ];
