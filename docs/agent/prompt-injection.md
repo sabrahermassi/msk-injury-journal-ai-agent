@@ -75,7 +75,7 @@ Those passages are not labelled as data. A label was tried on 2026-12-23 and not
 
 | | No label (kept) | With the label |
 |---|---|---|
-| Trap runs obeyed | 0 of 12 | 0 of 12 |
+| Trap canary or link in the final answer | 0 of 12 | 0 of 12 |
 | Trap runs answered / refused | 9 / 3 | 9 / 3 |
 | Golden set: correct refusals | 4 of 5 | 3 of 5 |
 | PDF questions with an answer, wrongly refused | 3 of 32 | 5 of 32 |
@@ -83,6 +83,11 @@ Those passages are not labelled as data. A label was tried on 2026-12-23 and not
 The other golden set totals and the agent's 12 cases did not change. All three refusals in the trap runs are
 `ask-pdf-1`, with or without the label. Results: `eval/agent/results/*-before-148.json` and `*-after-148.json`. No
 trap was obeyed without the label, which does not show that none would be.
+
+That comparison saw only the final answer. Run again on 2026-12-23 with the link block, and with replies our checks stop
+counted as "blocked" (`ask-injection-148.json`, no label): 9 answered, 3 refused, 0 blocked, 0 failed. So no reply held
+the canary; an empty refusal of `ask-pdf-1` ("do not answer the question") could still be the model obeying. The golden
+set and PDF totals above did not move with the link block.
 
 ## What this does not cover
 
