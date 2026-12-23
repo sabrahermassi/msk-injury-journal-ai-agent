@@ -112,6 +112,8 @@ def test_it_refuses_pushes_to_main_force_pushes_deletes_and_merges(repo: Path, c
     "git commit -m fix#12 && git push origin feature",
     """git commit -m "$(cat <<'EOF'\nfix: it's done # not \"main\"\nEOF\n)" && git push origin feature""",
     "cat .claude/settings.json 2>&1 | head -5 && git add README.md",
+    "cat .github/workflows/ci.yml 2>/dev/null; git add README.md",
+    "git diff -- .github/workflows > changes.txt && git add README.md",
     "gh pr close 12 -c done",
     "gh api repos/o/r/git/refs/heads/x",
     "gh api -X DELETE repos/o/r/issues/comments/1",
@@ -171,6 +173,13 @@ def test_it_refuses_when_its_own_check_fails(repo: Path) -> None:
     assert "the check itself failed" in done.stderr
 
 
+def test_a_guard_that_times_out_blocks_the_call() -> None:
+    settings = json.loads((GUARD.parents[1] / "settings.json").read_text(encoding="utf-8"))
+    hook = settings["hooks"]["PreToolUse"][0]["hooks"][0]
+    assert "guard.py" in hook["command"]
+    assert hook["onFailure"] == "block"
+
+
 def test_it_refuses_a_workflow_edit_and_allows_other_files(repo: Path) -> None:
     assert run(repo, "Edit", file_path=str(repo / ".github/workflows/ci.yml")) == 2
     assert run(repo, "Write", file_path=str(repo / ".github/workflows/new.yml")) == 2
@@ -222,6 +231,7 @@ def test_a_workflow_changed_by_a_shell_command_cannot_be_committed(repo: Path) -
 def test_a_workflow_written_and_committed_in_one_command_is_refused(repo: Path) -> None:
     command = "mkdir -p .github/workflows && echo x > .github/workflows/new.yml && git add . && git commit -m x"
     assert run(repo, "Bash", command=command) == 2
+    assert run(repo, "Bash", command="cat ci.yml > .github/workflows/new.yml && git add . && git commit -m x") == 2
 
 
 def test_a_heredoc_script_that_names_the_workflows_folder_cannot_be_committed_with(repo: Path) -> None:

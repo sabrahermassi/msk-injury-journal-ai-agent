@@ -18,7 +18,7 @@ import sys
 PROTECTED = re.compile(r"\.github/workflows|\.claude/hooks|\.claude/settings[^/\s]*\.json")  # what a command or a path names
 PROTECTED_FILES = [":(top)" + path for path in (".github/workflows", ".claude/hooks", ".claude/settings*.json")]  # the same, for git
 PROTECTED_NAMES = ".github/workflows/, .claude/hooks/ or .claude/settings*.json"
-FORCE = {"-f", "--force", "--force-if-includes", "--mirror", "--all"}
+FORCE = {"-f", "--force", "--force-with-lease", "--force-if-includes", "--mirror", "--all"}
 DELETE = {"-d", "--delete"}
 PUSH_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec"}  # push options whose value is the next word
 READERS = {"cat", "ls", "head", "tail", "grep", "rg", "wc"}
@@ -31,7 +31,7 @@ SCRIPT = re.compile(r"\b(python[\d.]*|bash|sh|zsh|node|ruby|perl)\b")  # program
 
 
 def git(cwd, *args):
-    done = subprocess.run(["git", *args], cwd=cwd or None, capture_output=True, text=True, timeout=5)
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=5)
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
@@ -113,7 +113,7 @@ def push_refusal(args, branch):
                 next(left, None)
         else:
             names.append(arg)
-    if flags & FORCE or "--force-with-lease" in flags:
+    if flags & FORCE:
         return "a force push, or a push of every branch"
     if flags & DELETE:
         return "deleting a remote branch"
@@ -156,9 +156,9 @@ def move(folders, path):
 
 
 def only_reads(words):
-    """True for a command such as `git diff` or `cat` that writes no file."""
+    """True for a command such as `git diff` or `cat` that does not write to a protected file."""
     reads = words[0] in READERS or (words[0] == "git" and words[1:2] and words[1] in GIT_READERS)
-    return bool(reads) and not any(">" in word for word in words)
+    return bool(reads) and not any(before == ">" and PROTECTED.search(word) for before, word in zip(words, words[1:]))
 
 
 def bash_refusal(command, cwd):
