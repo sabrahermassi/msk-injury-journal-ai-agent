@@ -58,7 +58,7 @@ flowchart LR
 - **Check quotes**: plain code checks that every quote really appears in its chunk, and that the answer doesn't
   mix in facts from a passage it didn't quote: 2 or more of its words found in an unquoted passage and not in a
   quoted one, the question or a quoted note's date (compared by stem, so "walked" matches "walking"). It also refuses a link
-  the user did not type (`passed_on_links`). Any of these problems gets one retry with the reason, then the app refuses. Fix list #27: "How is my knee?" said "your knee
+  the user did not type (`passed_on_links`); typing a site name such as `example.com` allows any link on that site. Any of these problems gets one retry with the reason, then the app refuses. Fix list #27: "How is my knee?" said "your knee
   is fine" from an April note and added a blister from an October note, quoting only April. Words in no passage
   are the model's own wording and pass: demanding every word be in a quote refused 11 of 20 test questions.
 - **Dates**: each passage starts with its note's date, and the prompt says the newest date wins when notes

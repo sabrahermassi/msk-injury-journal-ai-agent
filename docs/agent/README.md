@@ -70,7 +70,7 @@ flowchart TB
   question skips the model (**Search or ask**: searchNotes or askNotes, run directly). Anything unsure goes to the model.
 - **Model**: picks one tool or answers. Our code runs the tool and sends back the result.
 - **Limits**: at most 6 model calls plus 2 repair calls, no new model call after 90 s (on the web page a
-  running call is stopped too; in the terminal and the evals it can finish later), 30 s per tool, at most 3 tool calls per reply (the rest go back as errors), a
+  running call is stopped too, once the model has sent its first words; in the terminal and the evals it can finish later), 30 s per tool, at most 3 tool calls per reply (the rest go back as errors), a
   tool call that already succeeded is not run again, and a tool error becomes a result the model can read
   instead of a crash.
 - **Empty replies**: qwen2.5:3b sometimes sends back no text and no tool call. For a question about your
@@ -133,8 +133,9 @@ flowchart TB
   questions per route. A direct route needs a searchNotes or askNotes example as the best match, a score
   of at least `MIN_SCORE = 0.65`, and a lead of `MIN_MARGIN = 0.03` over any other route.
 - **Otherwise the agent**, as before. askDatabase is never direct: only a model can write SQL. If the
-  embedding or the tool fails, the agent answers, except when the database can't be reached or a model is not installed: then the run
-  ends with a clear message. For a direct searchNotes, code sets the arguments
+  embedding or the tool fails, the agent answers (a missing embedding model during routing included). The exception
+  is a tool that fails because the database can't be reached or a model is not installed: then the run ends with a
+  clear message. For a direct searchNotes, code sets the arguments
   (body part and minimum severity from the question).
 - **Thresholds come from calibration** on the examples only (leave-one-out,
   `python -m app.agent.hybrid --calibrate`): the setting with the most right routes and 0 wrong.
@@ -292,8 +293,9 @@ model writes is blocked by the check, but a direct searchNotes route shows a not
 - **Exactly once has one gap.** If the save works but recording "done" fails, the claim stays
   "running". After 5 minutes (`STALE_AFTER_SECONDS`) the same key can be claimed again and the save can
   run twice. The web page removes the proposal after a successful save, so this needs a manual retry.
-- **The 90 s budget stops a model call only when the answer streams** (the web page). In the terminal chat and
-  the evals it is checked before each call, so a run can end a little later. A running tool can add up to 30 s.
+- **The 90 s budget stops a model call only when the answer streams** (the web page), and only once the model has sent
+  its first words: waiting for them can pass 90 s. In the terminal chat and the evals it is checked before each call,
+  so a run can end a little later. A running tool can add up to 30 s.
 - **A tool call that timed out can run again** with the same arguments: only successful results are kept
   for repeats.
 - **Direct routes skip the answer check** (see How it works).

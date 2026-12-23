@@ -148,7 +148,7 @@ flowchart LR
 | `docker-compose.yml`         | Runs Postgres 17 with pgvector, data kept in a volume         |
 | `app/core/db.py`             | `connect()`: opens a connection and registers the vector type |
 | `app/ask_notes/schema.sql`   | The tables, rules and indexes                                 |
-| `app/ask_notes/setup_db.py`  | Runs the six SQL files and creates the reader and writer users; safe to run again |
+| `app/ask_notes/setup_db.py`  | Runs the six SQL files; creates the reader user if `READER_DATABASE_URL` is set and the writer user only if `ADMIN_DATABASE_URL` is set (not by default); safe to run again |
 | `tests/ask_notes/test_db.py` | Tests on a real database, rolled back after each              |
 
 | Test                               | Checks                           |
