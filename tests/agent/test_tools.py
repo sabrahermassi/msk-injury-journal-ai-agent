@@ -5,7 +5,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.agent import tools
 from app.agent.tools import (
-    ADD_NOTE,
+    AddNoteArgs,
     CALCULATOR,
     NeedsConfirmationError,
     Tool,
@@ -18,11 +18,11 @@ from app.ask_notes.ingest import IngestResult
 
 def test_default_registry_has_the_seven_tools() -> None:
     names = ["addNote", "askDatabase", "askNotes", "askUser", "calculator", "rememberFact", "searchNotes"]
-    assert default_registry().names() == names
+    assert default_registry("test-user").names() == names
 
 
 def test_schema_is_in_the_format_ollama_expects() -> None:
-    (schema,) = [s for s in default_registry().schemas() if s["function"]["name"] == "calculator"]
+    (schema,) = [s for s in default_registry("test-user").schemas() if s["function"]["name"] == "calculator"]
     assert schema["type"] == "function"
     function = schema["function"]
     assert function["name"] == "calculator"
@@ -47,28 +47,28 @@ def test_schema_is_in_the_format_ollama_expects() -> None:
     ],
 )
 def test_calculator_does_exact_arithmetic(a: float, op: str, b: float, expected: str) -> None:
-    assert default_registry().run("calculator", {"a": a, "op": op, "b": b}) == expected
+    assert default_registry("test-user").run("calculator", {"a": a, "op": op, "b": b}) == expected
 
 
 def test_numbers_sent_as_text_are_converted() -> None:
     # small models often send "6" instead of 6; Pydantic converts it
-    assert default_registry().run("calculator", {"a": "6", "op": "+", "b": "2"}) == "8"
+    assert default_registry("test-user").run("calculator", {"a": "6", "op": "+", "b": "2"}) == "8"
 
 
 def test_divide_by_zero_is_a_clear_error() -> None:
     with pytest.raises(ValueError, match="divide by zero"):
-        default_registry().run("calculator", {"a": 1, "op": "/", "b": 0})
+        default_registry("test-user").run("calculator", {"a": 1, "op": "/", "b": 0})
 
 
 @pytest.mark.parametrize("bad_number", ["inf", "-inf", "nan", float("inf"), float("nan")])
 def test_non_finite_numbers_are_rejected(bad_number: object) -> None:
     with pytest.raises(ValidationError):
-        default_registry().run("calculator", {"a": bad_number, "op": "+", "b": 1})
+        default_registry("test-user").run("calculator", {"a": bad_number, "op": "+", "b": 1})
 
 
 def test_overflow_is_a_clear_error_not_inf() -> None:
     with pytest.raises(ValueError, match="too large"):
-        default_registry().run("calculator", {"a": 1e308, "op": "*", "b": 10})
+        default_registry("test-user").run("calculator", {"a": 1e308, "op": "*", "b": 10})
 
 
 @pytest.mark.parametrize(
@@ -82,16 +82,16 @@ def test_overflow_is_a_clear_error_not_inf() -> None:
 )
 def test_bad_arguments_are_rejected_before_the_tool_runs(bad_args: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
-        default_registry().run("calculator", bad_args)
+        default_registry("test-user").run("calculator", bad_args)
 
 
 def test_unknown_tool_names_the_available_tools() -> None:
     with pytest.raises(UnknownToolError, match="calculator"):
-        default_registry().run("delete_everything", {})
+        default_registry("test-user").run("delete_everything", {})
 
 
 def test_the_same_name_cannot_be_registered_twice() -> None:
-    registry = ToolRegistry()
+    registry = ToolRegistry("test-user")
     registry.register(CALCULATOR)
     with pytest.raises(ValueError, match="already registered"):
         registry.register(CALCULATOR)
@@ -101,14 +101,14 @@ def test_any_tool_can_be_registered() -> None:
     class EchoArgs(BaseModel):
         text: str
 
-    registry = ToolRegistry()
+    registry = ToolRegistry("test-user")
     registry.register(Tool("echo", "Repeat the text.", EchoArgs, lambda args: args.text))
     assert registry.run("echo", {"text": "hi"}) == "hi"
     assert CALCULATOR.writes is False
 
 
 def test_only_add_note_and_remember_fact_write() -> None:
-    registry = default_registry()
+    registry = default_registry("test-user")
     assert [name for name in registry.names() if registry.get(name).writes] == ["addNote", "rememberFact"]
 
 
@@ -116,15 +116,15 @@ def test_run_refuses_a_tool_that_writes(monkeypatch: pytest.MonkeyPatch) -> None
     saved: list[str] = []
     monkeypatch.setattr(tools, "ingest_note", lambda text, model: saved.append(text))
     with pytest.raises(NeedsConfirmationError):
-        default_registry().run("addNote", {"text": "My knee hurts."})
+        default_registry("test-user").run("addNote", {"text": "My knee hurts."})
     assert saved == []  # refused before anything ran
 
 
 def test_check_validates_without_running() -> None:
-    assert default_registry().check("addNote", {"text": "My knee hurts."}) == ADD_NOTE.args_model(text="My knee hurts.")
+    assert default_registry("test-user").check("addNote", {"text": "My knee hurts."}) == AddNoteArgs(text="My knee hurts.")
     for bad in ({"text": ""}, {"text": "   "}, {"text": "a\x00b"}, {"text": "x" * 20_001}, {"text": "ok", "extra": 1}):
         with pytest.raises(ValidationError):
-            default_registry().check("addNote", bad)
+            default_registry("test-user").check("addNote", bad)
 
 
 @pytest.mark.parametrize(
@@ -140,20 +140,20 @@ def test_add_note_saves_with_ingest_after_confirmation(
 ) -> None:
     calls: list[tuple[str, str]] = []
 
-    def fake_ingest(text: str, embed_model: str) -> IngestResult:
+    def fake_ingest(text: str, embed_model: str, user_id: str) -> IngestResult:
         calls.append((text, embed_model))
         return IngestResult(note_id=42, chunks=chunks, created=created)
 
     monkeypatch.setattr(tools, "ingest_note", fake_ingest)
     monkeypatch.setenv("EMBED_MODEL", "nomic-embed-text")
-    assert default_registry().run_confirmed("addNote", {"text": "My knee hurts."}) == expected
+    assert default_registry("test-user").run_confirmed("addNote", {"text": "My knee hurts."}) == expected
     assert calls == [("My knee hurts.", "nomic-embed-text")]
 
 
 def test_remember_fact_checks_its_argument() -> None:
     for bad in ({"fact": ""}, {"fact": "  "}, {"fact": "x" * 301}, {"fact": "a\x00b"}, {"text": "I am right-handed."}):
         with pytest.raises(ValidationError):
-            default_registry().check("rememberFact", bad)
+            default_registry("test-user").check("rememberFact", bad)
 
 
 @pytest.mark.parametrize(
@@ -162,15 +162,15 @@ def test_remember_fact_checks_its_argument() -> None:
 def test_remember_fact_saves_after_confirmation(monkeypatch: pytest.MonkeyPatch, created: bool, expected: str) -> None:
     calls: list[tuple[str, str]] = []
 
-    def fake_save(fact: str, embed_model: str) -> tuple[int, bool]:
+    def fake_save(fact: str, embed_model: str, user_id: str) -> tuple[int, bool]:
         calls.append((fact, embed_model))
         return 7, created
 
     monkeypatch.setattr(tools, "save_fact", fake_save)
     monkeypatch.setenv("EMBED_MODEL", "nomic-embed-text")
     with pytest.raises(NeedsConfirmationError):
-        default_registry().run("rememberFact", {"fact": "I am right-handed."})
-    assert default_registry().run_confirmed("rememberFact", {"fact": "I am right-handed."}) == expected
+        default_registry("test-user").run("rememberFact", {"fact": "I am right-handed."})
+    assert default_registry("test-user").run_confirmed("rememberFact", {"fact": "I am right-handed."}) == expected
     assert calls == [("I am right-handed.", "nomic-embed-text")]
 
 
@@ -183,7 +183,7 @@ def test_a_confirmed_query_gives_a_plain_answer_and_details(monkeypatch: pytest.
     sql = "SELECT count(*) FROM journal WHERE body_part ILIKE '%knee%'"
     monkeypatch.setattr(tools, "run_query", lambda query: QueryResult(query, ["count"], [(4,)], False))
     request = PendingWrite("askDatabase", {"sql": sql, "confidence": "low"}, "k", writes=False)
-    assert confirm_write(request) == WriteResult("4 notes about knee.", "ran", f"SQL: {sql}\n1 row:\ncount\n4")
+    assert confirm_write(request, default_registry("test-user")) == WriteResult("4 notes about knee.", "ran", f"SQL: {sql}\n1 row:\ncount\n4")
 
 
 def test_ask_database_description_has_examples_that_are_not_golden_questions() -> None:

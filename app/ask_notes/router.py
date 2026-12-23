@@ -13,6 +13,7 @@ from app.ask_notes.ingest import (
 )
 from app.core.env import require_env
 from app.core.request_limits import StrictRequest
+from app.core.users import ONLY_USER
 
 # Project 2 endpoints. app/api.py plugs this router into the one FastAPI app.
 # Project 4.1 adds PUT /notes/{id}/fields: the Journal corrects the fields the model extracted.
@@ -56,13 +57,13 @@ class NoteFieldsRequest(StrictRequest):
 @router.post("/notes")
 def save_note_endpoint(request: NoteRequest) -> IngestResult:
     """Save a note: extract its fields, chunk it, embed the chunks. Saving it again changes nothing."""
-    return ingest_note(request.text, require_env("EMBED_MODEL"))
+    return ingest_note(request.text, require_env("EMBED_MODEL"), ONLY_USER)
 
 
 @router.get("/notes/{note_id}")
 def get_note_endpoint(note_id: int) -> Note:
     """One full note, so the page can show a citation in context and highlight the quote."""
-    note = get_note(note_id)
+    note = get_note(note_id, ONLY_USER)
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")
     return note
@@ -71,7 +72,7 @@ def get_note_endpoint(note_id: int) -> Note:
 @router.put("/notes/{note_id}/fields")
 def fix_fields_endpoint(note_id: int, request: NoteFieldsRequest) -> Note:
     """Correct a note's extracted fields (Journal: confirm or fix after saving). 404 if it isn't yours."""
-    note = fix_fields(note_id, NoteFields(**request.model_dump()))
+    note = fix_fields(note_id, NoteFields(**request.model_dump()), ONLY_USER)
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")
     return note

@@ -172,4 +172,4 @@ def test_the_scan_sees_the_evals_we_know() -> None:
 
 def test_the_injection_eval_fakes_every_tool_that_reads_the_notes() -> None:
     """The others only calculate, ask the user, or propose a write that nobody confirms."""
-    assert set(default_registry().names()) - set(READ_TOOLS) == {"calculator", "addNote", "rememberFact", "askUser"}
+    assert set(default_registry("test-user").names()) - set(READ_TOOLS) == {"calculator", "addNote", "rememberFact", "askUser"}

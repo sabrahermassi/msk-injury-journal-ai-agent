@@ -1,4 +1,4 @@
-"""Project 4 step 7: run a write the user confirmed, exactly once per idempotency key.
+"""Project 4: run a write the user confirmed, exactly once per idempotency key.
 
 The agent never writes. It stops with a PendingWrite that carries a key made by our code. When the
 user says yes, confirm_write runs it. The same key sent again (a double click, a retry after a
@@ -23,7 +23,7 @@ from typing import Literal
 
 from app.agent.agent import PendingWrite
 from app.agent.database import UnsafeQueryError
-from app.agent.tools import ToolRegistry, default_registry
+from app.agent.tools import ToolRegistry
 from app.core.db import connect
 
 logger = logging.getLogger(__name__)
@@ -84,14 +84,14 @@ def earlier_result(pending: PendingWrite, user_id: str, args_hash: str) -> Write
     return WriteResult(STILL_RUNNING, "still_running")
 
 
-def confirm_write(pending: PendingWrite, registry: ToolRegistry | None = None, user_id: str = "demo") -> WriteResult:
-    """Run the confirmed write once per key. Raises the tool's error if the write fails."""
-    registry = registry or default_registry()
+def confirm_write(pending: PendingWrite, registry: ToolRegistry) -> WriteResult:
+    """Run the confirmed write once per key, for the registry's user. Raises the tool's error if the write fails."""
+    user_id = registry.user_id
     tool = registry.get(pending.tool)
     if not tool.writes:
         if tool.confirm_if is None:
             raise ValueError(f"{pending.tool} does not write; it needs no confirmation")
-        # A read the user OKed (askDatabase, step 9): running it twice changes nothing, so no key is needed.
+        # A read the user OKed (askDatabase): running it twice changes nothing, so no key is needed.
         try:
             if tool.confirmed is not None:
                 message, details = tool.confirmed(registry.check(pending.tool, pending.arguments))

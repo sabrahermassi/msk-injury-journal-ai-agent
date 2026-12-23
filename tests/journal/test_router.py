@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import app
+from app.core.users import ONLY_USER
 from app.journal.notes import JournalNote, TimelinePoint
 from app.semantic_search.search import SearchFilters
 
@@ -19,7 +20,8 @@ NOTE = JournalNote(id=5, text="knee pain after running", body_part="knee", sever
 def calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     received: list[dict[str, Any]] = []
 
-    def fake(filters: SearchFilters | None, query: str | None, embed_model: str | None) -> list[JournalNote]:
+    def fake(user_id: str, filters: SearchFilters | None, query: str | None, embed_model: str | None) -> list[JournalNote]:
+        assert user_id == ONLY_USER
         received.append({"filters": filters, "query": query, "embed_model": embed_model})
         return [NOTE]
 
@@ -63,7 +65,7 @@ def test_bad_requests_are_rejected_before_the_database(body: dict[str, Any], cal
 
 
 def test_body_parts(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.journal.router.body_parts", lambda: ["ankle", "knee"])
+    monkeypatch.setattr("app.journal.router.body_parts", lambda user_id: ["ankle", "knee"] if user_id == ONLY_USER else [])
     assert client.get("/journal/body-parts").json() == ["ankle", "knee"]
 
 
@@ -74,6 +76,6 @@ def test_project_1_search_endpoints_are_gone(method: str, path: str) -> None:
 
 def test_timeline(monkeypatch: pytest.MonkeyPatch) -> None:
     point = TimelinePoint(note_id=5, note_date=date(2026, 3, 3), body_part="knee", severity=4)
-    monkeypatch.setattr("app.journal.router.timeline", lambda: [point])
+    monkeypatch.setattr("app.journal.router.timeline", lambda user_id: [point] if user_id == ONLY_USER else [])
     assert client.get("/journal/timeline").json() == [
         {"note_id": 5, "note_date": "2026-03-03", "body_part": "knee", "severity": 4}]

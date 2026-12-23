@@ -1,4 +1,4 @@
-"""Project 4 step 8: the agent's web endpoints, for the Trace UI.
+"""Project 4: the agent's web endpoints, for the Trace UI.
 
 POST /agent/stream   ask a question. Server-Sent Events, one per step as it happens:
                          model_call, tool, then done (or error). Project 4.1: text events carry the
@@ -12,7 +12,7 @@ X-Request-ID header, so a bad answer can be traced to its row.
 
 The proposed write stays on the server (conversations.py). Confirm sends only the key, so what gets
 saved is exactly what the page showed. A double click or a retry sends the same key: confirm_write
-runs it once (step 7). Tool results can hold note text: they go to the user's own page, never to logs.
+runs it once. Tool results can hold note text: they go to the user's own page, never to logs.
 """
 
 import asyncio
@@ -45,7 +45,7 @@ from app.agent.chat import LEFT_PENDING, NOT_RUN, NOT_SAVED, recall
 from app.agent.conversations import Conversation, Conversations, Proposal
 from app.agent.hybrid import run_hybrid
 from app.agent.memory import CANCELLED, for_memory
-from app.agent.tools import collecting_citations
+from app.agent.tools import collecting_citations, default_registry
 from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
@@ -60,6 +60,7 @@ from app.core import llm, query_log
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import StrictRequest
+from app.core.users import ONLY_USER
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,7 @@ MAX_TRACE_CHARS = 2000  # a tool result longer than this is cut in the trace (th
 FAILED = "The agent failed. Try again."
 
 # How a run ended, for the query log. A run that stopped to ask the user (a save or query to confirm, a
-# clarifying question) is logged as waiting (fix list #20: it was empty, like a crash). askNotes sets scope,
+# clarifying question) is logged as waiting (an empty outcome would look like a crash). askNotes sets scope,
 # chunks and the quote check on the same row; if it runs twice in one question, the last call's values are kept.
 OUTCOMES: dict[str, query_log.Outcome] = {
     "answered": "answered",
@@ -81,7 +82,7 @@ OUTCOMES: dict[str, query_log.Outcome] = {
     "needs_confirmation": "needs_confirmation",
     "needs_clarification": "needs_clarification",
 }
-# Fix list #21: the off-topic reply was logged as "answered" with no scope, so refusals couldn't be counted.
+# Logged as refused and out of scope, not as "answered", so refusals can be counted.
 REFUSALS = (OUT_OF_SCOPE, NOT_UNDERSTOOD, ADVICE)  # ADVICE: askNotes refused a question that asks for advice
 
 
@@ -126,7 +127,7 @@ def for_trace(event: Event) -> Event:
 
 
 def use_hybrid() -> bool:
-    """Step 14: AGENT_ROUTER=hybrid puts the router in front of the agent. Default: the agent alone.
+    """AGENT_ROUTER=hybrid puts the router in front of the agent. Default: the agent alone.
 
     The old name ASSISTANT_ROUTER still works when AGENT_ROUTER is not set, so a `.env` from before the
     rename keeps its choice.
@@ -135,8 +136,8 @@ def use_hybrid() -> bool:
     return (value or "agent").lower() == "hybrid"
 
 
-def answer(question: str, conversation: Conversation, emit: Any) -> AgentResult:
-    """Run the agent with this conversation's memory. A proposed write is kept until the user decides.
+def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -> AgentResult:
+    """Run the agent for this user, with this conversation's memory. A proposed write is kept until the user decides.
     If the agent asked a clarifying question last time and this message answers it, that run goes on.
     A new request (ends with "?", "never mind", ...) or a late reply drops the question and starts fresh.
 
@@ -156,18 +157,19 @@ def answer(question: str, conversation: Conversation, emit: Any) -> AgentResult:
         conversation.paused = None
         conversation.turn += 1
         turn = conversation.turn  # a newer message in this conversation makes this one stale
-        history = [] if paused else conversation.memory.context(recall(question))
-    if paused is not None and paused.medical:  # "Today" answers a question asked under the warning (CodeRabbit)
+        history = [] if paused else conversation.memory.context(recall(question, user_id))
+    if paused is not None and paused.medical:  # "Today" answers a question asked under the warning
         level = "medical"
     if level == "medical":
         emit({"type": "emergency", "level": level, "message": emergency_message(level)})
+    registry = default_registry(user_id)
     try:
         with collecting_citations() as found:
             if paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
-                routed = run_hybrid(question, history=history, on_event=emit, stream=llm.chat_with_tools_stream)
+                routed = run_hybrid(question, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream)
                 result, remembered = routed.result, routed.remembered()  # a direct answer: ids only, no note text
             else:
-                result = run_agent(question, history=history, on_event=emit, resume=paused,
+                result = run_agent(question, registry, history=history, on_event=emit, resume=paused,
                                    stream=llm.chat_with_tools_stream)  # the answer's text reaches the page as written
                 remembered = for_memory(result.answer, result.stop_reason)
         result.citations = unique(found)
@@ -203,7 +205,7 @@ def answer(question: str, conversation: Conversation, emit: Any) -> AgentResult:
 
 
 def with_sources(remembered: str, citations: list[Citation]) -> str:
-    """Memory keeps which notes the answer quoted and their dates, never their text. UI test: asked
+    """Memory keeps which notes the answer quoted and their dates, never their text. Asked
     "When was that?" after an ankle answer, the model said the date was not in the notes."""
     dates: dict[str, str] = {}
     for citation in citations:
@@ -264,12 +266,12 @@ async def agent_stream(request: AgentRequest) -> StreamingResponse:
     def emit(event: Event) -> None:  # called from the worker thread
         loop.call_soon_threadsafe(events.put_nowait, for_trace(event))
 
-    trace = query_log.start("agent")  # the task and the worker threads below see this trace
+    trace = query_log.start("agent", ONLY_USER)  # the task and the worker threads below see this trace
 
     async def work() -> None:
         started = time.monotonic()
         try:
-            result = await run_in_threadpool(answer, request.question, conversation, emit)
+            result = await run_in_threadpool(answer, request.question, conversation, emit, ONLY_USER)
             log_outcome(trace, result)
             last = done_event(result, time.monotonic() - started)
         except ModelUnavailableError as error:
@@ -311,7 +313,7 @@ def confirm_endpoint(request: ConfirmRequest) -> ConfirmResult:
         message = LEFT_PENDING if proposal.waiting else NOT_SAVED if proposal.pending.writes else NOT_RUN
         return finish(conversation, key, proposal, message, outcome)
     try:
-        result = confirm_write(proposal.pending)
+        result = confirm_write(proposal.pending, default_registry(ONLY_USER))
     except Exception as error:  # nothing was saved and the key was released: Confirm again retries it
         logger.warning("confirmed write %s failed (%s)", proposal.pending.tool, type(error).__name__)
         raise HTTPException(status_code=503, detail=f"Saving failed ({type(error).__name__}). Try again: "
@@ -328,7 +330,7 @@ def finish(conversation: Conversation, key: str, proposal: Proposal, message: st
     """The user decided: forget the proposal and remember the real outcome, like the terminal chat."""
     if conversation.proposals.pop(key, None) is not None:  # a double click only remembers it once
         with conversation.lock:
-            # memory keeps the SQL and the columns too (review): "3 · 8" alone loses which average is which
+            # memory keeps the SQL and the columns too: "3 · 8" alone loses which average is which
             kept = CANCELLED if outcome == "cancelled" else f"{message}\n{details}" if details else message
             conversation.memory.add(proposal.question, kept)
     return ConfirmResult(message=message, outcome=outcome, details=details)

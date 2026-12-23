@@ -1,4 +1,4 @@
-"""Project 4 step 13: the journal's read tools as an MCP server.
+"""Project 4: the journal's read tools as an MCP server.
 
 MCP (Model Context Protocol) is a standard way for an AI agent to use outside tools. This server
 offers searchNotes, askNotes and askDatabase to any MCP client: Claude Desktop, Claude Code, Cursor.
@@ -16,11 +16,11 @@ Safety, on purpose:
 - askDatabase runs without its low-confidence confirm. Whether the client asks before a call is the
   client's setting: Claude Desktop in Auto mode runs read-only tools without asking. That is safe
   because the query is one checked SELECT, run as the read-only database user: it cannot change data.
-- Note text comes back with the step 12 data label: an outside agent can be prompt injected too.
+- Note text comes back with the data label (DATA_LABEL): an outside agent can be prompt injected too.
 - The emergency check runs on the call's question or query, as on the web page: a crisis gets only the
   crisis message and the tool does not run; a medical emergency gets the warning on top of the result.
 - stdio only: the client starts this as a local program, so nothing on the network can reach it.
-- The user is "demo", from the tools' defaults; tools never take a user id as an argument. The
+- The user is ONLY_USER (app/core/users.py), set here once: tools never take a user id as an argument. The
   production version (Project 4.1) gets the user from an OAuth token and serves over HTTPS.
 - Logs go to stderr (stdout carries the protocol) and hold the tool name, status and seconds only:
   never the arguments or the result, which can hold note text.
@@ -40,6 +40,7 @@ from app.agent.agent import DATA_LABEL, TOOL_TIMEOUT_SECONDS, error_result
 from app.agent.tools import ToolRegistry, default_registry
 from app.ask_notes.input_check import CRISIS, MEDICAL, emergency_level
 from app.core.redact import install_log_redaction
+from app.core.users import ONLY_USER
 
 SERVER_NAME = "injury-journal"
 EXPOSED = ("searchNotes", "askNotes", "askDatabase")  # read tools only
@@ -53,10 +54,9 @@ INSTRUCTIONS = (
 logger = logging.getLogger(__name__)
 
 
-def exposed_registry(source: ToolRegistry | None = None) -> ToolRegistry:
+def exposed_registry(source: ToolRegistry) -> ToolRegistry:
     """The registry the server offers: only the EXPOSED tools, and none of them may write."""
-    source = source or default_registry()
-    registry = ToolRegistry()
+    registry = ToolRegistry(source.user_id)
     for name in EXPOSED:
         tool = source.get(name)
         if tool.writes:
@@ -125,9 +125,7 @@ async def call_tool(registry: ToolRegistry, name: str, arguments: dict[str, Any]
         logger.info("mcp tool=%s status=%s seconds=%.2f", name, status, time.monotonic() - started)
 
 
-def build_server(registry: ToolRegistry | None = None) -> Server[Any]:
-    registry = registry or exposed_registry()
-
+def build_server(registry: ToolRegistry) -> Server[Any]:
     async def on_list_tools(ctx: ServerRequestContext[Any], params: types.PaginatedRequestParams | None
                             ) -> types.ListToolsResult:
         return types.ListToolsResult(tools=tool_list(registry))
@@ -141,7 +139,7 @@ def build_server(registry: ToolRegistry | None = None) -> Server[Any]:
 
 
 async def serve() -> None:
-    server = build_server()
+    server = build_server(exposed_registry(default_registry(ONLY_USER)))
     async with stdio_server() as (read_stream, write_stream):
         await server.run(read_stream, write_stream, server.create_initialization_options())
 

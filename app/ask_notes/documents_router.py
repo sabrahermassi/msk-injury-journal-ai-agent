@@ -34,6 +34,7 @@ from app.ask_notes.pdf_check import MAX_BYTES, MAX_CHILDREN, REFUSALS, PdfRefuse
 from app.ask_notes.router import reject_nul
 from app.core.env import require_env
 from app.core.request_limits import StrictRequest
+from app.core.users import ONLY_USER
 
 router = APIRouter(tags=["documents"])
 
@@ -114,14 +115,14 @@ async def upload_document(request: Request) -> UploadResult:
     embed_model = require_env("EMBED_MODEL")
     try:
         # the whole pipeline waits for a child process and for the model: not on the event loop
-        return await anyio.to_thread.run_sync(partial(ingest_document, data, name, embed_model), limiter=PDF_READS)
+        return await anyio.to_thread.run_sync(partial(ingest_document, data, name, embed_model, ONLY_USER), limiter=PDF_READS)
     except PdfRefused as error:
         raise refusal(error.code) from error
 
 
 @router.get("/documents")
 def list_documents_endpoint() -> DocumentList:
-    return DocumentList(documents=list_documents())
+    return DocumentList(documents=list_documents(ONLY_USER))
 
 
 @router.put("/documents/{document_id}/fields")
@@ -129,14 +130,14 @@ def fix_fields_endpoint(document_id: DocumentId, request: DocumentFieldsRequest)
     """Correct a document's 8 fields. Only these change. 404 if it isn't yours. A value longer than its limit is refused
     unless it is the value already saved (an unrelated edit must still work); the answer is 422 with the code `too_long`."""
     values = DocumentFieldValues(**request.model_dump())
-    stored = get_document(document_id)
+    stored = get_document(document_id, ONLY_USER)
     if stored is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     for name, limit in FIELD_LIMITS.items():
         new = getattr(values, name)
         if new is not None and len(new) > limit and new != getattr(stored, name):
             raise HTTPException(status_code=422, detail={"code": "too_long", "message": f"The {name.replace('_', ' ')} is longer than {limit} characters. Shorten it."})
-    document = fix_document_fields(document_id, values)
+    document = fix_document_fields(document_id, values, ONLY_USER)
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     return document
@@ -145,7 +146,7 @@ def fix_fields_endpoint(document_id: DocumentId, request: DocumentFieldsRequest)
 @router.get("/documents/{document_id}/file")
 def file_endpoint(document_id: DocumentId) -> FileResponse:
     """The saved PDF, served only as application/pdf. The path comes from the row's hash, never from the request."""
-    found = document_file(document_id)
+    found = document_file(document_id, ONLY_USER)
     if found is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     if found == "missing":

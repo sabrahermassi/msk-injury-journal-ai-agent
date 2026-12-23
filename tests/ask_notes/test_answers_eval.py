@@ -45,16 +45,16 @@ def test_both_evals_read_only_the_eval_users_notes(eval_database: None, monkeypa
     users: list[str] = []
     monkeypatch.setenv("EMBED_MODEL", "fake-embed")
 
-    def fake_ask(question: str, model: str, user_id: str = "demo") -> AskResult:
+    def fake_ask(question: str, model: str, user_id: str) -> AskResult:
         users.append(user_id)
         return result(1, "Cut my finger")
 
-    def fake_read(*args: object, user_id: str = "demo", **kwargs: object) -> list[object]:
+    def fake_read(*args: object, user_id: str, **kwargs: object) -> list[object]:
         users.append(user_id)
         return []
 
     monkeypatch.setattr(answers, "ask", fake_ask)
-    monkeypatch.setattr(answers, "get_note", lambda note_id, user_id="demo": users.append(user_id))
+    monkeypatch.setattr(answers, "get_note", lambda note_id, user_id: users.append(user_id))
     answers.main()
     assert len(users) == 40  # 20 questions, one cited note each
     monkeypatch.setattr(not_found, "ask", fake_ask)

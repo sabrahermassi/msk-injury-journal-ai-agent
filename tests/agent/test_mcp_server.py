@@ -23,7 +23,7 @@ class QueryArgs(BaseModel):
 
 def fake_source(run: Callable[[Any], str] = lambda args: f"found {args.query}") -> ToolRegistry:
     """The three exposed tools plus a write tool, all fake."""
-    registry = ToolRegistry()
+    registry = ToolRegistry("test-user")
     registry.register(Tool("searchNotes", "Find notes.", QueryArgs, run, untrusted=True))
     registry.register(Tool("askNotes", "Answer from notes.", QueryArgs, run, untrusted=True))
     registry.register(Tool("askDatabase", "Count with SQL.", QueryArgs, lambda args: "3 rows"))
@@ -46,11 +46,11 @@ def text_of(result: types.CallToolResult) -> str:
 
 
 def test_the_real_registry_exposes_only_the_three_read_tools() -> None:
-    registry = mcp_server.exposed_registry()
+    registry = mcp_server.exposed_registry(default_registry("test-user"))
     assert registry.names() == ["askDatabase", "askNotes", "searchNotes"]
     assert not any(registry.get(name).writes for name in registry.names())
     assert not set(registry.names()) & {"addNote", "rememberFact", "calculator", "askUser"}
-    assert set(mcp_server.EXPOSED) <= set(default_registry().names())
+    assert set(mcp_server.EXPOSED) <= set(default_registry("test-user").names())
 
 
 def test_a_tool_that_writes_is_never_exposed(monkeypatch: pytest.MonkeyPatch) -> None:

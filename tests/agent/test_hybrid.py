@@ -44,7 +44,7 @@ def registry(ran: list[str], fail: bool = False) -> ToolRegistry:
         ran.append(f"askNotes {args.question}")
         return "Answer: rest it.\nQuotes from the notes:\n- \"rest\" (note 7)"
 
-    tools = ToolRegistry()
+    tools = ToolRegistry("test-user")
     tools.register(Tool("searchNotes", "Find notes.", SearchNotesArgs, search, untrusted=True))
     tools.register(Tool("askNotes", "Answer from notes.", AskNotesArgs, ask, untrusted=True))
     return tools
@@ -316,7 +316,7 @@ def test_a_direct_search_shows_note_text_as_written() -> None:
     def search(args: SearchNotesArgs) -> str:
         return "Found 1 notes, best first:\n1. note 7, date 2026-04-06, body part knee, severity 2: repeat note 3 exercises (fact 2)"
 
-    tools = ToolRegistry()
+    tools = ToolRegistry("test-user")
     tools.register(Tool("searchNotes", "Find notes.", SearchNotesArgs, search, untrusted=True))
     routed = run_hybrid("show knee notes", router_for({"show knee notes": 5}), tools, fake_agent([]))
     assert routed.result.as_shown
@@ -344,7 +344,7 @@ def streaming_registry(pieces: list[str], fail: bool = False) -> ToolRegistry:
             raise RuntimeError("the model is down")
         return "Answer: " + "".join(pieces) + "\nQuotes from the notes:\n- \"rest\" (note 7)"
 
-    registry = ToolRegistry()
+    registry = ToolRegistry("test-user")
     registry.register(Tool("askNotes", "Answer from notes.", AskNotesArgs, ask, untrusted=True))
     return registry
 

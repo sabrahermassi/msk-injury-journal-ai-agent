@@ -15,7 +15,7 @@ def saved(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """A fake ingest_note that records each note, so tests can check it was (or wasn't) called."""
     notes: list[str] = []
 
-    def fake_ingest(text: str, model: str) -> dict[str, object]:
+    def fake_ingest(text: str, model: str, user_id: str) -> dict[str, object]:
         notes.append(text)
         return {"note_id": 1, "created": True, "chunks": 1}
 
@@ -40,7 +40,7 @@ def fixes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, NoteFields]]:
     """A fake fix_fields: note 5 is the user's, every other id isn't."""
     received: list[tuple[int, NoteFields]] = []
 
-    def fake(note_id: int, fields: NoteFields) -> Note | None:
+    def fake(note_id: int, fields: NoteFields, user_id: str) -> Note | None:
         received.append((note_id, fields))
         if note_id != 5:
             return None

@@ -1,4 +1,4 @@
-"""Project 4.1 step 1: measure the journal before choosing a new design.
+"""Project 4.1: measure the journal before choosing a new design.
 
 Answers one question with numbers: do all the notes fit in a 3B model's context, now and in a year?
 Prints counts only: never a note's text, body part or any other value from a note.
@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.core.db import connect
+from app.core.users import ONLY_USER
 
 CHARS_PER_TOKEN = 4  # rough rule for English text; the exact count depends on the model's tokenizer
 MODEL_CONTEXT = 32_768  # qwen2.5:3b's full context window
@@ -148,7 +149,7 @@ def report(p: Profile) -> list[str]:
     ]
 
 
-def load(user_id: str = "demo") -> Profile:
+def load(user_id: str) -> Profile:
     with connect(with_vectors=False) as conn:
         rows = [NoteRow(*row) for row in conn.execute(NOTES, {"user_id": user_id}).fetchall()]
         found = conn.execute(CHUNKS, {"user_id": user_id}).fetchone()
@@ -157,7 +158,7 @@ def load(user_id: str = "demo") -> Profile:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Measure one user's notes.")
-    parser.add_argument("--user", default="demo", help="whose notes: demo (yours) or synthetic")
+    parser.add_argument("--user", default=ONLY_USER, help="whose notes: demo (yours) or synthetic")
     for line in report(load(parser.parse_args().user)):
         print(line)
 

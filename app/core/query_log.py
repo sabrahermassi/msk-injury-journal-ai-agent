@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 Feature = Literal["search", "ask_notes", "agent", "eval", "summary"]
 QuoteCheck = Literal["passed", "retried", "failed"]
 # needs_confirmation / needs_clarification: the run stopped to wait for the user (Run, Remember, Save, or a
-# clarifying question). Before fix list #20 that was an empty outcome, the same as a crash.
+# clarifying question). An empty outcome would look like a crash.
 Outcome = Literal["answered", "refused", "not_found", "error", "timeout", "needs_confirmation",
                   "needs_clarification"]  # the same labels as the CHECK rule in query_log.sql
 Scope = Literal["in_scope", "out_of_scope", "urgent"]  # the same labels as the CHECK rule in query_log.sql
@@ -40,7 +40,7 @@ class QueryTrace:
     """Everything we keep about one question. No field may ever hold note text, question text or answers."""
 
     feature: Feature
-    user_id: str = "demo"
+    user_id: str
     request_id: uuid.UUID = field(default_factory=uuid.uuid4)
     scope: Scope | None = None
     chunk_ids: list[int] = field(default_factory=list)
@@ -61,7 +61,7 @@ class QueryTrace:
     hit: bool | None = None
     recall: float | None = None
     reciprocal_rank: float | None = None
-    faithful: bool | None = None  # the judge's verdict (step 10)
+    faithful: bool | None = None  # the judge's verdict
     answer_relevant: bool | None = None
     started: float = field(default_factory=time.perf_counter, repr=False)
 
@@ -105,7 +105,7 @@ def failure_outcome(error: BaseException) -> Outcome:
     return "error"
 
 
-def start(feature: Feature, user_id: str = "demo") -> QueryTrace:
+def start(feature: Feature, user_id: str) -> QueryTrace:
     """Begin a trace and make it the current one. Used by the streaming endpoint; most code uses tracing()."""
     trace = QueryTrace(feature=feature, user_id=user_id)
     _current.set(trace)
@@ -167,7 +167,7 @@ def finish(trace: QueryTrace) -> None:
 
 
 @contextmanager
-def tracing(feature: Feature, user_id: str = "demo") -> Iterator[QueryTrace]:
+def tracing(feature: Feature, user_id: str) -> Iterator[QueryTrace]:
     """Trace one question: everything inside the `with` block adds to the same row, saved at the end.
 
     If the block fails, the outcome becomes 'error' or 'timeout' and the error is raised again.

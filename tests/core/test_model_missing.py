@@ -111,7 +111,7 @@ def test_an_upload_is_refused_as_model_down(monkeypatch: pytest.MonkeyPatch) -> 
 # ---------- a question ----------
 
 def search_that(run: Callable[..., str]) -> ToolRegistry:
-    registry = ToolRegistry()
+    registry = ToolRegistry("test-user")
     registry.register(Tool("searchNotes", "Find notes.", SearchNotesArgs, run, untrusted=True))
     return registry
 
@@ -142,9 +142,9 @@ def seen(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
 
 
 def test_a_tool_with_no_embedding_model_ends_the_stream_with_the_message(seen: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(agent_router, "recall", lambda question: [])
+    monkeypatch.setattr(agent_router, "recall", lambda question, user_id: [])
     monkeypatch.setenv("AGENT_ROUTER", "agent")
-    monkeypatch.setattr("app.agent.agent.default_registry", lambda: search_that(embeds_the_query))
+    monkeypatch.setattr(agent_router, "default_registry", lambda user_id: search_that(embeds_the_query))
     response = client.post("/agent/stream", json={"conversation_id": str(uuid.uuid4()), "question": "Show my knee notes"})
     events = [json.loads(line.removeprefix("data: ")) for line in response.text.splitlines() if line.startswith("data: ")]
     assert events[-1] == {"type": "error", "message": NO_EMBEDDING}

@@ -157,7 +157,7 @@ def test_a_mixed_answer_is_retried_with_the_words_then_accepted(model: Prompts, 
     mixed = reply("You could walk a little, with a blister under your left foot.", (1, "I could walk a little by the evening"))
     good = reply("You could walk a little by the evening.", (1, "I could walk a little by the evening"))
     fake_replies(monkeypatch, model, mixed, good)
-    result = ask("How is my knee?", "nomic-embed-text")
+    result = ask("How is my knee?", "nomic-embed-text", user_id="test-user")
     assert not result.refused and result.answer == "You could walk a little by the evening."
     assert "passage you didn't quote (blister, left, foot)" in model[1][-1]["content"]
 
@@ -166,7 +166,7 @@ def test_a_mixed_answer_twice_is_refused(model: Prompts, monkeypatch: pytest.Mon
     monkeypatch.setattr("app.ask_notes.answer.best_search", lambda q, m, f, k, u: KNEE)
     mixed = reply("You could walk a little, with a blister under your left foot.", (1, "I could walk a little by the evening"))
     fake_replies(monkeypatch, model, mixed, mixed)
-    result = ask("How is my knee?", "nomic-embed-text")
+    result = ask("How is my knee?", "nomic-embed-text", user_id="test-user")
     assert result.refused and result.answer == REFUSAL
 
 
@@ -208,7 +208,7 @@ def test_a_number_that_is_right_is_kept_even_when_the_words_are_in_two_passages(
 def test_a_wrong_number_is_accepted_when_the_words_are_in_one_other_passage(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     wrong = json.dumps({"answer": "No, she said no X-ray was needed.", "quotes": [{"chunkId": 1, "text": "She said no X-ray was needed"}]})
     fake_replies(monkeypatch, model, wrong)
-    result = ask("Did I need an X-ray?", "nomic-embed-text")
+    result = ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user")
     assert not result.refused and len(model) == 1
     assert [(c.chunk_id, c.quote) for c in result.citations] == [(7, "She said no X-ray was needed")]
 
@@ -216,7 +216,7 @@ def test_a_wrong_number_is_accepted_when_the_words_are_in_one_other_passage(mode
 def test_a_title_as_the_number_is_accepted_when_the_words_are_in_one_passage(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     titled = json.dumps({"answer": "No, she said no X-ray was needed.", "quotes": [{"chunkId": "note-7.pdf", "text": "She said no X-ray was needed"}]})
     fake_replies(monkeypatch, model, titled)
-    result = ask("Did I need an X-ray?", "nomic-embed-text")
+    result = ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user")
     assert not result.refused and len(model) == 1
     assert [(c.chunk_id, c.quote) for c in result.citations] == [(7, "She said no X-ray was needed")]
 
@@ -224,7 +224,7 @@ def test_a_title_as_the_number_is_accepted_when_the_words_are_in_one_passage(mod
 def test_a_title_as_the_number_with_invented_words_is_still_refused(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     titled = json.dumps({"answer": "She ordered an MRI.", "quotes": [{"chunkId": "note-7.pdf", "text": "She ordered an MRI for the ankle"}]})
     fake_replies(monkeypatch, model, titled, titled)
-    assert ask("Did I need an X-ray?", "nomic-embed-text").refused
+    assert ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user").refused
 
 
 # --- the whole flow ---
@@ -232,7 +232,7 @@ def test_a_title_as_the_number_with_invented_words_is_still_refused(model: Promp
 
 def test_good_answer_is_returned_with_its_citation(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_replies(monkeypatch, model, GOOD)
-    result = ask("Did I need an X-ray?", "nomic-embed-text")
+    result = ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user")
     assert not result.refused
     assert result.answer == "No, she said no X-ray was needed."
     assert [(c.note_id, c.chunk_id, c.quote) for c in result.citations] == [(70, 7, "She said no X-ray was needed")]
@@ -241,32 +241,32 @@ def test_good_answer_is_returned_with_its_citation(model: Prompts, monkeypatch: 
 
 def test_invented_quote_is_retried_once_then_accepted(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_replies(monkeypatch, model, INVENTED, GOOD)
-    result = ask("Did I need an X-ray?", "nomic-embed-text")
+    result = ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user")
     assert not result.refused and len(model) == 2
     assert "not word for word" in model[1][-1]["content"]  # the retry tells the model what was wrong
 
 
 def test_invented_quote_twice_is_refused(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_replies(monkeypatch, model, INVENTED, INVENTED)
-    result = ask("Did I need an X-ray?", "nomic-embed-text")
+    result = ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user")
     assert result.refused and result.answer == REFUSAL and result.citations == []
     assert len(model) == 2
 
 
 def test_broken_json_is_retried(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_replies(monkeypatch, model, "not json", GOOD)
-    assert not ask("Did I need an X-ray?", "nomic-embed-text").refused
+    assert not ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user").refused
 
 
 def test_answer_without_quotes_is_rejected(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_replies(monkeypatch, model, reply("No X-ray."), reply("No X-ray."))
-    assert ask("Did I need an X-ray?", "nomic-embed-text").refused
+    assert ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user").refused
 
 
 def test_no_passages_means_refusal_without_calling_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.ask_notes.answer.best_search", lambda q, m, f, k, u: [])
     monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: pytest.fail("model should not be called"))
-    assert ask("Did I need an X-ray?", "nomic-embed-text").refused
+    assert ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user").refused
 
 
 # --- not-found behavior ---
@@ -277,7 +277,7 @@ def test_low_scoring_chunks_still_go_to_the_model(model: Prompts, monkeypatch: p
     low = [c.model_copy(update={"score": -5.0}) for c in CHUNKS]
     monkeypatch.setattr("app.ask_notes.answer.best_search", lambda q, m, f, k, u: low)
     fake_replies(monkeypatch, model, GOOD)
-    assert not ask("Did I need an X-ray?", "nomic-embed-text").refused
+    assert not ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user").refused
     assert "The swelling" in model[0][1]["content"]
 
 
@@ -291,13 +291,13 @@ def test_answers_come_from_project_3_search_with_the_same_arguments(model: Promp
     monkeypatch.setattr("app.ask_notes.answer.best_search", search)
     fake_replies(monkeypatch, model, GOOD)
     filters = SearchFilters(body_part="ankle")
-    ask("Did I need an X-ray?", "nomic-embed-text", filters, 3, "someone")
+    ask("Did I need an X-ray?", "nomic-embed-text", filters, 3, user_id="someone")
     assert calls == [("Did I need an X-ray?", "nomic-embed-text", filters, 3, "someone")]
 
 
 def test_model_saying_not_found_gives_not_found(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_replies(monkeypatch, model, json.dumps({"found": False, "answer": "", "quotes": []}))
-    result = ask("What did I eat for breakfast?", "nomic-embed-text")
+    result = ask("What did I eat for breakfast?", "nomic-embed-text", user_id="test-user")
     assert result.refused and result.answer == NOT_FOUND and len(model) == 1
 
 
@@ -340,7 +340,7 @@ def fake_stream(monkeypatch: pytest.MonkeyPatch, *replies: str, size: int = 7) -
 def test_a_checked_answer_is_streamed_whole_and_never_reset(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_stream(monkeypatch, GOOD)
     page = Page()
-    result = ask("Did the doctor order an X-ray?", "nomic-embed-text", stream=page.stream)
+    result = ask("Did the doctor order an X-ray?", "nomic-embed-text", stream=page.stream, user_id="test-user")
     assert result.answer == "No, she said no X-ray was needed." and not result.refused
     assert page.shown == result.answer and "reset" not in page.events
     assert len([e for e in page.events if e.startswith("text:")]) > 1  # in pieces, not one block
@@ -349,7 +349,7 @@ def test_a_checked_answer_is_streamed_whole_and_never_reset(model: Prompts, monk
 def test_a_rejected_answer_is_cleared_before_the_second_try(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_stream(monkeypatch, INVENTED, GOOD)
     page = Page()
-    result = ask("Did the doctor order an X-ray?", "nomic-embed-text", stream=page.stream)
+    result = ask("Did the doctor order an X-ray?", "nomic-embed-text", stream=page.stream, user_id="test-user")
     assert result.answer == "No, she said no X-ray was needed."
     assert page.events.count("reset") == 1
     assert page.events.index("reset") < len(page.events) - 1  # the second answer comes after the reset
@@ -359,7 +359,7 @@ def test_a_rejected_answer_is_cleared_before_the_second_try(model: Prompts, monk
 def test_two_rejected_answers_end_cleared_with_the_refusal(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_stream(monkeypatch, INVENTED, INVENTED)
     page = Page()
-    result = ask("Did the doctor order an X-ray?", "nomic-embed-text", stream=page.stream)
+    result = ask("Did the doctor order an X-ray?", "nomic-embed-text", stream=page.stream, user_id="test-user")
     assert result.answer == REFUSAL and result.refused
     assert page.events.count("reset") == 2 and page.shown == ""  # the user never keeps the unchecked text
 
@@ -367,11 +367,11 @@ def test_two_rejected_answers_end_cleared_with_the_refusal(model: Prompts, monke
 def test_not_found_streams_nothing(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_stream(monkeypatch, json.dumps({"found": False, "answer": "", "quotes": []}))
     page = Page()
-    result = ask("Did I ever have surgery?", "nomic-embed-text", stream=page.stream)
+    result = ask("Did I ever have surgery?", "nomic-embed-text", stream=page.stream, user_id="test-user")
     assert result.answer == NOT_FOUND and page.events == []
 
 
 def test_without_a_stream_the_model_is_called_as_before(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_replies(monkeypatch, model, GOOD)
     monkeypatch.setattr("app.ask_notes.answer.chat_stream", lambda messages: pytest.fail("no stream asked"))
-    assert ask("Did the doctor order an X-ray?", "nomic-embed-text").answer == "No, she said no X-ray was needed."
+    assert ask("Did the doctor order an X-ray?", "nomic-embed-text", user_id="test-user").answer == "No, she said no X-ray was needed."

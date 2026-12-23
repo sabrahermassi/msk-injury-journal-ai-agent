@@ -170,7 +170,7 @@ def find_bad_quotes(quotes: list[Quote], chunks: list[RetrievedChunk]) -> list[Q
     return bad
 
 
-# Fix list #27: "How is my knee?" said "your knee is fine" (an April note) and added a blister and sore thighs
+# "How is my knee?" said "your knee is fine" (an April note) and added a blister and sore thighs
 # (an October note), quoting only April. The quote check proves quotes are real; this catches an answer that
 # mixes in facts from a passage it didn't quote. Plain code, no model call. A word is flagged when it is in a
 # passage that wasn't quoted and not in a quoted passage, the question or a quoted note's date. Words in no
@@ -270,7 +270,7 @@ def search_chunks(
 
 def notes_talk_about(question: str, embed_model: str, filters: SearchFilters | None, user_id: str) -> bool:
     """True if a chunk is close in meaning (cosine at least MIN_SCORE): the notes or the PDFs clearly talk about it."""
-    return any(c.score >= MIN_SCORE for c in retrieve(question, embed_model, filters, 1, user_id, documents=True))
+    return any(c.score >= MIN_SCORE for c in retrieve(question, embed_model, filters, 1, user_id=user_id, documents=True))
 
 
 def scoped_chunks(
@@ -344,7 +344,8 @@ def ask(
     embed_model: str,
     filters: SearchFilters | None = None,
     top_k: int = 5,
-    user_id: str = "demo",
+    *,
+    user_id: str,
     stream: AnswerStream | None = None,
 ) -> AskResult:
     """Check the question, retrieve passages, ask the model, check every quote. Retry once, then refuse."""

@@ -44,12 +44,12 @@ PENDING = PendingWrite("addNote", {}, "key", True)
 
 
 @pytest.mark.parametrize(("module", "read"), [
-    (ingest, lambda: ingest.ingest_note("a note", "a-model")),  # its first query: is this note saved already?
-    (ingest, lambda: ingest.get_note(1)),
+    (ingest, lambda: ingest.ingest_note("a note", "a-model", user_id="test-user")),  # its first query: is this note saved already?
+    (ingest, lambda: ingest.get_note(1, user_id="test-user")),
     (ingest_document, lambda: ingest_document.saved_document("hash", "a-model", "test-user")),
     (writes, lambda: writes.earlier_result(PENDING, "test-user", "hash")),
-    (facts, lambda: facts.recall_facts("knee", "a-model")),
-    (facts, facts.list_facts),
+    (facts, lambda: facts.recall_facts("knee", "a-model", "test-user")),
+    (facts, lambda: facts.list_facts("test-user")),
     (bm25, lambda: bm25.BM25Retriever("a-model", "test-user").search("knee", 5)),
 ])
 def test_calls_that_only_read_limit_their_query(module: Any, read: Callable[[], Any], monkeypatch: pytest.MonkeyPatch) -> None:

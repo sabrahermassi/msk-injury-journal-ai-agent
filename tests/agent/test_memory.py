@@ -346,13 +346,13 @@ def test_recall_failure_means_no_facts(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(facts, "recall_facts", broken)
     monkeypatch.setenv("EMBED_MODEL", "nomic-embed-text")
-    assert chat.recall("anything") == []
+    assert chat.recall("anything", user_id="test-user") == []
 
 
 def test_facts_and_forget_commands(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     saved = [facts.Fact(3, "I am right-handed.")]
-    monkeypatch.setattr(facts, "list_facts", lambda: list(saved))
-    monkeypatch.setattr(facts, "forget_fact", lambda fact_id: fact_id == 3)
+    monkeypatch.setattr(facts, "list_facts", lambda user_id: list(saved))
+    monkeypatch.setattr(facts, "forget_fact", lambda fact_id, user_id: fact_id == 3)
     lines = iter(["/facts", "/forget 3", "/forget 9", "/forget x", "/forget \u00b2", ""])
     chat.main(read=lambda prompt: next(lines), ask_fn=fake_ask)
 

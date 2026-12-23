@@ -10,7 +10,7 @@ from app.agent import tool_choice
 from app.agent.agent import AgentResult, PausedRun, PendingWrite, ToolStep
 from app.agent.hybrid import Decision, HybridResult
 from app.agent.tool_choice import Case, Row, comparison, is_right, load_cases, results, run_case, summarize, tools_used
-from app.agent.tools import default_registry
+from app.agent.tools import ToolRegistry, default_registry
 
 
 def test_forty_one_cases_with_unique_ids() -> None:
@@ -20,7 +20,7 @@ def test_forty_one_cases_with_unique_ids() -> None:
 
 
 def test_every_expected_tool_exists() -> None:
-    names = set(default_registry().names())
+    names = set(default_registry("test-user").names())
     assert all(set(case.expected) <= names for case in load_cases())
 
 
@@ -54,7 +54,7 @@ def test_the_right_tool_without_an_answer_is_a_miss(stop_reason: str) -> None:
 
 
 def test_run_case_counts_a_run_that_gave_up_as_a_miss(monkeypatch: pytest.MonkeyPatch) -> None:
-    def gave_up(question: str) -> AgentResult:
+    def gave_up(question: str, registry: ToolRegistry) -> AgentResult:
         return AgentResult(answer="", stop_reason="max_steps", model_calls=6, steps=[step("searchNotes")] * 6)
 
     monkeypatch.setattr(tool_choice, "run_agent", gave_up)
@@ -62,7 +62,7 @@ def test_run_case_counts_a_run_that_gave_up_as_a_miss(monkeypatch: pytest.Monkey
     assert (row.right, row.stop_reason) == (False, "max_steps")
 
 
-def fake_agent(question: str) -> AgentResult:
+def fake_agent(question: str, registry: ToolRegistry) -> AgentResult:
     """Uses searchNotes for questions about notes, crashes on 'crash', otherwise no tool."""
     if question == "crash":
         raise ValueError("bad arguments")
@@ -160,12 +160,12 @@ def test_a_question_our_code_asked_is_not_counted_as_the_models_choice() -> None
 # ---------- step 14: the hybrid mode and the comparison ----------
 
 def test_hybrid_mode_records_the_route(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake_hybrid(question: str) -> HybridResult:
+    def fake_hybrid(question: str, router: None, registry: ToolRegistry) -> HybridResult:
         result = AgentResult("Found 1 notes", "answered", 0, [step("searchNotes")])
         return HybridResult(result, Decision("searchNotes", "searchNotes 0.9"))
 
     monkeypatch.setattr(tool_choice, "run_hybrid", fake_hybrid)
-    monkeypatch.setattr(tool_choice, "run_agent", lambda question: pytest.fail("the router answered"))
+    monkeypatch.setattr(tool_choice, "run_agent", lambda question, registry: pytest.fail("the router answered"))
     row = run_case(Case(id="search-x", question="show my notes", expected=["searchNotes"]), hybrid=True)
     assert (row.right, row.model_calls, row.route) == (True, 0, "searchNotes")
     saved = results([row], summarize([row]), "hybrid")

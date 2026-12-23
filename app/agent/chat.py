@@ -4,7 +4,7 @@
 
 Type a question and press Enter. /memory shows this chat's memory, /facts the long-term facts,
 /forget <id> deletes a fact. An empty line, Ctrl+C or Ctrl+D quits.
-When the agent wants to save a note (step 7), it shows the note and asks. Only "y" saves it.
+When the agent wants to save a note, it shows the note and asks. Only "y" saves it.
 If the save fails, "y" again retries with the same idempotency key, so it can never save twice.
 """
 
@@ -19,10 +19,12 @@ from app.agent import facts
 from app.ask_notes.input_check import MEDICAL, emergency_level
 from app.agent.agent import AgentResult, PausedRun, PendingWrite, run_agent, still_waiting, without_ids
 from app.agent.memory import CANCELLED, Memory, for_memory
+from app.agent.tools import default_registry
 from app.agent.writes import WriteResult, confirm_write
 from app.core.env import require_env
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
+from app.core.users import ONLY_USER
 
 logger = logging.getLogger(__name__)
 
@@ -31,38 +33,42 @@ Read = Callable[[str], str]
 Confirm = Callable[[PendingWrite], WriteResult]
 Resume = Callable[[str, PausedRun], AgentResult]
 NOT_SAVED = "Not saved."
-NOT_RUN = "Not run."  # a query the user cancelled (askDatabase, step 9)
+NOT_RUN = "Not run."  # a query the user cancelled (askDatabase)
 LEFT_PENDING = "Not confirmed yet: the earlier save may still finish. It will not be saved twice."
 FACT_ID = re.compile(r"[0-9]{1,18}")  # ASCII digits only, small enough for a BIGINT id
 
 
-def recall(question: str) -> list[str]:
-    """Long-term facts for this question (step 6b). If recall fails, the chat goes on without them."""
+def recall(question: str, user_id: str) -> list[str]:
+    """Long-term facts for this question. If recall fails, the chat goes on without them."""
     try:
-        return [fact.text for fact in facts.recall_facts(question, require_env("EMBED_MODEL"))]
+        return [fact.text for fact in facts.recall_facts(question, require_env("EMBED_MODEL"), user_id)]
     except Exception as error:  # noqa: BLE001 - the chat goes on without long-term facts
         logger.warning("fact recall failed (%s): answering without long-term facts", type(error).__name__)
         return []
 
 
 def ask(question: str, memory: Memory) -> AgentResult:
-    return run_agent(question, history=memory.context(recall(question)))
+    return run_agent(question, default_registry(ONLY_USER), history=memory.context(recall(question, ONLY_USER)))
 
 
 def resume(reply: str, paused: PausedRun) -> AgentResult:
-    """The user answered a clarifying question (step 10): the paused run goes on with the reply."""
-    return run_agent(reply, resume=paused)
+    """The user answered a clarifying question: the paused run goes on with the reply."""
+    return run_agent(reply, default_registry(ONLY_USER), resume=paused)
+
+
+def confirm_for_user(pending: PendingWrite) -> WriteResult:
+    return confirm_write(pending, default_registry(ONLY_USER))
 
 
 def show_facts() -> None:
-    saved = facts.list_facts()
+    saved = facts.list_facts(ONLY_USER)
     print("Long-term facts:", *([f"  {fact.id}. {fact.text}" for fact in saved] or ["  (none yet)"]), sep="\n")
 
 
 def forget(argument: str) -> None:
     if not FACT_ID.fullmatch(argument):  # "²" passes isdigit() but int() rejects it
         print("Usage: /forget <id>, with an id from /facts")
-    elif facts.forget_fact(int(argument)):
+    elif facts.forget_fact(int(argument), ONLY_USER):
         print(f"Forgot fact {argument}.")
     else:
         print(f"No fact {argument}.")
@@ -94,7 +100,7 @@ def decide(pending: PendingWrite, read: Read, confirm: Confirm) -> str:
 
 
 def chat_once(question: str, memory: Memory, ask_fn: Ask = ask, read: Read = input,
-              confirm: Confirm = confirm_write, paused: PausedRun | None = None,
+              confirm: Confirm = confirm_for_user, paused: PausedRun | None = None,
               resume_fn: Resume = resume) -> tuple[AgentResult, str]:
     """One turn: answer with the memory, ask before any write, then remember the exchange.
     paused: the agent asked a clarifying question last turn, so this message may answer it.
@@ -112,7 +118,7 @@ def chat_once(question: str, memory: Memory, ask_fn: Ask = ask, read: Read = inp
         print(f"Agent: {answer}")
         answer = decide(result.pending, read, confirm)
         kept = CANCELLED if answer in (NOT_SAVED, NOT_RUN) else answer
-        # Written by code, from the rows: notes' text as written, so the id filter must not touch it (review)
+        # Written by code, from the rows: notes' text as written, so the id filter must not touch it
         result.as_shown = True
     memory.add(question, kept)
     return result, answer
@@ -123,7 +129,7 @@ def describe(memory: Memory) -> str:
     return f"memory: {len(memory.recent)} recent, {len(memory.said_earlier)} earlier lines, summary {words} words"
 
 
-def main(read: Read = input, ask_fn: Ask = ask, confirm: Confirm = confirm_write, resume_fn: Resume = resume) -> None:
+def main(read: Read = input, ask_fn: Ask = ask, confirm: Confirm = confirm_for_user, resume_fn: Resume = resume) -> None:
     try:
         chat_loop(read, ask_fn, confirm, resume_fn)
     except (KeyboardInterrupt, EOFError):  # Ctrl+C or Ctrl+D: quit quietly, like an empty line

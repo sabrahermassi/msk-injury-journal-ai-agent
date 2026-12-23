@@ -35,7 +35,7 @@ def parse_date(value: str | None) -> date | None:
         return None
 
 
-def ingest_note(text: str, embed_model: str, user_id: str = "demo") -> IngestResult:
+def ingest_note(text: str, embed_model: str, user_id: str) -> IngestResult:
     """Save one note and its chunks. Saving the same text again changes nothing (upsert)."""
     note_hash = content_hash(text)
 
@@ -93,7 +93,7 @@ class Note(BaseModel):
     note_date: date | None
 
 
-def get_note(note_id: int, user_id: str = "demo") -> Note | None:
+def get_note(note_id: int, user_id: str) -> Note | None:
     """One saved note of this user, for showing a citation in its full note. None if it isn't theirs."""
     with connect(read_limits=True) as conn:
         row = conn.execute(
@@ -113,7 +113,7 @@ class NoteFields(BaseModel):
     note_date: date | None
 
 
-def fix_fields(note_id: int, fields: NoteFields, user_id: str = "demo") -> Note | None:
+def fix_fields(note_id: int, fields: NoteFields, user_id: str) -> Note | None:
     """Replace the extracted fields of one of this user's notes with the person's corrections.
 
     The note's text and chunks don't change: search reads the fields from the notes table, so the fix

@@ -102,7 +102,7 @@ def test_percent_sign_in_a_filter_is_not_a_wildcard(user: str) -> None:
 
 def test_top_k_must_be_positive() -> None:
     with pytest.raises(ValueError):
-        retrieve("knee", MODEL, top_k=0)
+        retrieve("knee", MODEL, top_k=0, user_id="test-user")
 
 
 def test_filters_still_return_top_k_when_nearer_chunks_are_excluded(user: str, monkeypatch: pytest.MonkeyPatch) -> None:

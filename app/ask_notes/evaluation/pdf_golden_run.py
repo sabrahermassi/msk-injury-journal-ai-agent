@@ -197,7 +197,7 @@ def run_question(question: Question, embed_model: str, run_id: str, names: dict[
         start = time.perf_counter()
         failed = False
         try:
-            result = ask(question.question, embed_model, None, K, USER)
+            result = ask(question.question, embed_model, None, K, user_id=USER)
         except ModelMissingError:  # it would fail every question: a setup mistake, never a score
             raise
         except ModelUnavailableError as error:  # one bad model reply must not stop the other 39 questions
@@ -293,7 +293,7 @@ def main(argv: list[str] | None = None) -> None:
             ingest.DOCS_DIR = Path(folder)  # never data/docs
             names = upload_all(embed_model)
             warm_up()  # MiniLM loads once; the first question should not pay for it
-            ask("What did my doctor say?", embed_model, None, K, USER)  # the language model loads once too (not logged)
+            ask("What did my doctor say?", embed_model, None, K, user_id=USER)  # the language model loads once too (not logged)
             rows = []
             for question in questions:
                 row = run_question(question, embed_model, run_id, names, judge_model)

@@ -67,7 +67,7 @@ def test_the_end_line_quotes_the_message_so_it_cant_break_out() -> None:
 
 
 def test_every_tool_that_returns_note_text_is_marked_untrusted() -> None:
-    registry = default_registry()
+    registry = default_registry("test-user")
     assert {name for name in registry.names() if registry.get(name).untrusted} == {
         "searchNotes", "askNotes", "askDatabase"}
 

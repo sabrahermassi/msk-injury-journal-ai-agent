@@ -175,7 +175,7 @@ def read_and_embed(data: bytes, embed_model: str) -> tuple[int, list[int], Docum
     return len(text.pages), text.blank_pages, fields, [(c.page, c.section_title, c.text, v) for c, v in zip(chunks, vectors, strict=True)]
 
 
-def ingest_document(data: bytes, original_name: str | None, embed_model: str, user_id: str = "demo") -> UploadResult:
+def ingest_document(data: bytes, original_name: str | None, embed_model: str, user_id: str) -> UploadResult:
     """The upload. Raises PdfRefused (a refusal from the spec's table); returns the document and whether it is new."""
     check_bytes(data)  # empty, not a PDF, over 10 MB: no parser, no database
     sha = file_hash(data)
@@ -254,7 +254,7 @@ def ingest_document(data: bytes, original_name: str | None, embed_model: str, us
     return UploadResult(document=document, created=created, chunks=len(chunks), blank_pages=blank_pages)
 
 
-def list_documents(user_id: str = "demo") -> list[Document]:
+def list_documents(user_id: str) -> list[Document]:
     """This user's documents: newest date first, no date last, then the newest upload. At most about 50, so no paging."""
     with connect(read_limits=True) as conn:
         rows = conn.execute(
@@ -264,14 +264,14 @@ def list_documents(user_id: str = "demo") -> list[Document]:
     return [to_document(row) for row in rows]
 
 
-def get_document(document_id: int, user_id: str = "demo") -> Document | None:
+def get_document(document_id: int, user_id: str) -> Document | None:
     """One of this user's documents, or None."""
     with connect(read_limits=True) as conn:
         row = conn.execute(f"SELECT {COLUMNS} FROM documents d WHERE d.id = %s AND d.user_id = %s", (document_id, user_id)).fetchone()
     return to_document(row) if row else None
 
 
-def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: str = "demo") -> Document | None:
+def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: str) -> Document | None:
     """Replace the 8 fields of one document. Only these change: the hash, the file, the chunks and the vectors stay."""
     with connect() as conn:
         row = conn.execute(
@@ -283,7 +283,7 @@ def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: 
     return to_document(row) if row else None
 
 
-def document_file(document_id: int, user_id: str = "demo") -> Path | None | Literal["missing"]:
+def document_file(document_id: int, user_id: str) -> Path | None | Literal["missing"]:
     """The saved PDF of this user's document: its path, "missing" when the row exists but the file does not, None when no such
     document. The path is built from the row's hash, never from anything the client sent."""
     with connect(read_limits=True) as conn:

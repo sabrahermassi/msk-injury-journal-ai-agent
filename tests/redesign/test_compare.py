@@ -434,8 +434,8 @@ def test_run_rag_keeps_chunks_above_the_cutoff_and_asks_for_top_k(monkeypatch: p
     asked: list[tuple[object, ...]] = []
     strong, weak = passage(1).model_copy(update={"score": 0.9}), passage(2).model_copy(update={"score": 0.3})
 
-    def fake_retrieve(*args: object) -> list[RetrievedChunk]:
-        asked.append(args)
+    def fake_retrieve(*args: object, user_id: str) -> list[RetrievedChunk]:
+        asked.append((*args, user_id))
         return [strong, weak]
 
     sent: list[str] = []

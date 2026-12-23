@@ -108,7 +108,7 @@ def model_calls(monkeypatch: pytest.MonkeyPatch, tool: str, arguments: dict[str,
             Message.ToolCall(function=Message.ToolCall.Function(name=tool, arguments=arguments))])
 
     monkeypatch.setattr(llm, "chat_with_tools_stream", reply)
-    monkeypatch.setattr(agent_router, "recall", lambda question: [])
+    monkeypatch.setattr(agent_router, "recall", lambda question, user_id: [])
     monkeypatch.setenv("AGENT_ROUTER", "agent")
     return seen
 
@@ -160,7 +160,7 @@ def test_a_query_postgres_refuses_or_stops_still_goes_to_the_model(error: Except
 
 
 def search_fails(error: Exception) -> ToolRegistry:
-    registry = ToolRegistry()
+    registry = ToolRegistry("test-user")
     registry.register(Tool("searchNotes", "Find notes.", SearchNotesArgs, failing(error), untrusted=True))
     return registry
 
@@ -183,7 +183,7 @@ def test_the_direct_route_ends_the_run_and_does_not_ask_the_agent(monkeypatch: p
 
     def agent(question: str, *args: Any, **kwargs: Any) -> Any:
         asked.append(question)
-        return run_agent("hello")
+        return run_agent("hello", search_fails(LOST))
 
     with pytest.raises(psycopg.OperationalError):
         run_hybrid("Show my knee notes", ToSearch(), search_fails(LOST), agent)  # type: ignore[arg-type]
