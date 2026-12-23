@@ -1,4 +1,5 @@
 import { READ_TIMEOUT_MS, SAVE_TIMEOUT_MS } from "../config.js";
+import { deleteInPython } from "../delete-route.js";
 import { failed } from "../python-errors.js";
 import { IngestResult, Note, type NoteFieldsRequest, type NoteRequest } from "./schemas.js";
 
@@ -11,6 +12,7 @@ export interface AskNotesClient {
   // Project 4.1, Journal: save a note (the model extracts its fields), and correct those fields.
   save(request: NoteRequest): Promise<IngestResult>;
   fixFields(id: number, fields: NoteFieldsRequest): Promise<Note | null>; // null: not this user's note
+  remove(id: number): Promise<boolean>; // false: not this user's note
 }
 
 // Server-Sent Events: each event is "data: {json}" followed by an empty line. Used by the agent.
@@ -59,4 +61,5 @@ export const askNotesClient: AskNotesClient = {
     if (!response.ok) return failed(response, `/notes/${id}/fields`);
     return Note.parse(await response.json());
   },
+  remove: (id) => deleteInPython(PYTHON_URL, `/notes/${id}`),
 };

@@ -71,6 +71,7 @@ const CALLS: [string, number, string, () => request.Test][] = [
   ["one note", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).get("/api/notes/5")],
   ["saving a note", SAVE_TIMEOUT_MS, SAVE, () => request(app).post("/api/notes").send({ text: "knee sore" })],
   ["fixing a note", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).put("/api/notes/5/fields").send({ body_part: null, severity: null, note_date: null })],
+  ["deleting a note", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).delete("/api/notes/5")],
   ["the documents", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).get("/api/documents")],
   ["fixing a document", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).put("/api/documents/3/fields").send(FIELDS)],
   ["a document's file", READ_TIMEOUT_MS, TOO_SLOW, () => request(app).get("/api/documents/3/file")],

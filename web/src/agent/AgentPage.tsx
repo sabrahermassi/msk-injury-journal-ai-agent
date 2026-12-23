@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { fetchNote, type Note } from "../ask-notes/api";
+import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
 import { documentFileUrl } from "../documents/api";
 import { messageFor } from "../server-message";
 import {
@@ -124,7 +124,11 @@ export default function AgentPage() {
       const note = await fetchNote(citation.note_id);
       if (thisLookup === lookup.current) setOpened({ turn, note, citation }); // still the latest click
     } catch (failure) {
-      if (thisLookup === lookup.current) update(turn, { error: messageFor(failure, "Could not load that note. Is the AI service running?") });
+      const error =
+        failure instanceof NoteNotFound
+          ? "This note was not found. It may have been deleted."
+          : messageFor(failure, "Could not load that note. Is the AI service running?");
+      if (thisLookup === lookup.current) update(turn, { error });
     } finally {
       if (thisLookup === lookup.current) setOpening(null);
     }

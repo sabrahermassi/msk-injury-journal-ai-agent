@@ -1,12 +1,13 @@
 from datetime import date
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field, field_validator
 
 from app.ask_notes.ingest import (
     IngestResult,
     Note,
     NoteFields,
+    delete_note,
     fix_fields,
     get_note,
     ingest_note,
@@ -15,10 +16,8 @@ from app.core.env import require_env
 from app.core.request_limits import StrictRequest
 from app.core.users import ONLY_USER
 
-# Project 2 endpoints. app/api.py plugs this router into the one FastAPI app.
-# Project 4.1 adds PUT /notes/{id}/fields: the Journal corrects the fields the model extracted.
-# /retrieve, /ask and /ask/stream are gone since Project 4.1: every question goes through the agent,
-# whose askNotes tool runs the same ask() code.
+# One note: save it, read it, correct the fields the model extracted, delete it. app/api.py plugs this router into the one
+# FastAPI app. Questions go through the agent, whose askNotes tool runs ask().
 router = APIRouter(tags=["ask notes"])
 
 
@@ -76,3 +75,11 @@ def fix_fields_endpoint(note_id: int, request: NoteFieldsRequest) -> Note:
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")
     return note
+
+
+@router.delete("/notes/{note_id}", status_code=204)
+def delete_note_endpoint(note_id: int, request: Request) -> None:
+    """Delete a note for good. 404 if it isn't yours."""
+    if not delete_note(note_id, ONLY_USER):
+        raise HTTPException(status_code=404, detail="Note not found.")
+    request.app.state.forget_chats()

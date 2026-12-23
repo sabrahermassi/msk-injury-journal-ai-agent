@@ -32,6 +32,7 @@ flowchart LR
 | `POST /api/notes` | Save a new note | `POST /notes` |
 | `GET /api/notes/:id` | One full note, to show a citation | `GET /notes/{note_id}` |
 | `PUT /api/notes/:id/fields` | Correct a note's extracted fields | `PUT /notes/{note_id}/fields` |
+| `DELETE /api/notes/:id` | Delete a note for good | `DELETE /notes/{note_id}` |
 | `POST /api/journal` | The notes, filtered, or matching a text | `POST /journal` |
 | `GET /api/journal/body-parts` | The body parts in the notes, for the dropdown | `GET /journal/body-parts` |
 | `GET /api/journal/timeline` | Pain over time per body part | `GET /journal/timeline` |
@@ -174,6 +175,23 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The notes service is not available."}` | Python failed or can't be reached. |
 
+### `DELETE /api/notes/:id`
+
+**Request:** `id` in the path, a whole number of at least 1. No body.
+
+**What it does:** deletes the note and its chunks for good. There is no undo. Then every open web chat forgets its memory, as after a PDF's delete. Facts the agent remembered are not linked to a note, so they stay.
+
+**Success:** `204`, no body.
+
+**Errors**
+
+| Status | Body | When |
+| --- | --- | --- |
+| `400` | `{"error": "Invalid note id."}` | The id is not a whole number of at least 1. |
+| `404` | `{"error": "Note not found."}` | No such note for this user, or it is already deleted. No chat is cleared. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
+| `502` | `{"error": "Deleting this note failed. Try again."}` | Python failed or can't be reached. |
+
 ### `POST /api/journal`
 
 **Request:** every field is optional.
@@ -248,6 +266,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `POST /notes` | as `/api/notes` | `200`, `{note_id, chunks, created}` | TS API |
 | `GET /notes/{note_id}` | none | `200`, the note | TS API |
 | `PUT /notes/{note_id}/fields` | as `/api/notes/:id/fields` | `200`, the note | TS API |
+| `DELETE /notes/{note_id}` | none | `204`, no body | TS API |
 | `POST /journal` | as `/api/journal` | `200`, the list of notes | TS API |
 | `GET /journal/body-parts` | none | `200`, the list | TS API |
 | `GET /journal/timeline` | none | `200`, the list | TS API |
@@ -264,7 +283,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | Status | When |
 | --- | --- |
 | `400` | The `Content-Length` header is not a number. `POST /documents`: no file, or more than one (`bad_upload`). |
-| `404` | `GET /notes/{id}` or `PUT /notes/{id}/fields`: no such note for this user. `POST /agent/confirm`: no pending proposal with this key. |
+| `404` | `GET /notes/{id}`, `PUT /notes/{id}/fields` or `DELETE /notes/{id}`: no such note for this user. `POST /agent/confirm`: no pending proposal with this key. |
 | `413` | The body is larger than 1,000,000 bytes. A declared `Content-Length` over the limit is refused before the body is read. Without one, the body is read and counted until it goes over the limit. `POST /documents` is the exception: it allows about 10 MB and answers the coded `too_large` body in both cases. |
 | `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. `POST /documents` is the exception: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
 | `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). The database can't be reached (any endpoint, except the upload's `save_failed`). `POST /agent/confirm`: the write failed. `DELETE /documents/{document_id}`: the file could not be removed, so nothing was deleted. |

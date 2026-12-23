@@ -29,6 +29,7 @@ const ROUTES: [string, () => request.Test][] = [
   ["one note", () => request(app).get("/api/notes/5")],
   ["saving a note", () => request(app).post("/api/notes").send({ text: "knee sore" })],
   ["fixing a note", () => request(app).put("/api/notes/5/fields").send({ body_part: null, severity: null, note_date: null })],
+  ["deleting a note", () => request(app).delete("/api/notes/5")],
   ["the documents", () => request(app).get("/api/documents")],
   ["fixing a document", () => request(app).put("/api/documents/3/fields").send(FIELDS)],
   ["a document's file", () => request(app).get("/api/documents/3/file")],

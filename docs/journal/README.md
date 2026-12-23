@@ -63,6 +63,16 @@ old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent
 - Below the box, **Latest notes** lists your newest notes, 5 rows at first. After saving or fixing, it
   reloads. The Journal's chart and body part dropdown reload each time you open the Journal.
 
+## Deleting a note
+
+- Each note in the results and in **Latest notes** has a **Delete** button. A second click on the page confirms it. It is final:
+  no trash and no undo.
+- The note's chunks go with it, so search, the chart, the body part dropdown and the doctor summary no longer show it. The same
+  text can be saved again.
+- Every open chat on the Ask page forgets its memory. An answer already on the page can still show a quote from the note;
+  opening it says "This note was not found. It may have been deleted."
+- Facts the agent remembered are not linked to a note, so they stay.
+
 ## Injury timeline
 
 - A line chart of severity (0–10) by date for one body part; the dropdown picks it, the one with the most
@@ -71,7 +81,7 @@ old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent
   fields only, never note text. Body parts are in lower case, like the dropdown.
 - A note without a date, a severity or a body part can't be placed, so it isn't on the chart. Fixing its
   fields puts it there. Up to 1,000 points.
-- Drawn in plain SVG: no chart library, so no new dependency. It reloads after a note is added or fixed.
+- Drawn in plain SVG: no chart library, so no new dependency. It reloads each time you open the Journal, and after a note is deleted there.
 
 ## Doctor summary
 

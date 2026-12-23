@@ -14,7 +14,7 @@ async function save(headers: Record<string, string>, settings: Record<string, st
   vi.stubEnv("ALLOWED_ORIGINS", settings.origins);
   vi.resetModules(); // the settings are read when the files are loaded
   const { createApp } = await import("../src/app.js");
-  const askNotes = { note: vi.fn(), save: vi.fn(), fixFields: vi.fn() };
+  const askNotes = { note: vi.fn(), save: vi.fn(), fixFields: vi.fn(), remove: vi.fn() };
   return request(createApp({ askNotes })).post("/api/notes").set({ "Content-Type": "application/json", ...headers }).send(body);
 }
 

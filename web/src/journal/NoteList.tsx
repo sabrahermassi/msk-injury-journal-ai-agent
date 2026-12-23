@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DeleteButton from "../DeleteButton";
 import { documentFileUrl, shortDate, type SavedDocument } from "../documents/api";
 import type { JournalNote } from "./api";
 
@@ -19,7 +20,18 @@ function byDate(a: Entry, b: Entry): number {
 // Project 4.1: notes as rows (date, body part, text, severity). Project 4.2: documents (PDFs) in the same list, by date.
 // Only `step` rows at first; "Show more" adds the next ones, so a long journal never fills the page.
 // With no documents the notes keep the order they came in (a typed search puts the best match first).
-export default function NoteList({ notes, documents = [], step }: { notes: JournalNote[]; documents?: SavedDocument[]; step: number }) {
+// A note has a Delete button; a PDF is deleted on the Documents page.
+export default function NoteList({
+  notes,
+  documents = [],
+  step,
+  onDeleted,
+}: {
+  notes: JournalNote[];
+  documents?: SavedDocument[];
+  step: number;
+  onDeleted: (noteId: number) => void;
+}) {
   const [shown, setShown] = useState(step);
   const entries: Entry[] = [
     ...notes.map((note): Entry => ({ kind: "note", note })),
@@ -45,6 +57,7 @@ export default function NoteList({ notes, documents = [], step }: { notes: Journ
                     {entry.note.score.toFixed(1)}
                   </span>
                 )}
+                <DeleteButton url={`/api/notes/${entry.note.id}`} what="note" onDeleted={() => onDeleted(entry.note.id)} />
               </div>
             </li>
           ) : (

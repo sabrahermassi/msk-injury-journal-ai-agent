@@ -4,7 +4,7 @@ import { createApp } from "../src/app.js";
 
 afterEach(() => vi.restoreAllMocks());
 
-const askNotes = { note: vi.fn(), save: vi.fn(), fixFields: vi.fn() };
+const askNotes = { note: vi.fn(), save: vi.fn(), fixFields: vi.fn(), remove: vi.fn() };
 
 const send = (body: string) => request(createApp({ askNotes })).post("/api/notes").set("Content-Type", "application/json").send(body);
 

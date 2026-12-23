@@ -11,8 +11,9 @@ import "./JournalPage.css";
 export default function NewEntryPage() {
   const [version, setVersion] = useState(0); // goes up when a note is added or fixed: the list reloads
   const [recent, setRecent] = useState<JournalNote[] | null>(null);
+  const [deleted, setDeleted] = useState<ReadonlySet<number>>(new Set()); // ids of the notes deleted here
   const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0); // "Try again" adds one
+  const [attempt, setAttempt] = useState(0); // "Try again" adds one, and so does a delete: an older note takes the free place
 
   useEffect(() => {
     let current = true; // false once a newer request started: a late, older answer is ignored
@@ -38,6 +39,13 @@ export default function NewEntryPage() {
     document.getElementById("new-note")?.focus();
   }, []);
 
+  function handleDeleted(noteId: number) {
+    setDeleted((all) => new Set(all).add(noteId));
+    setAttempt((n) => n + 1);
+  }
+
+  const shown = recent && recent.filter((note) => !deleted.has(note.id));
+
   return (
     <main>
       <header className="page-head">
@@ -45,7 +53,7 @@ export default function NewEntryPage() {
         <p>Write how it went today. The body part, severity and date are read for you, and you can fix them.</p>
       </header>
 
-      <AddNote onChanged={() => setVersion((v) => v + 1)} />
+      <AddNote deleted={deleted} onChanged={() => setVersion((v) => v + 1)} />
 
       <h2 className="section-title">Latest notes</h2>
       {error && (
@@ -58,8 +66,8 @@ export default function NewEntryPage() {
         />
       )}
       {recent === null && !error && <p className="loading">Loading your latest notes…</p>}
-      {recent !== null && recent.length === 0 && <p className="empty">No notes yet. Write your first one above.</p>}
-      {recent !== null && recent.length > 0 && <NoteList key={version} notes={recent} step={5} />}
+      {shown !== null && shown.length === 0 && <p className="empty">No notes yet. Write your first one above.</p>}
+      {shown !== null && shown.length > 0 && <NoteList key={version} notes={shown} step={5} onDeleted={handleDeleted} />}
     </main>
   );
 }

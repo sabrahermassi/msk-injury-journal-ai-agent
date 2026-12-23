@@ -4,6 +4,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from app.agent import router as agent_router
 from app.api import app
 from app.ask_notes.ingest import Note, NoteFields
 
@@ -86,3 +87,12 @@ ALL = {"body_part": "knee", "severity": 3, "note_date": "2026-04-03"}
 def test_bad_fields_are_rejected_before_the_database(body: dict[str, Any], fixes: list[tuple[int, NoteFields]]) -> None:
     assert client.put("/notes/5/fields", json=body).status_code == 422
     assert fixes == []
+
+
+def test_the_chats_forget_after_a_delete_and_not_after_a_404(monkeypatch: pytest.MonkeyPatch) -> None:
+    forgotten: list[str] = []
+    monkeypatch.setattr(agent_router.conversations, "forget_memories", lambda: forgotten.append("forgot"))
+    monkeypatch.setattr("app.ask_notes.router.delete_note", lambda note_id, user_id: note_id == 5)
+    assert client.delete("/notes/6").status_code == 404 and forgotten == []
+    response = client.delete("/notes/5")
+    assert response.status_code == 204 and response.content == b"" and forgotten == ["forgot"]

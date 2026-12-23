@@ -5,7 +5,7 @@ import Failed from "./Failed";
 
 // Project 4.1: severity over time for one body part, from the saved fields. No language model.
 // Notes without a date, a severity or a body part can't be placed, so they aren't on the chart.
-// `version` goes up each time the Journal is shown: the chart reloads (0 = not shown yet, nothing loads).
+// `version` goes up each time the Journal is shown or a note is deleted: the chart reloads (0 = not shown yet, nothing loads).
 
 const HEIGHT = 240;
 const LEFT = 36; // room for the severity labels

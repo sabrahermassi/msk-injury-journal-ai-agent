@@ -6,14 +6,16 @@ import Failed from "./Failed";
 
 // Project 4.1: type a new note and save it. The fields the model read are shown to confirm or fix,
 // because a wrong field otherwise ends up silently in the filters, counts and timeline.
-export default function AddNote({ onChanged }: { onChanged: () => void }) {
+// `deleted`: a note deleted from the list below has no fields left to fix, so its form closes.
+export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<number>; onChanged: () => void }) {
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false); // the note is being saved: the box is locked
   const [fixing, setFixing] = useState(false); // the fixes are being saved: the fields are locked
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   // The note just saved. Its fields load separately: a failed load must not look like a failed save.
-  const [saved, setSaved] = useState<{ id: number; created: boolean } | null>(null);
+  const [lastSaved, setSaved] = useState<{ id: number; created: boolean } | null>(null);
+  const saved = lastSaved !== null && deleted.has(lastSaved.id) ? null : lastSaved;
   const [fieldsLoaded, setFieldsLoaded] = useState(false);
   const [fieldsError, setFieldsError] = useState("");
   // The fields as the form shows them (strings: "" = unknown).
