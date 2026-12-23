@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core import run_record
 from app.core.query_log import QueryTrace
 from app.rag_evals import compare as compare_module
 from app.rag_evals.compare import (
@@ -53,6 +54,25 @@ def test_saving_again_replaces_the_file_whole_and_leaves_no_temp_file(
     path = save(one_mode({"keyword": 0.9}), "baselines")
     assert load_results(path).modes["bm25"].hit_rate_by_kind == {"keyword": 0.9}
     assert [p.name for p in tmp_path.iterdir()] == ["baselines.json"]
+
+
+def test_main_saves_what_made_the_results_and_an_old_file_still_loads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run_record, "model_digests", lambda names: {name: "sha" for name in names})
+    monkeypatch.setattr(run_record, "git_commit", lambda: "abc123")
+    monkeypatch.setenv("EMBED_MODEL", "embed")
+    monkeypatch.setattr(compare_module, "RESULTS_DIR", tmp_path)
+    monkeypatch.setattr(compare_module, "require_eval_database", lambda: None)
+    monkeypatch.setattr(compare_module, "resolve_note_ids", lambda notes: {})
+    monkeypatch.setattr(compare_module, "compare", lambda *args: one_mode({}))
+    monkeypatch.setattr("sys.argv", ["compare", "--modes", "bm25", "weighted-0.7+minilm", "--save", "new"])
+    compare_module.main()
+    made = load_results(tmp_path / "new.json").made_with
+    assert made is not None and made["git_commit"] == "abc123" and made["model_digests"]["embed"] == "sha"
+    assert made["question_files"].keys() == {"eval/rag_evals/golden.json", "eval/ask_notes/notes.json"}
+    assert made["rerankers"] == {"cross-encoder/ms-marco-MiniLM-L-6-v2": "version not recorded"}
+    assert load_results(Path("eval/rag_evals/results/final.json")).made_with is None
 
 
 def test_a_failed_write_keeps_the_previous_results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

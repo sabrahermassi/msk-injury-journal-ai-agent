@@ -24,7 +24,6 @@ import json
 import math
 import os
 import platform
-import subprocess
 import time
 import uuid
 from collections import defaultdict
@@ -47,6 +46,8 @@ from app.ask_notes.setup_db import setup_db
 from app.core import query_log
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
+from app.core.run_record import run_record
+from app.rag_evals.cross_encoder import MODELS as RERANKERS
 from app.redesign.compare import matches
 from app.redesign.synthetic import load_batches
 
@@ -287,36 +288,12 @@ def summarize(rows: list[Row]) -> dict[str, Any]:
     }
 
 
-def model_digests(names: list[str]) -> dict[str, str | None]:
-    """Ollama's digest for each model name, so a model that changed under the same name shows up."""
-    try:
-        from ollama import Client
-
-        listed = Client(host=require_env("OLLAMA_URL")).list().models
-        found = {str(m.model): str(m.digest) for m in listed}
-    except Exception:  # noqa: BLE001 - the digest is a note about the run, never a reason to stop it
-        found = {}
-    return {name: found.get(name) or found.get(f"{name}:latest") for name in names}
-
-
-def git_commit() -> str | None:
-    try:
-        done = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5, check=True)
-        return done.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
 def setup_record(database: str, version: int) -> dict[str, Any]:
-    """What a run needs to be repeated: hardware, models (with digests), settings and the commit."""
-    models = {"LLM_MODEL": os.environ.get("LLM_MODEL"), "EMBED_MODEL": os.environ.get("EMBED_MODEL"),
-              "GUARD_MODEL": os.environ.get("GUARD_MODEL") or None}
+    """What a run needs to be repeated: hardware, settings, and the question file, commit and models (with digests)."""
     return {
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
-        "git_commit": git_commit(),
+        **run_record([GOLDEN_PATH], rerankers=[RERANKERS["minilm"]]),
         "hardware": f"{platform.platform()} {platform.machine()}, {os.cpu_count()} cpus",
-        "models": models,
-        "model_digests": model_digests([name for name in models.values() if name]),
         "agent_router": os.environ.get("AGENT_ROUTER") or os.environ.get("ASSISTANT_ROUTER") or "agent",
         "database": database,
         "golden_version": version,
@@ -358,6 +335,7 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
         return
     golden = load_golden()
     cases = [case for case in golden.cases if args.only in (None, case.type)]
+    setup = setup_record(database, golden.version)  # before the first question: what the run starts with
     warm_up(ask)
     run_id = new_run_id()
     rows: list[Row] = []
@@ -368,7 +346,7 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
         print(f"{'OK  ' if row.auto_ok else 'MISS'} {case.id:13} {case.type:12} {seconds:>6} "
               f"{row.model_calls} calls {row.stop_reason} tools {row.tools}")
     summary = summarize(rows)
-    run = {"run_id": run_id, "setup": setup_record(database, golden.version), "full_set": args.only is None,
+    run = {"run_id": run_id, "setup": setup, "full_set": args.only is None,
            "warm_up": True, "summary": summary, "cases": [row.model_dump() for row in rows]}
     path = args.save or RESULTS_DIR / f"golden-{run_id}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
