@@ -12,7 +12,6 @@ from app.ask_notes import pdf_fields
 from app.ask_notes.pdf_check import check_pdf
 from app.ask_notes.pdf_chunker import PdfChunk, chunk_pdf
 from app.ask_notes.pdf_fields import (
-    DOCUMENT_LABEL,
     SYSTEM,
     DocumentFields,
     FieldsFailed,
@@ -24,6 +23,7 @@ from app.ask_notes.pdf_fields import (
     reading_text,
     without_patient_name,
 )
+from app.core.data_label import DOCUMENT_LABEL
 from app.core.model_call import ModelUnavailableError
 
 FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"

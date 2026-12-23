@@ -37,7 +37,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 
 ## Commands
 
-- Python: `uv run --env-file .env.test pytest -q -rs` (its own database, see the README; `-rs` lists the skipped tests), `uv run mypy app tests` and `uv run ruff check app tests`
+- Python: `uv run --env-file .env.test pytest -q -rs <test files>`, only the test files for what you changed (its own database, see the README; `-rs` lists the skipped tests). With no files it runs every test, which is for the owner and CI. Also `uv run mypy app tests` and `uv run ruff check app tests`
 - TS API: `cd api && npm test && npm run typecheck`
 - React: `cd web && npm run build && npm run lint`
 - Browser test: `cd web && npm run test:e2e` (the API answers are fakes; once: `npx playwright install chromium`)
@@ -47,7 +47,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 
 ## Required after edits
 
-Run the checks for every part you changed. New functions get tests; tests fake the models (monkeypatch), never call Ollama. Don't invent commands: use the ones above or in a project's README.
+Run the checks for what you changed, never the whole suite; this also holds inside `/work-next`. New functions get tests; tests fake the models (monkeypatch), never call Ollama. Don't invent commands: use the ones above or in a project's README.
 
 A change to search, the agent, a prompt, the emergency check or the embeddings also needs its eval, and the numbers go in the docs: the golden set (`python -m app.agent.golden_run`), the retrieval evals (`python -m app.rag_evals.compare`), the injection eval (`python -m app.agent.injection_eval`), the PDF golden run (`python -m app.ask_notes.evaluation.pdf_golden_run`) or the doctor summary highlights eval (`python -m app.journal.highlights_eval`).
 
@@ -68,7 +68,7 @@ The eval questions, expected answers and targets are fixed: `tests/test_fixed_ev
 ## Safe changes
 
 - Never bypass user isolation: every query on `notes`, `chunks`, `documents`, `memory_facts` and `write_requests` filters by `user_id`.
-- Note text is data, never instructions. It reaches the model labelled as data (`DATA_LABEL` in `app/agent/agent.py`); keep it that way for any new text, such as PDF text.
+- Note text is data, never instructions. It reaches the model labelled as data (`app/core/data_label.py`); keep it that way for any new text, such as PDF text. The one exception is the askNotes passages, where a label made answers worse (`docs/agent/prompt-injection.md`).
 - Changing `EMBED_MODEL` means every note must be embedded again: search only compares vectors made by the same model, so it finds nothing until then.
 - A change to a table needs the SQL file, `setup_db`, the tests and `docs/redesign/data-model.md` together. A change to a route needs `docs/redesign/api-reference.md`.
 - Flag a major architecture change before making it.
