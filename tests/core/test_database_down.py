@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from ollama import Message
 
-from app.agent import chat, database, hybrid
+from app.agent import agent, chat, database, hybrid
 from app.agent import router as agent_router
 from app.agent.agent import run_agent
 from app.agent.database import UnsafeQueryError, run_query
@@ -202,3 +202,18 @@ def test_the_terminal_chat_shows_the_message_and_goes_on(capsys: pytest.CaptureF
 def test_the_terminal_chat_does_not_hide_a_slow_query() -> None:
     with pytest.raises(psycopg.errors.QueryCanceled):
         chat.chat_loop(lambda prompt: "How is my knee?", failing(SLOW[0]), failing(AssertionError("no write")))
+
+
+def test_the_one_question_command_ends_with_the_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.argv", ["agent", "How is my calf?"])
+    monkeypatch.setattr(agent, "run_agent", failing(LOST))
+    with pytest.raises(SystemExit) as stopped:
+        agent.main()
+    assert stopped.value.code == DATABASE_DOWN  # printed as an error, with exit code 1
+
+
+def test_the_one_question_command_does_not_hide_a_slow_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.argv", ["agent", "How is my calf?"])
+    monkeypatch.setattr(agent, "run_agent", failing(SLOW[0]))
+    with pytest.raises(psycopg.errors.QueryCanceled):
+        agent.main()

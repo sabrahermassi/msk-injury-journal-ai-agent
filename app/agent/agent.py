@@ -69,7 +69,7 @@ from app.ask_notes.input_check import CRISIS, MEDICAL, OUT_OF_SCOPE, Level, emer
 from app.agent.memory import FACTS_HEADER
 from app.agent.tools import NOT_ANSWERED, ToolRegistry, UnknownToolError, collecting_citations, default_registry, keep_citations
 from app.core import llm, query_log
-from app.core.db import is_database_down
+from app.core.db import DATABASE_DOWN, is_database_down
 
 logger = logging.getLogger(__name__)
 
@@ -1031,7 +1031,12 @@ def main() -> None:
     started = time.monotonic()
     if emergency_level(sys.argv[1]) == "medical":  # the warning first, then the normal answer
         print(f"Warning: {MEDICAL}")
-    result = run_agent(sys.argv[1])
+    try:
+        result = run_agent(sys.argv[1])
+    except Exception as error:
+        if is_database_down(error):  # never the driver's own text: it can hold connection details
+            sys.exit(DATABASE_DOWN)
+        raise
     for number, message in enumerate(result.messages, start=1):
         print(f"--- message {number}: {message['role']} ---")
         print(json.dumps(message, indent=2, default=str))

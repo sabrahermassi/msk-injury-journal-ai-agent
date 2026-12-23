@@ -74,7 +74,7 @@ export default function JournalPage({ visit }: { visit: number }) {
         const own = loadedBodyParts.current
           ? "Could not refresh the body parts, so the dropdown may be out of date."
           : 'Could not load the body parts, so the dropdown only has "Any".';
-        setBodyPartsError(messageFor(failure, own));
+        setBodyPartsError(`${own} ${messageFor(failure, "")}`.trim()); // both: what is missing here, and why
       });
   }
 
@@ -87,7 +87,7 @@ export default function JournalPage({ visit }: { visit: number }) {
         setDocumentsError("");
       })
       .catch((failure: unknown) => {
-        if (thisRequest === latestDocuments.current) setDocumentsError(messageFor(failure, "Could not load your documents, so the list shows notes only."));
+        if (thisRequest === latestDocuments.current) setDocumentsError(`Could not load your documents, so the list shows notes only. ${messageFor(failure, "")}`.trim());
       });
   }
 
