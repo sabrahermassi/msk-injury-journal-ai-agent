@@ -103,6 +103,7 @@ How the owner wants a session to behave.
 - Use concrete before/after tables when a number or a behaviour changes.
 - The product is an "agent", never an "assistant".
 - Own a mistake in one line, then fix it.
+- Plans (plan mode included): keep them short, in plain, easy English: what will change for me, the steps in a few bullets, and any decision I need to make. No file names, function names or code details. Exception: if the work touches architecture, security, the database or another critical path, also list the files you will change and the risk of each change.
 
 **Working**
 - One step at a time, in order. Don't start the next one until told, except inside `/work-next`.
