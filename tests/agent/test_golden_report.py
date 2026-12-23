@@ -161,7 +161,16 @@ def test_compare_with_the_same_setup_only_shows_the_commits(tmp_path: Path) -> N
 def test_compare_never_takes_a_missing_field_as_the_same(tmp_path: Path, missing: dict[str, Any]) -> None:
     old = run_file(tmp_path, "old.json", **missing)
     for text in (report.compare([old], [run_file(tmp_path, "new.json")]), report.compare([old], [old])):
-        assert "- **Not recorded** in every run:" in text and "(not recorded →" in text
+        assert "- **Not recorded** in every run:" in text and "not recorded →" in text and "Warning" not in text
+
+
+@pytest.mark.parametrize("guard_after", [None, "g1"])
+def test_one_missing_digest_does_not_hide_a_model_that_changed(tmp_path: Path, guard_after: str | None) -> None:
+    before = run_file(tmp_path, "b.json", model_digests={"qwen2.5:3b": "old", "guard": None})
+    after = run_file(tmp_path, "a.json", model_digests={"qwen2.5:3b": "new", "guard": guard_after})
+    text = report.compare([before], [after])
+    assert "**Warning:** the runs differ in model digests (guard not recorded, qwen2.5:3b old →" in text
+    assert "**Not recorded** in every run: model digests" in text
 
 
 def test_a_real_old_results_file_still_loads_and_says_not_recorded() -> None:

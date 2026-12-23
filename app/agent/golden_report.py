@@ -15,6 +15,7 @@ import argparse
 import json
 import statistics
 from collections.abc import Callable
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -273,24 +274,37 @@ SAME_SETUP = (("question set", "question_files"), ("models", "models"), ("model 
 NOT_RECORDED = "not recorded"
 
 
-def recorded(run: Run, key: str) -> Any:
-    """One setup field, or NOT_RECORDED when it is missing or Ollama gave no digest: never the same as anything."""
+def recorded(run: Run, key: str) -> dict[str, Any] | None:
+    """One setup field, part by part (each model, each file), or None when the file lacks it. A digest Ollama did not
+    give stays in as None, "not recorded": only that model is unknown, the others can still be compared."""
     value = run["setup"].get(key)
-    return NOT_RECORDED if not value or (key == "model_digests" and None in value.values()) else value
-
-
-def as_text(value: Any) -> str:
-    """A setup field as text. A hash is long, and its start is enough to read."""
+    if not value:
+        return None
     if not isinstance(value, dict):
-        return str(value)
-    return ", ".join(f"{name} {str(part)[:12] if len(str(part)) == 64 else part}" for name, part in sorted(value.items()) if part)
+        return {"": value}
+    return value if key == "model_digests" else {name: part for name, part in value.items() if part}
+
+
+def differ(one: dict[str, Any], other: dict[str, Any]) -> bool:
+    """True when a part is known on both sides and not the same. A part that only one side has is a difference too."""
+    pairs = [(one.get(name, ""), other.get(name, "")) for name in one | other]
+    return any(a != b for a, b in pairs if a is not None and b is not None)
+
+
+def as_text(parts: dict[str, Any] | None) -> str:
+    """A setup field as text. A hash is long, and its start is enough to read."""
+    if parts is None:
+        return NOT_RECORDED
+    short = {name: NOT_RECORDED if part is None else str(part)[:12] if len(str(part)) == 64 else str(part)
+             for name, part in parts.items()}
+    return ", ".join(f"{name} {part}".strip() for name, part in sorted(short.items()))
 
 
 def commit_of(run: Run) -> str:
     """The commit, and whether the code that ran was changed after it: then the commit alone does not say what ran."""
     changed = run["setup"].get("uncommitted_changes")
     note = {True: " with uncommitted changes", False: "", None: " (uncommitted changes not recorded)"}[changed]
-    return f"{recorded(run, 'git_commit')}{note}"
+    return f"{as_text(recorded(run, 'git_commit'))}{note}"
 
 
 def asked(run: Run) -> list[str]:
@@ -311,11 +325,11 @@ def setup_lines(before: list[Run], after: list[Run]) -> list[str]:
         lines.append(f"- **Warning:** the runs did not ask the same questions ({' → '.join(counts)}), so they are not comparable.")
     for label, key in SAME_SETUP:
         values = [recorded(run, key) for run in before + after]
-        known = [value for value in values if value != NOT_RECORDED]
+        known = [value for value in values if value is not None]
         both = f"{label} ({side(before, key)} → {side(after, key)})"
-        if any(value != known[0] for value in known):
+        if any(differ(one, other) for one, other in combinations(known, 2)):
             lines.append(f"- **Warning:** the runs differ in {both}, so they are not comparable.")
-        if len(known) < len(values):
+        if any(value is None or None in value.values() for value in values):
             lines.append(f"- **Not recorded** in every run: {both}, so it may differ.")
     return lines
 
