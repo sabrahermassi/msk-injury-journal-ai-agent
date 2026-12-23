@@ -55,6 +55,20 @@ LONG = "a" * 130
     ("a.ts", "const x = `\n// a\n// b\n// c\n`;\n", 0),
     ("a.tsx", "<p>Don't</p>\n// a\n// b\n// c\n", 1),
     ("a.sql", f"  -- {LONG}", 1),
+    ("a.sh", "cat <<X\nDon't\nX\n# a\n# b\n# c\n", 1),
+    ("a.sh", "cat <<'X'\n# a\n# b\n# c\nX\n", 0),
+    ("a.sh", "echo it\\'s 'a\\' <<<word\n# a\n# b\n# c\n", 1),
 ])
 def test_the_check_itself(name: str, source: str, count: int) -> None:
     assert len(too_long(name, source)) == count
+
+
+@pytest.mark.parametrize(("name", "source"), [
+    ("a.tsx", "<p>Type a ` here</p>\n// a\n"),
+    ("a.ts", "const re = /`/g;\n// a\n"),
+    ("a.css", "/* a\n"),
+    ("a.sh", "cat <<X\n# a\n"),
+])
+def test_a_file_that_cannot_be_read_to_its_end_fails_the_check(name: str, source: str) -> None:
+    with pytest.raises(ValueError, match="never closes"):
+        too_long(name, source)
