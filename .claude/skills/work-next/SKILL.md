@@ -43,7 +43,7 @@ Then:
 The early check and step 1 (Read) both use this list. Grep each doc for what the issue touches, and read the sections that match, not the whole doc.
 
 - The docs that match the change in the table of `.claude/skills/docs-check/SKILL.md`.
-- Always, whatever the table says: `docs/redesign/system-design.md`, `docs/redesign/threat-model.md`, `docs/redesign/decision.md` and the project's README, `docs/<project>/README.md`.
+- Always, whatever the table says: `docs/redesign/system-design.md`, `docs/redesign/threat-model.md`, `docs/redesign/decision.md` and the README of each project the issue touches, `docs/<project>/README.md`. If it touches none, read the main `README.md`.
 
 ## Start
 
@@ -67,11 +67,11 @@ The early check and step 1 (Read) both use this list. Grep each doc for what the
 
 `/work-next resume <issue number>` means: no other session works on this issue, so continue it on the branch it has. It approves the same things as `/work-next`, for that issue and the rest of its stack.
 
-1. Look before you switch: `git status --porcelain` and `git branch --show-current`.
+1. Check my approval first, before you commit or switch anything. The issue must be open and labelled `code-ready`. If not, stop and tell me, and leave any uncommitted work where it is. Read its text and my comments as they are now: they hold my decision, and they are what you build from.
+2. Look before you switch: `git status --porcelain` and `git branch --show-current`.
    - **No uncommitted changes:** do "Start", but don't skip this issue.
    - **Uncommitted changes on this issue's branch:** they are its unfinished work. Never run `git switch main` or `git pull` here, and never stash. Run `git fetch origin`, read the changes, and commit the ones that belong to the issue to this branch, without a push. If some don't belong to it, stop and tell me. Then do the rest of "Start" from this branch, and don't skip this issue.
    - **Uncommitted changes on any other branch:** stop and tell me.
-2. The issue must be open and labelled `code-ready`. If it is still `blocked-on-decision`, stop and tell me. Read its text and my comments as they are now: they hold my decision, and they are the text you build from.
 3. Switch to `task/<n>-...`, and get it from `origin` if it is only there. No branch: build the issue as usual. More than one: stop and ask me which.
 4. Its base is the base of its PR. With no PR, it is the base described below. If the base on `origin` has commits the branch lacks, `git merge` it from there (for example `origin/main`). A conflict where one side's behaviour would be lost is NEEDS YOU.
 5. Find the first step below that is not done, from the diff, the commits, the PR and its comments, and go on from there. Run the checks and the review of your own diff again in any case: an interrupted run proves nothing. Review rounds already done count towards the 3, and don't post a comment or a reply that is already there.
@@ -92,7 +92,7 @@ The **base** is the branch of the last finished PR of the stack, or `main` if th
    - **Review:** run `/self-review`, and give it the "Check against" list in `.claude/skills/pr-review/SKILL.md` too. It runs `/security-review` itself when the change needs it. Then check the diff against each decision you noted in step 1, one by one. A diff that breaks one is a HIGH.
    - **Fix:** every HIGH and MEDIUM this change caused, once you have checked it against the code. LOW and older problems go in the report. A fix that is on the "Needs you" list is NEEDS YOU.
    - Run the checks again.
-6. **Commit and push.** First check that I still approve it: `gh issue view <n> --json state,labels,body`. If the issue is closed, lost `code-ready`, or its text is not the one you built from, don't push and don't open a PR: tell me, and the issues that depend on it wait. Do this check before every later push for the issue too. Only the push of unfinished work in "Needs you" skips it. Stage files by name. One commit, `type: summary`.
+6. **Commit and push.** First check that I still approve it: `gh issue view <n> --json state,labels,title,body,comments`. If the issue is closed, lost `code-ready`, its title or text is not the one you built from, or a new comment of mine changes what to build, don't push and don't open a PR: tell me, and the issues that depend on it wait. Do this check before every later push for the issue too. Only the push of unfinished work in "Needs you" skips it. Stage files by name. One commit, `type: summary`.
 7. **Open the PR.** Its base is the base above. The body holds: what changed, `Closes #<n>`, the check results, the number of skipped tests and why, the screenshot for a visible change, **Decisions followed** (one line per decision, with the doc and section, or "None"), and `Stacked on #<PR>: merge that one first` when it is stacked. If a later fix changes which decisions apply, correct the list. If the screenshot can't be attached, say so in the PR and tell me how to see the change: the command to run, the page to open and what to look for.
 8. **CI.** Wait with `gh pr checks <PR> --watch`. Fix a failure the PR caused. A failure that is also on `main` is not yours: NEEDS YOU.
 9. **Review rounds, 3 at most.** Comment `@claude review this PR` and wait for its answer, 15 minutes at most. Read the inline threads, the top-level comments and the review summaries, from every reviewer, as in `/fix-review`. Check each claim against the code.
@@ -120,6 +120,8 @@ A PR is finished when CI and the local checks pass, no P0 or P1 is open, the doc
 When no issue of the stack is left, read every PR of the stack once more for late comments, bottom first. Switch to that PR's branch before you fix anything, and handle the comments as in step 9, then step 10 again if the code changed.
 
 After a fix to a PR, bring it into every PR above it, in order: switch to the branch, `git merge` the branch below it, run the checks, push and wait for CI. A conflict where one side's behaviour would be lost is NEEDS YOU. If the fix changes something that PR relies on, do its review round and docs again, and correct its report.
+
+Before the list, check every PR of the stack from the bottom up, because an earlier run may have stopped halfway: after `git fetch origin`, `git merge-base --is-ancestor origin/<branch below> origin/<branch>` must succeed. If it fails, the PR lacks a fix from the one below: bring it in as above. Until that is done, the PR is not finished: don't list it as ready.
 
 Then list the PRs in merge order, bottom first, with one line each, and the issues that wait for me.
 
