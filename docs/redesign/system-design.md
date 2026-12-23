@@ -345,7 +345,7 @@ flowchart TB
 | U1 | The TS API reads the file: type, size, one file. | Not a PDF, over 10 MB, or more than one file. | `not_pdf` 415, `too_large` 413, `empty` 422, or `bad_upload` 400, all with the coded body. |
 | U2 | Python: same hash, page count, text check. | A repeat is not a failure (`200`, `created: false`). Over 50 pages, an empty file, a scan. | `too_many_pages`, `empty`, `no_text` (all 422). |
 | U3 | Parse sections and tables, then chunk. | A broken or locked PDF. | `unreadable` 422. |
-| U4 | Extract the 8 fields, embed the chunks (Ollama). | The model answers wrongly twice, or Ollama is down or too slow. | `fields_failed` or `model_down` (503). |
+| U4 | Extract the 8 fields, embed the chunks (Ollama). | The model answers wrongly twice, or Ollama is down or too slow, or a model is not installed. | `fields_failed` or `model_down` (503). |
 | U5 | One commit: the document row and its chunks. | The database fails. Everything is rolled back and the temporary file deleted. | `save_failed` 500. |
 | U6 | The file is renamed to its final name. | The process dies after the commit: the document exists without its file. | Nothing now; the next upload of the same file writes it again, and opening the file says to upload it again. |
 
@@ -357,8 +357,8 @@ flowchart TB
 | Point | Step | It stops when | The user sees |
 | --- | --- | --- | --- |
 | Q1 | Emergency check, before any model. | A crisis: only the fixed message. A medical emergency: a warning above the answer. | The message, or the warning and then the answer. |
-| Q2 | The agent picks a tool (Ollama). | Ollama is down or too slow. | An `error` event: the model is not responding. The stream is already `200`. |
-| Q3 | Best search over note chunks and document chunks (the question is embedded first). | Nothing matches, or Ollama can't embed. Postgres down ends the run with a clear message. | "I could not find that in your notes." with no citations, or the error. |
+| Q2 | The agent picks a tool (Ollama). | Ollama is down or too slow, or the model is not installed. | An `error` event: the model is not responding, or the `ollama pull` command to run. The stream is already `200`. |
+| Q3 | Best search over note chunks and document chunks (the question is embedded first). | Nothing matches, or Ollama can't embed. Postgres down or a model that is not installed ends the run with a clear message. | "I could not find that in your notes." with no citations, or the error. |
 | Q4 | `askNotes` answers from the 5 best chunks and quotes them. | A quote is not word for word in its chunk: one retry, then the same refusal. A question that asks for advice or a lab judgment is refused before the search with the reason, by a phrase list in `input_check.py` that misses some wordings (see the PDF spec, "Advice questions, measured"); the answer itself is still held only by the prompt rule, no code checks it. | The refusal, never an unchecked quote. When askNotes refuses and no other tool ran, the agent returns that refusal, never its own draft. |
 | Q5 | The answer check (numbers, links, medical warning), then the `done` event. | The check fails: repair, at most twice, then a refusal. | The answer with its citations: a note citation, a PDF citation (document, page, section, quote), or both. Opening a PDF citation loads `/api/documents/:id/file#page=N`. |
 

@@ -80,7 +80,7 @@ The `done` event:
 | `400` | `{"error": "Invalid question.", "issues": [...]}` | The request fails the schema. |
 | `200`, then an `error` event | `"The AI service sent something unexpected."` | Python sent an event the schema does not know. The stream stops. |
 | `200`, then an `error` event | `"Connection to the AI service was lost."` | Python can't be reached or the connection broke. |
-| `200`, then an `error` event | Python's message | The database can't be reached, Ollama is down or too slow, or the run failed (`"The agent failed. Try again."`). |
+| `200`, then an `error` event | Python's message | The database can't be reached, Ollama is down or too slow, a model is not installed, or the run failed (`"The agent failed. Try again."`). |
 
 - Once the stream has started, the status is already `200`, so errors arrive as an `error` event, never as a status code.
 - If the page closes, the TS API stops reading. The Python run still finishes in the background, bounded by the agent's own limits.
@@ -334,20 +334,20 @@ One list for the whole app. The page shows the `error` text as it is.
 
 | Status | Where | Meaning | What the user can do |
 | --- | --- | --- | --- |
-| `400` | TS API | The request is wrong: the body fails the schema, or an id is not a number. `issues` lists the problems. | Fix the input. A bug in the page if it comes from a normal click. |
+| `400` | TS API | The request is wrong: the body fails the schema, or an id is not a number. `issues` lists the problems. A body that is not valid JSON has no `issues`: `{"error": "The request is not valid JSON."}`. | Fix the input. A bug in the page if it comes from a normal click. |
 | `403` | TS API, Python | The request comes from a foreign website: its Host or Origin is not in the allowed list. Refused before the body is read. The TS API sends `{"error": ...}`, Python `{"detail": ...}`. | Open the app at `http://localhost:5173`, or add the address to `ALLOWED_HOSTS` or `ALLOWED_ORIGINS`. |
 | `404` | TS API, Python | The note, the document or the pending save does not exist for this user. | Reload, or ask again. |
-| `413` | Python | The body is over 1 MB. The TS API's own JSON limit is 100 KB, so this rarely gets through. | Send less. A PDF upload has its own 10 MB limit, with code `too_large`. |
+| `413` | TS API, Python | A JSON body over the TS API's limit of 100 KB: `{"error": "The request is too large."}`. Python has its own limit of 1 MB, which a request through the TS API never reaches. | Send less. A PDF upload has its own 10 MB limit, with code `too_large`. |
 | `415`, `413`, `422`, `503`, `500` with a `code` | TS API, Python | A PDF upload was refused: `not_pdf`, `too_large`, `too_many_pages`, `no_text`, `empty`, `unreadable`, `fields_failed`, `model_down` or `save_failed`. The page chooses its text from the `code`. Table in the [PDF ingestion spec](pdf-ingestion-spec.md). | What the message says, for example upload a PDF with selectable text. |
 | `422` | Python | The body fails the Pydantic model. The TS API checks the same rules first. The page never sees a `422`: the TS API turns it into `502` (on the agent stream, into an `error` event). The one exception is a PDF upload: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with a `code`, passed through. | A bug in the schemas. The contract test (`api/tests/python-contract.test.ts`) compares the main schema properties, not every validator, so drift can go unseen. |
 | `502` | TS API | Python can't be reached, failed, or answered something the schema does not allow. | Start the AI service, then try again. |
 | `504` | TS API | A PDF upload took longer than 120 seconds. Python may still finish and save it. `{"error": "Reading this PDF took too long. It may still finish: check your documents, then try again."}` | Check the document list. Uploading the same file again says "already saved". |
-| `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, or a confirmed write failed (nothing saved). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502` except the upload, and the page shows it. A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start the database or Ollama, whichever the message names, or press Confirm again. It can't save twice. |
+| `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, a model is not installed (`The embedding model is not installed. Run: ollama pull nomic-embed-text`, with the real name), or a confirmed write failed (nothing saved). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502` except the upload, and the page shows it. A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start the database or Ollama, or run the `ollama pull` command, whichever the message names, or press Confirm again. It can't save twice. |
 | `500` | Python | An unexpected bug. The TS API turns it into `502`, except `save_failed` on a PDF upload, which keeps its `500` and its `code`. | Report it, with the `X-Request-ID` if there is one. |
 | `error` event | Agent stream | The run failed after the stream started. | Ask again. |
 
 **Known gaps**
 
-- **The TS API has no JSON error handler.** A body that is not valid JSON, or one over Express's 100 KB limit, gets Express's default HTML error page, not `{"error": ...}`.
+- **Some rare bad requests still get Express's HTML error page**, not `{"error": ...}`: for example a broken `%` code in the URL, or a body with an unknown `Content-Encoding`. The page never sends one.
 - **Some of Python's status codes are lost on the TS routes.** A `503` is passed on with its message, except on a PDF upload, where only a refusal with a `code` is. Confirm, the note routes and the document routes also pass on a `404`. Any other Python error becomes `502`.
 - **The `X-Request-ID` header stops at the TS API.** Python sends it on the agent stream, but the TS API does not pass it to the page, so a user can't quote it.

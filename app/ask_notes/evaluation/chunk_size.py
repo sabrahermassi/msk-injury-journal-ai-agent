@@ -186,12 +186,12 @@ def ollama_limits(model: str) -> tuple[int, Callable[[str], int]]:
     context length says 512).
     """
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
-    info = model_call.call_model(lambda: client.show(model), "model details").modelinfo or {}
+    info = model_call.call_model(lambda: client.show(model), "model details", model).modelinfo or {}
     context = next(int(value) for key, value in info.items() if key.endswith(".context_length"))
     prefix = PREFIXES.get(model.split(":")[0], ("", ""))[0]
 
     def count(text: str) -> int:
-        response = model_call.call_model(lambda: client.embed(model=model, input=prefix + text), "token count")
+        response = model_call.call_model(lambda: client.embed(model=model, input=prefix + text), "token count", model)
         return int(response.prompt_eval_count or 0)
 
     return min(context, count("The knee was swollen after the fall. " * 1500)), count
