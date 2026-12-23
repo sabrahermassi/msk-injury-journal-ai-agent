@@ -47,7 +47,7 @@ def test_tools_are_sent_and_json_format_is_not(tokens: list[tuple[int | None, in
     assert sent["tools"] == TOOLS
     assert sent["messages"] == MESSAGES
     assert sent["model"] == "qwen2.5:3b"
-    assert sent["options"] == {"temperature": 0}
+    assert sent["options"] == {"temperature": 0, "num_ctx": llm.NUM_CTX}
     assert "format" not in sent  # format="json" would stop the model from calling tools
 
 
@@ -200,6 +200,6 @@ def stays_true(condition: Callable[[], bool]) -> bool:
 def test_chat_sends_no_output_limit_unless_asked(tokens: list[tuple[int | None, int | None]]) -> None:
     llm.chat(MESSAGES)
     llm.chat(MESSAGES, max_tokens=600)
-    assert FakeClient.sent[0]["options"] == {"temperature": 0}
-    assert FakeClient.sent[1]["options"] == {"temperature": 0, "num_predict": 600}
+    assert FakeClient.sent[0]["options"] == {"temperature": 0, "num_ctx": llm.NUM_CTX}
+    assert FakeClient.sent[1]["options"] == {"temperature": 0, "num_ctx": llm.NUM_CTX, "num_predict": 600}
     assert FakeClient.sent[1]["format"] == "json"

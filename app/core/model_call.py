@@ -14,6 +14,7 @@ T = TypeVar("T")
 
 TIMEOUT_SECONDS = 60.0  # the longest we wait for one model answer
 RETRY_PAUSE_SECONDS = 1.0  # wait before the one retry, so a busy model can recover (backoff)
+KEEP_ALIVE = "1h"  # Ollama unloads after 5 idle minutes; then the next question waits about 3 s for the load
 
 
 class ModelUnavailableError(Exception):

@@ -3,12 +3,10 @@
 1  app/agent/golden_grade.py
 1  app/agent/golden_report.py
 5  app/agent/memory.py
-1  app/api.py
 2  app/ask_notes/best_search.py
 1  app/ask_notes/evaluation/guard_check.py
 1  app/ask_notes/guard.py
 1  app/ask_notes/pdf_fields.py
-1  app/core/llm.py
 1  app/rag_evals/fusion.py
 1  app/rag_evals/judge.py
 1  app/redesign/benchmark.py

@@ -14,6 +14,7 @@ from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
 from app.core.allowed_callers import AllowedCallersOnly
+from app.core import embed, llm
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import BodySizeLimit
@@ -26,13 +27,16 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Runs once when FastAPI starts. Fix list #7: MiniLM loads here, so the first question doesn't wait for it.
+    """Runs once when FastAPI starts. MiniLM loads here, so the first question doesn't wait for it.
     Llama Guard too (if GUARD_MODEL is set), so the first message isn't checked by the lists alone.
+    Then the chat and embedding models, so the first question doesn't wait for Ollama to load them.
     Tests use TestClient(app) without `with`, so this doesn't run in tests."""
     install_log_redaction()  # names, emails and phone numbers never reach a log line, whoever wrote it
     remove_leftover_temporary_files()  # a .tmp file in data/docs/ is an upload that died before its rename
     warm_up()
     guard.warm_up()
+    llm.warm_up()
+    embed.warm_up()
     yield
 
 

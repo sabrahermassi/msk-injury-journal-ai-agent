@@ -22,7 +22,7 @@ from app.core.users import ONLY_USER
 
 CHARS_PER_TOKEN = 4  # rough rule for English text; the exact count depends on the model's tokenizer
 MODEL_CONTEXT = 32_768  # qwen2.5:3b's full context window
-OLLAMA_DEFAULT_CONTEXT = 4_096  # what Ollama uses when num_ctx is not set, as in this app today
+OLLAMA_DEFAULT_CONTEXT = 4_096  # what Ollama used on this Mac when num_ctx was not set
 FIELDS = ("note_date", "body_part", "injury", "cause", "severity")
 SIDE = re.compile(r"\b(left|right)\b", re.IGNORECASE)
 
