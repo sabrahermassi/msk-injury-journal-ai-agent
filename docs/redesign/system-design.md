@@ -217,7 +217,7 @@ flowchart TB
 3. **Upload a PDF** (new, `POST /documents`)
    - The upload is a multipart file with its own size limit. The JSON body limits (1 MB in FastAPI) would
      refuse it. Built in FastAPI (`POST /documents` allows about 10 MB) and in the TS API (`api/src/documents/routes.ts`), which counts the bytes as they arrive.
-   - File hash: the same file twice adds nothing.
+   - File hash: the same file twice adds no second document.
    - Text check: a scan is refused.
    - Parse into sections and pages, with a page cap.
    - qwen2.5:3b extracts the fields.
@@ -300,7 +300,7 @@ sequenceDiagram
     T-->>W: confirm fields
 ```
 
-- The same file twice stops at the hash check.
+- The same file twice stops after the hash check: only the text check runs again. After an `EMBED_MODEL` change, the file is read and embedded again.
 - A scan stops at the text check.
 - The other flows (save a note, browse, summary, confirm) are short and need no diagram.
 
@@ -455,7 +455,7 @@ What can go wrong, what guards against it, and what exists today.
 | Health data in logs | A question's text ends up in a log | The query log holds ids and numbers only. As a second wall, every log line of the AI service and the MCP server is redacted before it is written (the TS API's `console.error` lines are not covered): emails, phone numbers and names become placeholders (`app/core/redact.py`). `tests/ask_notes/test_pii_not_stored.py` asks a question with a name, an email and a phone number and checks that none of them is in the query log row, a log line or the guard's memory | Built. Names are found by patterns (a title, a cue, two capitalised words), so a bare first name is missed. Conversation memory keeps the raw text in one process, by design: follow-up questions need it, and it is never written to disk or a log |
 | Runaway agent | The model keeps calling tools | At most 6 calls plus 2 repairs, a 90 s question budget, 30 s per tool, the same tool call never run twice. No token cap, by decision (see [slo-performance.md](../agent/slo-performance.md)). | Built. The 90 s budget is checked before each model call, not during a tool, so a question can run up to 30 s past it. |
 | Health data reachable from the network | Another device on the same Wi-Fi opens the TS API | The TS API binds to 127.0.0.1 (Postgres already does) | Built (`api/src/config.ts`). Still no login, so `API_HOST=0.0.0.0` must never be set without one. |
-| Bad PDF | A scan, or the same report uploaded twice | Text check refuses scans; file hash makes a second upload a no-op | Built |
+| Bad PDF | A scan, or the same report uploaded twice | Text check refuses scans; file hash stops a second upload from making a second document | Built |
 | Changed embedding model | `EMBED_MODEL` is changed and old vectors stay | Search only compares vectors from the same model, so it finds nothing until every note is embedded again; a re-embed command is needed | Not built; chunks store `embed_model` |
 
 ### Infrastructure failures: fail or degrade
