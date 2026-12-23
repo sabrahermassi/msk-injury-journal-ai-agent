@@ -94,7 +94,7 @@ def run_case(case: Case, hybrid: bool = False) -> Row:
             result, route = routed.result, routed.decision.route
         else:
             result = run_agent(case.question)
-    except Exception as error:  # step 5 turns tool errors into results; until then, count them here
+    except Exception as error:  # noqa: BLE001 - a crashed run counts as a wrong choice, and the eval goes on
         return Row(case, {f"error: {type(error).__name__}"}, False, time.monotonic() - started, None, "error")
     used = tools_used(result)
     return Row(case, used, is_right(case, used, result.stop_reason), time.monotonic() - started, result.model_calls,
@@ -128,7 +128,7 @@ def results(rows: list[Row], summary: Summary, mode: str = "agent") -> dict[str,
     """The run as JSON: no question text, no answers, nothing from the notes."""
     return {
         "date": date.today().isoformat(),
-        "model": os.environ.get("LLM_MODEL"),
+        "model": os.environ.get("LLM_MODEL"),  # noqa: TID251 - saved with the results; may be unset
         "mode": mode,
         "direct_routes": sum(row.route != "agent" for row in rows),
         "right": summary.right,

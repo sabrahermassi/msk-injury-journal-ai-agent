@@ -40,7 +40,7 @@ def recall(question: str) -> list[str]:
     """Long-term facts for this question (step 6b). If recall fails, the chat goes on without them."""
     try:
         return [fact.text for fact in facts.recall_facts(question, require_env("EMBED_MODEL"))]
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - the chat goes on without long-term facts
         logger.warning("fact recall failed (%s): answering without long-term facts", type(error).__name__)
         return []
 
@@ -72,7 +72,7 @@ def run_command(command: Callable[[], None]) -> None:
     """/facts and /forget: if the database is down, say so and keep the chat (and its memory) going."""
     try:
         command()
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - the user is told, and the chat goes on
         print(f"That didn't work ({type(error).__name__}). Is the database running?")
 
 
@@ -83,7 +83,7 @@ def decide(pending: PendingWrite, read: Read, confirm: Confirm) -> str:
     while read(prompt).strip().lower() in ("y", "yes"):
         try:
             result = confirm(pending)
-        except Exception as error:  # the database or Ollama was down: nothing was saved
+        except Exception as error:  # noqa: BLE001 - the database or Ollama was down: nothing was saved, and the user is told
             print(f"Saving failed ({type(error).__name__}). Type y to try again, n to cancel.")
             continue
         if result.outcome != "still_running":

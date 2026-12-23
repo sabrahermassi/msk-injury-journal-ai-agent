@@ -20,6 +20,7 @@ else # never the real database: without the test database, its tests are skipped
   check pytest . env -u DATABASE_URL -u READER_DATABASE_URL -u ADMIN_DATABASE_URL uv run pytest -q -rs
 fi
 check mypy . uv run mypy app tests
+check ruff . uv run ruff check app tests
 check api-tests api npm test
 check api-types api npm run typecheck
 check web-build web npm run build

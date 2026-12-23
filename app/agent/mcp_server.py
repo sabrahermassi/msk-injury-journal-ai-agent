@@ -114,7 +114,7 @@ async def call_tool(registry: ToolRegistry, name: str, arguments: dict[str, Any]
         except TimeoutError:
             status = "timed_out"
             return text_result(f"The {name} tool timed out after {timeout:g} seconds. No result.", True)
-        except Exception as error:  # bad arguments, unsafe SQL, database down: the client gets the reason
+        except Exception as error:  # noqa: BLE001 - bad arguments, unsafe SQL, database down: the client gets the reason
             return text_result(error_result(name, error), True)
         status = "ran"
         text = DATA_LABEL + text if registry.get(name).untrusted else text

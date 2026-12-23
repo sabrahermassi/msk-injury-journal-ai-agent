@@ -23,7 +23,7 @@ import time
 from collections import OrderedDict
 from typing import Literal
 
-from ollama import Client
+from ollama import Client  # noqa: TID251 - the safety model has its own short time limit
 from pydantic import BaseModel, model_validator
 
 from app.core.env import require_env
@@ -46,7 +46,7 @@ CODE = re.compile(r"S(?:1[0-4]|[1-9])")  # Llama Guard 3's categories S1 to S14
 
 def guard_model() -> str | None:
     """The Llama Guard model from GUARD_MODEL, or None: the guard is off."""
-    return os.environ.get("GUARD_MODEL", "").strip() or None
+    return os.environ.get("GUARD_MODEL", "").strip() or None  # noqa: TID251 - optional: no guard model means only the lists
 
 
 # Llama Guard accepts its own category list. Ours has only S11, described for an injury journal: with its

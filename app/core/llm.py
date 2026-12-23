@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from typing import Any
 
-from ollama import ChatResponse, Client, Message
+from ollama import ChatResponse, Client, Message  # noqa: TID251 - the one place that calls the chat model
 
 from app.core import model_call, query_log
 from app.core.env import require_env

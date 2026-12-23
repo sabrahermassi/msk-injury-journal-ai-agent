@@ -29,7 +29,7 @@ def name_problem(key: str, url: str, suffix: str) -> str | None:
     return None if ends_in(name, suffix) else f"{key} names the database {name!r}"
 
 
-def require_eval_database(env: Mapping[str, str] = os.environ, reader: bool = False) -> str:
+def require_eval_database(env: Mapping[str, str] = os.environ, reader: bool = False) -> str:  # noqa: TID251 - the tests pass their own
     """Stop unless every database URL that is set names the same *_eval database. Returns its name.
 
     reader=True: READER_DATABASE_URL must be set too, for an eval whose agent uses askDatabase.

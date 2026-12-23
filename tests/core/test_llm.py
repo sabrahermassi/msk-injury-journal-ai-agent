@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator
 from typing import Any, ClassVar
 
 import pytest
-from ollama import ChatResponse, Message
+from ollama import ChatResponse, Message  # noqa: TID251 - the types of a fake answer
 
 from app.core import llm, query_log
 from app.core.model_call import ModelUnavailableError

@@ -235,6 +235,7 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 | `docker compose up -d` / `docker compose down` | Start / stop Postgres (data is kept)      |
 | `uv run --env-file .env.test pytest -q -rs`    | All Python tests, and the skipped ones    |
 | `uv run mypy app tests`                        | Python type checks                        |
+| `uv run ruff check app tests`                  | Hidden errors, unused code, banned calls  |
 | `cd api && npm test && npm run typecheck`      | TS API tests and type checks              |
 | `cd web && npm run build && npm run lint`      | React build and lint                      |
 | `cd web && npm run test:e2e`                   | The browser test, with fake API answers   |
@@ -248,4 +249,4 @@ Project-specific commands (benchmarks, indexing, experiments) are in each projec
 
 ## Tech stack
 
-Python (FastAPI, Pydantic, uv, pytest, mypy, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest, Playwright) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen2.5:3b`, `nomic-embed-text`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions
+Python (FastAPI, Pydantic, uv, pytest, mypy, Ruff, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest, Playwright) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen2.5:3b`, `nomic-embed-text`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions

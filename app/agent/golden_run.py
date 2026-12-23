@@ -294,7 +294,7 @@ def setup_record(database: str, version: int) -> dict[str, Any]:
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         **run_record([GOLDEN_PATH], rerankers=[RERANKERS["minilm"]]),
         "hardware": f"{platform.platform()} {platform.machine()}, {os.cpu_count()} cpus",
-        "agent_router": os.environ.get("AGENT_ROUTER") or os.environ.get("ASSISTANT_ROUTER") or "agent",
+        "agent_router": os.environ.get("AGENT_ROUTER") or os.environ.get("ASSISTANT_ROUTER") or "agent",  # noqa: TID251 - saved with the run; may be unset
         "database": database,
         "golden_version": version,
     }

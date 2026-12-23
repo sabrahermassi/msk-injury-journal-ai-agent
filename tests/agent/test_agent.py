@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import pytest
-from ollama import Message
+from ollama import Message  # noqa: TID251 - the type of a message
 from pydantic import BaseModel
 
 from app.agent.agent import (

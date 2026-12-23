@@ -23,7 +23,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from functools import partial
 
-from ollama import Client
+from ollama import Client  # noqa: TID251 - this eval sets its own time limit
 
 from app.ask_notes.evaluation.table_chunks import DOCUMENTS, RESULTS, TOP, DocumentQuestion, normalised, quotes_of, readable_documents
 from app.ask_notes.pdf_check import check_pdf

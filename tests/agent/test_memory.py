@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import pytest
-from ollama import Message
+from ollama import Message  # noqa: TID251 - the type of a message
 
 from app.agent import chat, facts
 from app.agent.agent import AgentResult, PausedRun, PendingWrite, StopReason

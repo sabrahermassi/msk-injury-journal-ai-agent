@@ -31,7 +31,7 @@ def host_name(host: str) -> str:
 
 def from_setting(name: str, default: tuple[str, ...]) -> tuple[str, ...]:
     """A comma-separated setting. Empty, blank or only commas means the default, never "allow everything"."""
-    values = tuple(value.strip().lower() for value in os.environ.get(name, "").split(",") if value.strip())
+    values = tuple(value.strip().lower() for value in os.environ.get(name, "").split(",") if value.strip())  # noqa: TID251 - optional, with a default
     return values or default
 
 

@@ -154,7 +154,7 @@ def save(trace: QueryTrace) -> None:
     """Write the row. Never raises: if the database is down or slow, the answer still goes out."""
     try:
         url = require_env("DATABASE_URL")
-        with psycopg.connect(url, connect_timeout=CONNECT_TIMEOUT_S, options=WAIT_LIMITS) as conn:
+        with psycopg.connect(url, connect_timeout=CONNECT_TIMEOUT_S, options=WAIT_LIMITS) as conn:  # noqa: TID251 - its own short time limits
             conn.execute(INSERT, as_row(trace))
     except Exception as error:  # noqa: BLE001 - logging must never break an answer
         logger.warning("query log write failed (%s), request %s", type(error).__name__, trace.request_id)

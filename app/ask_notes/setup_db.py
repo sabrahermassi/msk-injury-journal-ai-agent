@@ -33,7 +33,7 @@ WRITER_TABLES = ("notes", "chunks", "documents", "query_log", "memory_facts", "w
 
 def user_of(url_name: str) -> tuple[str, str] | None:
     """The user name and password in an env var that holds a connection URL, or None when it is not set."""
-    url = os.environ.get(url_name)
+    url = os.environ.get(url_name)  # noqa: TID251 - may be unset
     if not url:
         return None
     info = conninfo_to_dict(url)
@@ -51,7 +51,7 @@ def setup_writer(conn: psycopg.Connection) -> str | None:
     the service can change rows but never the schema or the roles. Returns its name, or None when
     ADMIN_DATABASE_URL is not set (then DATABASE_URL is the admin and nothing is created).
     """
-    if not os.environ.get("ADMIN_DATABASE_URL"):
+    if not os.environ.get("ADMIN_DATABASE_URL"):  # noqa: TID251 - may be unset
         return None
     writer = user_of("DATABASE_URL")
     assert writer is not None  # connect() would already have failed without DATABASE_URL
@@ -60,7 +60,7 @@ def setup_writer(conn: psycopg.Connection) -> str | None:
     assert current is not None
     if current[0] == user:
         raise ValueError("DATABASE_URL must use its own user, not the one in ADMIN_DATABASE_URL")
-    database = conninfo_to_dict(os.environ["DATABASE_URL"]).get("dbname")
+    database = conninfo_to_dict(os.environ["DATABASE_URL"]).get("dbname")  # noqa: TID251 - set: user_of read it above
     if database and database != current[1]:
         raise ValueError("DATABASE_URL and ADMIN_DATABASE_URL must name the same database")
     reader = user_of("READER_DATABASE_URL")
@@ -133,7 +133,7 @@ def setup_reader(conn: psycopg.Connection) -> str | None:
     It can log in and read the journal view. Nothing else: no table, no write, and every transaction
     is read-only with a time limit. Returns its name, or None when READER_DATABASE_URL is not set.
     """
-    url = os.environ.get("READER_DATABASE_URL")
+    url = os.environ.get("READER_DATABASE_URL")  # noqa: TID251 - may be unset
     if not url:
         return None
     info = conninfo_to_dict(url)
@@ -180,10 +180,10 @@ def check_reader_isolated(conn: psycopg.Connection, user: str) -> None:
 def main() -> None:
     setup_db()
     print("Database ready: tables notes, chunks, query_log, write_requests and memory_facts, view journal.")
-    if not os.environ.get("ADMIN_DATABASE_URL"):
+    if not os.environ.get("ADMIN_DATABASE_URL"):  # noqa: TID251 - may be unset
         print("ADMIN_DATABASE_URL is not set: no writer user, so the service still runs as DATABASE_URL's user, "
               "which can also change the schema. Set it to the admin user and DATABASE_URL to a new writer user.")
-    if not os.environ.get("READER_DATABASE_URL"):
+    if not os.environ.get("READER_DATABASE_URL"):  # noqa: TID251 - may be unset
         print("READER_DATABASE_URL is not set: no read-only user, so askDatabase can't run (step 9).")
 
 

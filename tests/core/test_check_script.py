@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parents[2] / "scripts" / "check.sh"
-CHECKS = ("pytest", "mypy", "api-tests", "api-types", "web-build", "web-lint", "web-browser")
+CHECKS = ("pytest", "mypy", "ruff", "api-tests", "api-types", "web-build", "web-lint", "web-browser")
 FAKE = """#!/bin/sh
 echo "$(basename "$PWD") $(basename "$0") $*" >> "$CALLS"
 case "$*" in *"$FAIL_ON"*) echo "it broke"; exit 1;; esac
@@ -37,7 +37,7 @@ def test_all_checks_run_and_the_skipped_tests_are_counted(tmp_path: Path) -> Non
     assert "No .env.test here" in done.stdout  # said, never silent
 
 
-@pytest.mark.parametrize("broken", ["mypy", "run lint", "pytest"])
+@pytest.mark.parametrize("broken", ["mypy", "ruff", "run lint", "pytest"])
 def test_one_failed_check_fails_the_command_and_the_others_still_run(tmp_path: Path, broken: str) -> None:
     done, calls = run_checks(tmp_path, fail_on=broken)
     assert done.returncode == 1 and len(calls.splitlines()) == len(CHECKS)

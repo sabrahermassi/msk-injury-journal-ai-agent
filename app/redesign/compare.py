@@ -32,7 +32,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Protocol
 
-from ollama import Client
+from ollama import Client  # noqa: TID251 - it sets its own context size
 from psycopg import sql as psql
 from pydantic import BaseModel, Field
 
