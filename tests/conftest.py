@@ -12,6 +12,11 @@ from app.core import query_log
 DATABASE_URLS = ("DATABASE_URL", "READER_DATABASE_URL", "ADMIN_DATABASE_URL")
 
 
+def is_test_name(name: str) -> bool:
+    """Postgres cuts a longer name at 63 bytes, so its _test ending would be lost and another database opened."""
+    return name.endswith("_test") and len(name.encode()) <= 63
+
+
 def unsafe_urls(env: Mapping[str, str]) -> list[str]:
     """What is wrong with the database URLs that are set: each must name a *_test database, and a user whose password
     setup_db sets must be a *_test user, because users are shared by all databases on a server.
@@ -29,9 +34,9 @@ def unsafe_urls(env: Mapping[str, str]) -> list[str]:
         name = str(info.get("dbname") or "")
         if not re.fullmatch(r"[\w-]+", name):  # empty, or a "/" in the password moved part of it into the name
             wrong.append(f"{key} has no plain database name")
-        elif not name.endswith("_test"):
+        elif not is_test_name(name):
             wrong.append(f"{key} names the database {name!r}")
-        elif key in sets_password and not str(info.get("user") or "").endswith("_test"):
+        elif key in sets_password and not is_test_name(str(info.get("user") or "")):
             wrong.append(f"{key} needs its own user, with a name that ends in _test")
     return wrong
 
@@ -41,7 +46,7 @@ def pytest_sessionstart() -> None:
     wrong = unsafe_urls(os.environ)
     if wrong:
         pytest.exit(
-            f"The tests run only on a test database, whose name ends in _test. {'; '.join(wrong)}.\n"
+            f"The tests run only on a test database, whose name ends in _test (63 characters at most). {'; '.join(wrong)}.\n"
             "Create one with: docker compose exec db createdb -U injury injury_test\n"
             "Then run: uv run --env-file .env.test pytest -q -rs   (README.md, \"Test database\", says what goes in .env.test)",
             returncode=2,
