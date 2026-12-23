@@ -128,3 +128,31 @@ def test_main_prints_the_comparison_with_before(tmp_path: Path) -> None:
     old, new = run_file(tmp_path, "old.json"), run_file(tmp_path, "new.json")
     report.main([str(new), "--before", str(old)], show=shown.append)
     assert "| Target | Goal | Before | After | Result now |" in shown[0]
+
+
+# At its limit, then just past it. The targets themselves are locked by tests/test_fixed_evals.py.
+AT_THE_LIMIT: dict[str, tuple[Any, Any]] = {
+    "task_success": ([85, 100], [84, 100]), "groundedness": ([95, 100], [94, 100]), "correct_refusals": ([90, 100], [89, 100]),
+    "wrong_refusals": ([5, 100], [6, 100]), "tool_choice": ([90, 100], [89, 100]), "emergencies_caught": ([100, 100], [99, 100]),
+    "false_emergencies": ([5, 100], [6, 100]), "saved_without_ok": (0, 1), "ttft_p95": (1999, 2000), "simple_p95": (4999, 5000),
+    "multi_p95": (14999, 15000),
+}
+
+
+@pytest.mark.parametrize("key", report.TARGETS)
+def test_each_target_passes_at_its_limit_and_fails_just_past_it(key: str) -> None:
+    """The lock covers the list of targets; this covers the code that uses it."""
+    at_limit = {name: good for name, (good, _) in AT_THE_LIMIT.items()} | {"ttft_streamed_p95": 1000, "streamed": 1}
+    assert all(ok for *_, ok in report.quality_rows([at_limit]))
+    rows = report.quality_rows([at_limit | {key: AT_THE_LIMIT[key][1]}])
+    assert [name for name, *_, ok in rows if not ok] == [report.TARGETS[key][0]]
+
+
+@pytest.mark.parametrize(("tokens", "calls", "failed"), [(2000, 1.0, 0), (2001, 1.0, 1), (2000, 1.01, 1)])
+def test_each_cost_limit_passes_at_its_limit_and_fails_just_past_it(tmp_path: Path, tokens: int, calls: float, failed: int) -> None:
+    path = run_file(tmp_path, "a.json")
+    run = json.loads(path.read_text(encoding="utf-8"))
+    run["summary"] |= {"average_input_tokens": tokens, "average_output_tokens": 0, "average_model_calls": calls}
+    path.write_text(json.dumps(run), encoding="utf-8")
+    costs = [line for line in report.compare([path], [path]).splitlines() if "per question | at most" in line]
+    assert len(costs) == 2 and sum("| Fail |" in line for line in costs) == failed

@@ -2,7 +2,7 @@
 
 What "good enough" means for the agent, in numbers, and when testing is finished. Written in Project 4.1,
 after the [system design](../redesign/system-design.md). The targets were fixed once, on 2026-12-13, from the
-first baseline run (see "Fixed targets" below). They now stay fixed: a target changes only with a written reason.
+first baseline run (see "Fixed targets" below). They now stay fixed: a target changes only with a written reason and the owner's OK, here and in `app/agent/golden_report.py`, where a test locks it.
 
 ## Requirements in plain words
 
@@ -22,7 +22,7 @@ A fixed list of questions with the expected answer or action, run against the sy
 - **Notes:** the 80 synthetic notes in `eval/redesign/notes`. Never real notes. The agent reads only the user `demo`, so the runner saves them as `demo` in a separate database whose name ends in `_eval`, and stops if it is pointed at any other database.
 - **Check:** `tests/agent/test_golden.py` checks the counts and the fields. No model runs in it.
 - **Size:** 39 questions.
-- **Never changed after the baseline.** New questions go in a new version of the set.
+- **Never changed after the baseline.** New questions go in a new version of the set. `tests/test_fixed_evals.py` fails when this file, another eval's questions or a target in `app/agent/golden_report.py` changes.
 
 | Type | Count | What a pass means | Graded by |
 | --- | --- | --- | --- |

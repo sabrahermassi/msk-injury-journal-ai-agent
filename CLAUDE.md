@@ -43,6 +43,8 @@ Run the checks for every part you changed. New functions get tests; tests fake t
 
 A change to search, the agent, a prompt, the emergency check or the embeddings also needs its eval, and the numbers go in the docs: the golden set (`python -m app.agent.golden_run`), the retrieval evals (`python -m app.rag_evals.compare`), the injection eval (`python -m app.agent.injection_eval`), the PDF golden run (`python -m app.ask_notes.evaluation.pdf_golden_run`) or the doctor summary highlights eval (`python -m app.journal.highlights_eval`).
 
+The eval questions, expected answers and targets are fixed: `tests/test_fixed_evals.py` locks them. Never change one, or its hash in `tests/fixed_evals.sha256`, without the owner's OK. A ticket that asks for new cases is the OK to add them, not to change old ones.
+
 ## Code rules
 
 - Validate everything that comes in: Zod in the TS API (requests and Python's answers), Pydantic in Python. LLM output is untrusted.
