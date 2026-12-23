@@ -6,5 +6,5 @@ f701f08552010260f10a2258073e629e08e902d5:api/tests/assistant.test.ts:generic-api
 a53e6965d1280d1542bebfab9b8f3aa2c8d66f61:eval/redesign/results/pdf-golden-20261223-1807.json:generic-api-key:81
 a53e6965d1280d1542bebfab9b8f3aa2c8d66f61:eval/redesign/results/pdf-golden-20261223-1840.json:generic-api-key:81
 # The same made-up PDF's SHA-256, in the before and after result files of the context size change.
-val/redesign/results/pdf-golden-before-150.json:generic-api-key:81
-val/redesign/results/pdf-golden-after-150.json:generic-api-key:81
+5239637f30b86802c2394877456370a3b52bdd45:eval/redesign/results/pdf-golden-before-150.json:generic-api-key:81
+5239637f30b86802c2394877456370a3b52bdd45:eval/redesign/results/pdf-golden-after-150.json:generic-api-key:81
