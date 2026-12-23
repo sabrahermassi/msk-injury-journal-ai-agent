@@ -24,24 +24,10 @@ from app.core.env import require_env
 from app.rag_evals.golden import GoldenCase, load_golden, load_notes
 from app.rag_evals.harness import resolve_note_ids
 from app.rag_evals.metrics import score_case, summarize
-from app.rag_evals.retriever import Retriever
 from app.rag_evals.retrievers import make_retriever
-from app.core.search_filters import SearchFilters
 
 UNANSWERABLE_PATH = Path("eval/ask_notes/unanswerable.json")
 THRESHOLDS = [0.2, 0.3, 0.4, 0.5, 0.6, 0.65, 0.7, 0.8]  # 0.65 is Project 2's MIN_SCORE
-
-
-class ThresholdRetriever:
-    """Wraps any retriever and drops chunks scoring below min_score."""
-
-    def __init__(self, inner: Retriever, min_score: float) -> None:
-        self.inner = inner
-        self.min_score = min_score
-        self.name = f"{inner.name}>={min_score}"
-
-    def search(self, question: str, top_k: int, filters: SearchFilters | None = None) -> list[RetrievedChunk]:
-        return [c for c in self.inner.search(question, top_k, filters) if c.score >= self.min_score]
 
 
 @dataclass(frozen=True)
