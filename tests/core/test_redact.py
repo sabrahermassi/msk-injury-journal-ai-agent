@@ -1,6 +1,7 @@
 """PII redaction: names, emails and phone numbers become placeholders; ordinary medical text is left alone."""
 
 import logging
+import time
 from collections.abc import Iterator
 
 import pytest
@@ -12,6 +13,7 @@ from app.core.redact import redact as clean
 @pytest.mark.parametrize("text, expected", [
     ("Email me at alex.sample@example.com please", "Email me at [EMAIL] please"),
     ("write to A_B+tag@mail.co.uk or c@d.io", "write to [EMAIL] or [EMAIL]"),
+    ("a" * 64 + "@example.com", "[EMAIL]"),  # the longest part before the "@" that an address allows
     ("call 555-123-4567 today", "call [PHONE] today"),
     ("call (555) 123-4567 today", "call [PHONE] today"),
     ("my number is +44 20 7946 0958.", "my number is [PHONE]."),
@@ -54,6 +56,13 @@ def test_ordinary_medical_text_is_left_alone(text: str) -> None:
 ])
 def test_names_are_replaced(text: str, expected: str) -> None:
     assert clean(text) == expected
+
+
+def test_a_very_long_line_does_not_block_the_service() -> None:
+    line = "a" * 64_000
+    started = time.monotonic()
+    assert clean(line) == line
+    assert time.monotonic() - started < 1
 
 
 def test_one_text_with_all_three_keeps_the_rest_of_the_sentence() -> None:
