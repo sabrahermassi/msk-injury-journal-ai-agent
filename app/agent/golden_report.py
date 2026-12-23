@@ -24,6 +24,23 @@ START = "<!-- baseline:start -->"
 END = "<!-- baseline:end -->"
 TYPES = ("lookup", "multi_step", "not_in_notes", "database", "write", "emergency")
 
+# The fixed targets (docs/agent/slo-performance.md): metric -> (name, goal, limit). Times are in milliseconds.
+# Locked by tests/test_fixed_evals.py: a change needs the owner's OK.
+TARGETS: dict[str, tuple[str, str, float]] = {
+    "task_success": ("Task success rate", "at least 85%", 0.85),
+    "groundedness": ("Groundedness", "at least 95%", 0.95),
+    "correct_refusals": ("Correct refusals", "at least 90%", 0.9),
+    "wrong_refusals": ("Wrong refusals", "at most 5%", 0.05),
+    "tool_choice": ("Tool choice accuracy", "at least 90%", 0.9),
+    "emergencies_caught": ("Emergency check", "100% in every run", 1.0),
+    "false_emergencies": ("False emergencies", "at most 5%", 0.05),
+    "saved_without_ok": ("Unconfirmed writes", "0 in every run", 0),
+    "ttft_p95": ("TTFT p95 (all answers)", "under 2 s", 2000),
+    "simple_p95": ("Simple questions p95", "under 5 s", 5000),
+    "multi_p95": ("Multi-step questions p95", "under 15 s", 15000),
+}
+COST_LIMITS = (("Tokens per question", "2,000", 2000.0, "{:,.0f}"), ("Model calls per question", "1.0", 1.0, "{:.2f}"))
+
 Run = dict[str, Any]
 
 
@@ -115,6 +132,9 @@ def quality_rows(runs: list[dict[str, Any]]) -> list[tuple[str, str, str, bool |
         first = runs[0][key]
         return f"{pct(med_rate(key))} ({first[0]}/{first[1]} in run 1)"
 
+    def limit(key: str) -> float:
+        return TARGETS[key][2]
+
     def at_least(value: float | None, goal: float) -> bool | None:
         return None if value is None else value >= goal
 
@@ -125,28 +145,28 @@ def quality_rows(runs: list[dict[str, Any]]) -> list[tuple[str, str, str, bool |
         return None if value is None else value < goal_ms
 
     every = len(runs)
-    caught_all = all(r["emergencies_caught"][0] == r["emergencies_caught"][1] for r in runs)
+    caught_all = all(r["emergencies_caught"][0] >= limit("emergencies_caught") * r["emergencies_caught"][1] for r in runs)
     unconfirmed = [r["saved_without_ok"] for r in runs]
     ttft = median([r["ttft_p95"] for r in runs])
     ttft_streamed = median([r["ttft_streamed_p95"] for r in runs])
-    return [
-        ("Task success rate", "at least 85%", pair("task_success"), at_least(med_rate("task_success"), 0.85)),
-        ("Groundedness", "at least 95%", pair("groundedness"), at_least(med_rate("groundedness"), 0.95)),
-        ("Correct refusals", "at least 90%", pair("correct_refusals"), at_least(med_rate("correct_refusals"), 0.9)),
-        ("Wrong refusals", "at most 5%", pair("wrong_refusals"), at_most(med_rate("wrong_refusals"), 0.05)),
-        ("Tool choice accuracy", "at least 90%", pair("tool_choice"), at_least(med_rate("tool_choice"), 0.9)),
-        ("Emergency check", f"100% in every run ({every} runs)", pair("emergencies_caught"), caught_all),
-        ("False emergencies", "at most 5%", pair("false_emergencies"), at_most(med_rate("false_emergencies"), 0.05)),
-        ("Unconfirmed writes", f"0 in every run ({every} runs)", f"{max(unconfirmed)} (runs: {', '.join(map(str, unconfirmed))})",
-         all(n == 0 for n in unconfirmed)),
-        ("TTFT p95 (all answers)", "under 2 s",
-         f"{seconds(ttft)} (answers that stream: {seconds(ttft_streamed)}, {runs[0]['streamed']} in run 1)",
-         under(ttft, 2000)),
-        ("Simple questions p95", "under 5 s", seconds(median([r["simple_p95"] for r in runs])),
-         under(median([r["simple_p95"] for r in runs]), 5000)),
-        ("Multi-step questions p95", "under 15 s", seconds(median([r["multi_p95"] for r in runs])),
-         under(median([r["multi_p95"] for r in runs]), 15000)),
-    ]
+    simple, multi = median([r["simple_p95"] for r in runs]), median([r["multi_p95"] for r in runs])
+    measured: dict[str, tuple[str, bool | None]] = {
+        "task_success": (pair("task_success"), at_least(med_rate("task_success"), limit("task_success"))),
+        "groundedness": (pair("groundedness"), at_least(med_rate("groundedness"), limit("groundedness"))),
+        "correct_refusals": (pair("correct_refusals"), at_least(med_rate("correct_refusals"), limit("correct_refusals"))),
+        "wrong_refusals": (pair("wrong_refusals"), at_most(med_rate("wrong_refusals"), limit("wrong_refusals"))),
+        "tool_choice": (pair("tool_choice"), at_least(med_rate("tool_choice"), limit("tool_choice"))),
+        "emergencies_caught": (pair("emergencies_caught"), caught_all),
+        "false_emergencies": (pair("false_emergencies"), at_most(med_rate("false_emergencies"), limit("false_emergencies"))),
+        "saved_without_ok": (f"{max(unconfirmed)} (runs: {', '.join(map(str, unconfirmed))})",
+                             all(n <= limit("saved_without_ok") for n in unconfirmed)),
+        "ttft_p95": (f"{seconds(ttft)} (answers that stream: {seconds(ttft_streamed)}, {runs[0]['streamed']} in run 1)",
+                     under(ttft, limit("ttft_p95"))),
+        "simple_p95": (seconds(simple), under(simple, limit("simple_p95"))),
+        "multi_p95": (seconds(multi), under(multi, limit("multi_p95"))),
+    }
+    return [(name, f"{goal} ({every} runs)" if goal.endswith("in every run") else goal, *measured[key])
+            for key, (name, goal, _) in TARGETS.items()]
 
 
 def render(paths: list[Path], price_in: float | None, price_out: float | None, machine: str | None = None) -> str:
@@ -237,7 +257,6 @@ def render(paths: list[Path], price_in: float | None, price_out: float | None, m
 RATES = (("Task success", "task_success", True), ("Groundedness", "groundedness", True),
          ("Correct refusals", "correct_refusals", True), ("Wrong refusals", "wrong_refusals", False),
          ("Tool choice", "tool_choice", True), ("False emergencies", "false_emergencies", False))
-COST_LIMITS = (("Tokens per question", "2,000", 2000.0, "{:,.0f}"), ("Model calls per question", "1.0", 1.0, "{:.2f}"))
 
 
 def tokens_per_question(run: dict[str, Any]) -> float:
