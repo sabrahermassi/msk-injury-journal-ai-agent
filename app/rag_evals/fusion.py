@@ -11,7 +11,7 @@ first in only one. A chunk missing from a list gets nothing from it.
 
 from app.ask_notes.retrieve import RetrievedChunk
 from app.rag_evals.retriever import Retriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 RRF_K = 60
 CANDIDATES = 20  # each search returns this many; fusion picks the final top k from them
@@ -44,7 +44,7 @@ class HybridRetriever:
         return rrf(lists, self.k)[:top_k]
 
 
-# --- Weighted fusion: the alternative to RRF (step 7) ---
+# --- Weighted fusion: the alternative to RRF ---
 
 
 def min_max(chunks: list[RetrievedChunk]) -> dict[int, float]:

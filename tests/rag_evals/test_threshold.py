@@ -5,7 +5,7 @@ from app.rag_evals.golden import GoldenCase, load_golden, load_notes
 from app.rag_evals.harness import resolve_note_ids, run_eval
 from app.rag_evals.retrievers import VectorRetriever
 from app.rag_evals.threshold import ThresholdRetriever, format_sweep, sweep
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 CASE = GoldenCase.model_validate(
     {"id": "g001", "question": "X-ray?", "kind": "keyword", "relevant": [{"note": "n06", "passage": "no X-ray was needed"}]}

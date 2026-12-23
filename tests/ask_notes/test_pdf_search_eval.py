@@ -10,7 +10,7 @@ from app.ask_notes.evaluation import pdf_search
 from app.ask_notes.evaluation.pdf_search import METHODS, Method, Row, as_ranking, delete_documents, load_documents, measure, ranking_key, winner
 from app.ask_notes.evaluation.table_chunks import DocumentQuestion
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def row(method: str, hit: float, mrr: float, shown: float) -> Row:

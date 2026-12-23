@@ -28,7 +28,7 @@ from app.journal.notes import (
 )
 from app.journal.highlights import Highlights, highlights
 from app.journal.summary import Summary, summary
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 router = APIRouter(tags=["journal"])
 

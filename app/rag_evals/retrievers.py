@@ -15,7 +15,7 @@ from app.rag_evals.rewrite import (
     MultiQueryRetriever,
     RewriteRetriever,
 )
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 EVAL_USER = "eval"  # the test notes are saved under this user, apart from your real notes
 

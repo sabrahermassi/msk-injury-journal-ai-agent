@@ -16,7 +16,7 @@ from app.rag_evals.judge import (
     summarize,
     write_hand_check,
 )
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 TEXT = "Saw Dr. Lambert about the ankle. She said no X-ray was needed because I could take four steps."
 CHUNKS = [

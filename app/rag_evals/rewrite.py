@@ -19,7 +19,7 @@ from app.ask_notes.retrieve import RetrievedChunk
 from app.core.llm import chat
 from app.rag_evals.fusion import rrf
 from app.rag_evals.retriever import Retriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 logger = logging.getLogger(__name__)
 

@@ -14,7 +14,7 @@ from app.rag_evals.rewrite import (
     multi_queries,
     rewrite_query,
 )
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def chunk(chunk_id: int) -> RetrievedChunk:

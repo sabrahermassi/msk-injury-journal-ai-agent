@@ -398,20 +398,18 @@ def test_the_agent_alone_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [event["type"] for event in ask("40 + 2", str(uuid.uuid4()))] == ["model_call", "tool", "done"]
 
 
-@pytest.mark.parametrize(("agent_name", "old_name", "expected"), [
-    (None, "hybrid", True),         # a .env from before the rename keeps its choice
-    (None, None, False),
-    ("agent", "hybrid", False),     # the new name wins
-    ("hybrid", "agent", True),
-    ("", "hybrid", True),           # an empty new name falls back to the old one
+@pytest.mark.parametrize(("value", "expected"), [
+    ("hybrid", True),
+    (" Hybrid ", True),
+    ("agent", False),
+    ("", False),
+    (None, False),
 ])
-def test_the_old_router_name_still_works(monkeypatch: pytest.MonkeyPatch, agent_name: str | None,
-                                         old_name: str | None, expected: bool) -> None:
-    for name, value in (("AGENT_ROUTER", agent_name), ("ASSISTANT_ROUTER", old_name)):
-        if value is None:
-            monkeypatch.delenv(name, raising=False)
-        else:
-            monkeypatch.setenv(name, value)
+def test_only_hybrid_turns_the_router_on(monkeypatch: pytest.MonkeyPatch, value: str | None, expected: bool) -> None:
+    if value is None:
+        monkeypatch.delenv("AGENT_ROUTER", raising=False)
+    else:
+        monkeypatch.setenv("AGENT_ROUTER", value)
     assert agent_router.use_hybrid() is expected
 
 

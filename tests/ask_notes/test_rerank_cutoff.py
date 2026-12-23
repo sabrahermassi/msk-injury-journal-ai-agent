@@ -14,7 +14,7 @@ from app.ask_notes.evaluation.rerank_cutoff import (
 )
 from app.ask_notes.retrieve import RetrievedChunk
 from app.rag_evals.golden import load_golden, load_notes
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def chunk(chunk_id: int, score: float) -> RetrievedChunk:

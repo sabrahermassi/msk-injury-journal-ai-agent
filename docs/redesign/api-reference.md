@@ -256,8 +256,6 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `GET /documents` (built) | none | `200`, `{documents: [...]}` | TS API |
 | `PUT /documents/{document_id}/fields` (built) | as `/api/documents/:id/fields` | `200`, the document | TS API |
 | `GET /documents/{document_id}/file` (built) | none | `200`, the PDF bytes | TS API |
-| `POST /extract` | `{"note": "..."}`, 1 to 20,000 characters | `200`, the extracted fields; nothing is saved | Nothing: a Project 1 endpoint, for the `/docs` page |
-| `POST /index` | `{"notes": [...]}`, 1 to 100 notes | `200`, `{total, added, rebuilt}` | Nothing: Project 1, writes the old JSON file, not Postgres |
 
 **How Python answers errors.** The body is `{"detail": ...}`, with one exception: an unhandled exception (`500`) gets Starlette's default plain-text answer, `Internal Server Error`, not JSON. A client must not assume every error body parses as JSON.
 
@@ -267,7 +265,6 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `404` | `GET /notes/{id}` or `PUT /notes/{id}/fields`: no such note for this user. `POST /agent/confirm`: no pending proposal with this key. |
 | `413` | The body is larger than 1,000,000 bytes. A declared `Content-Length` over the limit is refused before the body is read. Without one, the body is read and counted until it goes over the limit. `POST /documents` is the exception: it allows about 10 MB and answers the coded `too_large` body in both cases. |
 | `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. `POST /documents` is the exception: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
-| `502` | `POST /extract`: the model returned invalid fields twice. |
 | `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). The database can't be reached (any endpoint, except the upload's `save_failed`). `POST /agent/confirm`: the write failed. |
 | `500` | Anything else. |
 

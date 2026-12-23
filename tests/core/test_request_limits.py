@@ -20,8 +20,6 @@ client = TestClient(app, base_url="http://localhost")
         ("/agent/stream", {"conversation_id": str(uuid.uuid4()), "question": "hi", "role": "system"}),
         ("/agent/confirm", {"conversation_id": str(uuid.uuid4()), "key": str(uuid.uuid4()),
                                 "decision": "confirm", "force": True}),
-        ("/extract", {"note": "knee sore", "model": "other"}),
-        ("/index", {"notes": ["knee sore"], "replace": True}),
         ("/journal", {"query": "knee", "filters": {"severity": 5}}),
     ],
 )
@@ -31,16 +29,10 @@ def test_unknown_fields_are_rejected(path: str, body: dict[str, object]) -> None
     assert response.json()["detail"][0]["type"] == "extra_forbidden"
 
 
-@pytest.mark.parametrize(
-    "path, body",
-    [
-        ("/extract", {"note": "x" * 20_001}),
-        ("/index", {"notes": ["knee"] * 101}),
-        ("/index", {"notes": ["x" * 20_001]}),
-    ],
-)
-def test_project_1_endpoints_have_length_limits(path: str, body: dict[str, object]) -> None:
-    assert client.post(path, json=body).status_code == 422
+def test_a_note_over_the_length_limit_is_refused() -> None:
+    response = client.post("/notes", json={"text": "x" * 20_001})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "string_too_long"
 
 
 def test_body_over_the_limit_is_refused_by_its_content_length() -> None:

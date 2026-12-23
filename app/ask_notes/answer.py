@@ -24,7 +24,7 @@ from app.core import query_log
 from app.ask_notes.stream_answer import AnswerField, AnswerStream
 from app.core.links import passed_on_links
 from app.core.llm import chat, chat_stream
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 logger = logging.getLogger(__name__)
 

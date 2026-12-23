@@ -139,7 +139,7 @@ uv run --env-file .env python -m app.agent.injection_eval               # prompt
 uv run --env-file .env python -m app.agent.mcp_server                   # MCP server, for Claude Desktop
 ```
 
-In the web app, set `AGENT_ROUTER=hybrid` in `.env` to turn the router on (default `agent`; the old name `ASSISTANT_ROUTER` still works if `AGENT_ROUTER` is not set). [Connect Claude Desktop](docs/agent/mcp-server.md).
+In the web app, set `AGENT_ROUTER=hybrid` in `.env` to turn the router on (default `agent`). [Connect Claude Desktop](docs/agent/mcp-server.md).
 
 ## Folder structure
 

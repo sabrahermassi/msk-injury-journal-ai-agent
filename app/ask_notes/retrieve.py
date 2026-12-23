@@ -7,12 +7,12 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.core.db import connect
 from app.core.embed import embed_query
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 class DocumentFilters(SearchFilters):
     """The filters of a note search, plus the exact-path filters that narrow PDF chunks only: a note has no doctor, and a note's
-    date is not filtered by a date the question names. Project 1's SearchFilters and the API's filter body stay as they are."""
+    date is not filtered by a date the question names. SearchFilters and the API's filter body stay as they are."""
 
     doctor: str | None = Field(default=None, max_length=100)
     doc_date_from: date | None = None

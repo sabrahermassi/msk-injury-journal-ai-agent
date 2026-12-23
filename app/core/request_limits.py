@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict
 
-MAX_BODY_BYTES = 1_000_000  # the largest real request (a batch of notes for /index) is far smaller
+MAX_BODY_BYTES = 1_000_000  # the largest real JSON request (a 20,000-character note) is far smaller
 
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]

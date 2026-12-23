@@ -40,7 +40,6 @@ def web(monkeypatch: pytest.MonkeyPatch) -> Iterator[Conversation]:
     monkeypatch.setattr(router, "recall", lambda question, user_id: [])
     monkeypatch.setattr(llm, "chat_with_tools_stream", no_model)
     monkeypatch.delenv("AGENT_ROUTER", raising=False)
-    monkeypatch.delenv("ASSISTANT_ROUTER", raising=False)
     yield Conversation()
 
 

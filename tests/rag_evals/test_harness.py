@@ -7,7 +7,7 @@ from app.core.query_log import QueryTrace
 from app.rag_evals.golden import GoldenCase, load_golden, load_notes
 from app.rag_evals.harness import format_report, new_run_id, resolve_note_ids, run_eval
 from app.rag_evals.retrievers import VectorRetriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 CASE = GoldenCase.model_validate(
     {"id": "g001", "question": "X-ray?", "kind": "keyword", "relevant": [{"note": "n06", "passage": "no X-ray was needed"}]}

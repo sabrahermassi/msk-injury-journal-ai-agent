@@ -1,7 +1,7 @@
 from app.rag_evals.bm25 import BM25Retriever, Doc, bm25_scores
 from app.rag_evals.golden import load_golden, load_notes
 from app.rag_evals.harness import resolve_note_ids, run_eval
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 
 def doc(terms: dict[str, int]) -> Doc:

@@ -26,7 +26,7 @@ from app.rag_evals.harness import resolve_note_ids
 from app.rag_evals.metrics import score_case, summarize
 from app.rag_evals.retriever import Retriever
 from app.rag_evals.retrievers import make_retriever
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 UNANSWERABLE_PATH = Path("eval/ask_notes/unanswerable.json")
 THRESHOLDS = [0.2, 0.3, 0.4, 0.5, 0.6, 0.65, 0.7, 0.8]  # 0.65 is Project 2's MIN_SCORE

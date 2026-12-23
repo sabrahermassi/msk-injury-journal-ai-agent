@@ -15,7 +15,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from app.ask_notes.chunker import chunk_note
-from app.semantic_search.search import SearchFilters
+from app.core.search_filters import SearchFilters
 
 GOLDEN_PATH = Path("eval/rag_evals/golden.json")
 NOTES_PATH = Path("eval/ask_notes/notes.json")
