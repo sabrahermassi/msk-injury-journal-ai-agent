@@ -204,7 +204,7 @@ button.show-more {
 }
 
 .chart .dot.active {
-  r: 7;
+  r: 7px;
 }
 
 .chart .crosshair {
