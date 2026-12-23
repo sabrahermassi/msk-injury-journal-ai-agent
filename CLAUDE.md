@@ -20,7 +20,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 - I am learning. Explain concepts in plain English. Give full files, not partial edits, and the expected output of each step.
 - Don't change the project plan or scope unless I ask.
 - Don't add, remove or upgrade dependencies (`uv add`, `npm install <package>`) unless I ask. Installing what the lock files already list (`uv sync`, `npm ci`, or `uv run` doing it automatically) is fine.
-- Don't commit or push unless I ask.
+- Don't commit or push unless I ask. Typing `/work-next` asks for it, for the issues I labelled `code-ready`.
 - Never open, print, log or commit `.env` or files in `data/`. Running the app with `--env-file .env` is fine: the app reads them, you don't. Notes are health data: log a note's id, never its text.
 
 ## Layout
@@ -66,7 +66,7 @@ The eval questions, expected answers and targets are fixed: `tests/test_fixed_ev
 
 ## Git
 
-- One branch per milestone. Commit messages: `type: summary` (feat, fix, docs, chore, refactor).
+- One branch per milestone, or one small branch per issue, stacked, in the `/work-next` loop. Commit messages: `type: summary` (feat, fix, docs, chore, refactor).
 - A PR for a GitHub issue links it in the description: `Closes #<number>` if the PR finishes the issue, `Part of #<number>` if something is left to do after the merge.
 - A review checklist for a branch or PR is in `.claude/skills/pr-review`.
 
@@ -94,7 +94,7 @@ How the owner wants a session to behave.
 - Own a mistake in one line, then fix it.
 
 **Working**
-- One step at a time, in order. Don't start the next one until told.
+- One step at a time, in order. Don't start the next one until told, except inside `/work-next`.
 - Don't rename or move files, folders, modules, experiments or projects without asking. Experiment names match the plan table.
 - Ask first before: pulling a new model, editing `.github/workflows/`, anything that costs money (the budget is free tools only: no paid hosting). Dependencies: see the critical rules.
 - Run only the checks for what you changed. The owner runs the full suite.
