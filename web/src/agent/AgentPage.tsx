@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchNote, type Note } from "../ask-notes/api";
 import { documentFileUrl } from "../documents/api";
+import { messageFor } from "../server-message";
 import {
   decideWrite,
   InvalidQuestionError,
@@ -107,8 +108,8 @@ export default function AgentPage() {
     try {
       const note = await fetchNote(citation.note_id);
       if (thisLookup === lookup.current) setOpened({ turn, note, citation }); // still the latest click
-    } catch {
-      if (thisLookup === lookup.current) update(turn, { error: "Could not load that note. Is the AI service running?" });
+    } catch (failure) {
+      if (thisLookup === lookup.current) update(turn, { error: messageFor(failure, "Could not load that note. Is the AI service running?") });
     } finally {
       if (thisLookup === lookup.current) setOpening(null);
     }

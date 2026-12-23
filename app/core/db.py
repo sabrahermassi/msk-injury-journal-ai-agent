@@ -12,6 +12,23 @@ from app.core.env import require_env
 READ_CONNECT_TIMEOUT_S = 3  # psycopg waits 130 s by default; the statement timeout doesn't cover connecting
 READ_WAIT_LIMITS = "-c statement_timeout=5000 -c lock_timeout=1000"  # milliseconds
 
+# What the user is told, on every path. Never the database's own text: it can hold connection details.
+DATABASE_DOWN = "The journal is unavailable. Is the database running? Try again."
+SERVER_STOPPING = ("57P01", "57P02", "57P03")  # shut down by an admin, crashed, still starting
+
+
+def is_database_down(error: BaseException) -> bool:
+    """The database can't be reached: connecting failed, or the connection was lost.
+
+    psycopg.OperationalError alone is too wide: it also covers a slow query (57014) and a lock wait (55P03),
+    where the database is up. Those come from Postgres with an error code. A connection that failed or was
+    lost has no code, a code of class 08 (connection), or one that says the server is stopping.
+    """
+    if not isinstance(error, psycopg.OperationalError):
+        return False
+    code = error.sqlstate
+    return code is None or code.startswith("08") or code in SERVER_STOPPING
+
 
 def connect(with_vectors: bool = True, read_limits: bool = False, admin: bool = False) -> psycopg.Connection:
     """Open a connection to Postgres (DATABASE_URL in .env).

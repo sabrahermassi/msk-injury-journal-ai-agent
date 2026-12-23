@@ -1,3 +1,4 @@
+import { failed } from "../python-errors.js";
 import { IngestResult, Note, type NoteFieldsRequest, type NoteRequest } from "./schemas.js";
 
 const PYTHON_URL = process.env.PYTHON_URL ?? "http://localhost:8000";
@@ -33,7 +34,7 @@ export const askNotesClient: AskNotesClient = {
   async note(id) {
     const response = await fetch(`${PYTHON_URL}/notes/${id}`);
     if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`Python service answered ${response.status} on /notes/${id}`);
+    if (!response.ok) return failed(response, `/notes/${id}`);
     return Note.parse(await response.json()); // check Python's answer too
   },
   async save(request) {
@@ -42,7 +43,7 @@ export const askNotesClient: AskNotesClient = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
     });
-    if (!response.ok) throw new Error(`Python service answered ${response.status} on /notes`);
+    if (!response.ok) return failed(response, "/notes");
     return IngestResult.parse(await response.json());
   },
   async fixFields(id, fields) {
@@ -52,7 +53,7 @@ export const askNotesClient: AskNotesClient = {
       body: JSON.stringify(fields),
     });
     if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`Python service answered ${response.status} on /notes/${id}/fields`);
+    if (!response.ok) return failed(response, `/notes/${id}/fields`);
     return Note.parse(await response.json());
   },
 };

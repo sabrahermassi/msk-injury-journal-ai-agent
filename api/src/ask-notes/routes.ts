@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { sendFailure } from "../python-errors.js";
 import { NoteFieldsRequest, NoteRequest } from "./schemas.js";
 import type { AskNotesClient } from "./python-client.js";
 
@@ -22,8 +23,7 @@ export function askNotesRoutes(python: AskNotesClient): Router {
       }
       res.json(note);
     } catch (error) {
-      console.error(error);
-      res.status(502).json({ error: "The notes service is not available." });
+      sendFailure(res, error, "The notes service is not available.");
     }
   });
 
@@ -36,8 +36,7 @@ export function askNotesRoutes(python: AskNotesClient): Router {
     try {
       res.json(await python.save(parsed.data));
     } catch (error) {
-      console.error(error);
-      res.status(502).json({ error: "Saving failed. Is the AI service running?" });
+      sendFailure(res, error, "Saving failed. Is the AI service running?");
     }
   });
 
@@ -56,8 +55,7 @@ export function askNotesRoutes(python: AskNotesClient): Router {
       }
       res.json(note);
     } catch (error) {
-      console.error(error);
-      res.status(502).json({ error: "The notes service is not available." });
+      sendFailure(res, error, "The notes service is not available.");
     }
   });
 

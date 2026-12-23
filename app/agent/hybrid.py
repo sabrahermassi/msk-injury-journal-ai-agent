@@ -21,7 +21,8 @@ there so that "How many knee notes..." is not mistaken for searchNotes; it goes 
 
 A direct route runs the tool with the agent's timeout and returns its result as the answer. The model
 never reads it, so nothing in a note can steer it (step 12), and nothing can be made up (step 11):
-the answer is the tool's own output. If the tool fails, the question goes to the agent.
+the answer is the tool's own output. If the tool fails, the question goes to the agent, except when the
+database can't be reached: then the run ends and the user is told.
 
 Conversation memory gets a stand-in for that answer, never its text (remembered()): memory goes back
 to the model as history, outside the step 12 data label, so note text stored there could steer a later
@@ -65,6 +66,7 @@ from app.agent.tools import (
 )
 from app.ask_notes.answer import Citation
 from app.ask_notes.stream_answer import AnswerStream
+from app.core.db import is_database_down
 from app.core.embed import embed_query
 from app.core.env import require_env
 from app.core.similarity import cosine_similarity
@@ -382,8 +384,10 @@ def run_hybrid(
             with collecting_citations() as found, streaming_answer(draft.stream):
                 text = run_with_timeout(lambda: registry.run(name, arguments), tool_timeout)
             keep_citations(found)  # and the run's list (the router's Sources) still gets them
-        except Exception as error:  # timeout, database down, bad arguments: the agent tries instead
+        except Exception as error:  # timeout, bad arguments: the agent tries instead
             draft.close()
+            if is_database_down(error):  # the agent's tools need the same database: the user is told instead
+                raise
             logger.warning("direct %s failed (%s), sending to the agent", name, type(error).__name__)
             fallback = agent(question, registry, on_event=on_event, tool_timeout=tool_timeout, **agent_options)
             return HybridResult(fallback, decision, route_seconds, [f"{name} failed, sent to the agent"])

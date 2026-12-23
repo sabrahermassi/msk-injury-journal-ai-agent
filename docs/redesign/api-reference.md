@@ -80,7 +80,7 @@ The `done` event:
 | `400` | `{"error": "Invalid question.", "issues": [...]}` | The request fails the schema. |
 | `200`, then an `error` event | `"The AI service sent something unexpected."` | Python sent an event the schema does not know. The stream stops. |
 | `200`, then an `error` event | `"Connection to the AI service was lost."` | Python can't be reached or the connection broke. |
-| `200`, then an `error` event | Python's message | Ollama is down or too slow, or the run failed (`"The agent failed. Try again."`). |
+| `200`, then an `error` event | Python's message | The database can't be reached, Ollama is down or too slow, or the run failed (`"The agent failed. Try again."`). |
 
 - Once the stream has started, the status is already `200`, so errors arrive as an `error` event, never as a status code.
 - If the page closes, the TS API stops reading. The Python run still finishes in the background, bounded by the agent's own limits.
@@ -258,7 +258,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `413` | The body is larger than 1,000,000 bytes. A declared `Content-Length` over the limit is refused before the body is read. Without one, the body is read and counted until it goes over the limit. `POST /documents` is the exception: it allows about 10 MB and answers the coded `too_large` body in both cases. |
 | `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. `POST /documents` is the exception: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
 | `502` | `POST /extract`: the model returned invalid fields twice. |
-| `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). `POST /agent/confirm`: the write failed. |
+| `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). The database can't be reached (any endpoint, except the upload's `save_failed`). `POST /agent/confirm`: the write failed. |
 | `500` | Anything else. |
 
 - Every request body rejects unknown fields (`StrictRequest`), so a misspelled field is an error, not ignored.
@@ -335,12 +335,12 @@ One list for the whole app. The page shows the `error` text as it is.
 | `422` | Python | The body fails the Pydantic model. The TS API checks the same rules first. The page never sees a `422`: the TS API turns it into `502` (on the agent stream, into an `error` event). The one exception is a PDF upload: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with a `code`, passed through. | A bug in the schemas. The contract test (`api/tests/python-contract.test.ts`) compares the main schema properties, not every validator, so drift can go unseen. |
 | `502` | TS API | Python can't be reached, failed, or answered something the schema does not allow. | Start the AI service, then try again. |
 | `504` | TS API | A PDF upload took longer than 120 seconds. Python may still finish and save it. `{"error": "Reading this PDF took too long. It may still finish: check your documents, then try again."}` | Check the document list. Uploading the same file again says "already saved". |
-| `503` | Python, and the confirm route | Ollama is down or too slow, or a confirmed write failed (nothing saved). A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start Ollama, or press Confirm again. It can't save twice. |
+| `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, or a confirmed write failed (nothing saved). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502` except the upload, and the page shows it. A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start the database or Ollama, whichever the message names, or press Confirm again. It can't save twice. |
 | `500` | Python | An unexpected bug. The TS API turns it into `502`, except `save_failed` on a PDF upload, which keeps its `500` and its `code`. | Report it, with the `X-Request-ID` if there is one. |
 | `error` event | Agent stream | The run failed after the stream started. | Ask again. |
 
 **Known gaps**
 
 - **The TS API has no JSON error handler.** A body that is not valid JSON, or one over Express's 100 KB limit, gets Express's default HTML error page, not `{"error": ...}`.
-- **Python's status codes are lost on most TS routes.** Except for confirm (`404` and `503` are passed on) and the two note routes (`404`), any Python error becomes `502`. So "Ollama is down" (`503`) shows as "service not available", not as its own message.
+- **Some of Python's status codes are lost on the TS routes.** A `503` is passed on with its message, except on a PDF upload, where only a refusal with a `code` is. Confirm, the note routes and the document routes also pass on a `404`. Any other Python error becomes `502`.
 - **The `X-Request-ID` header stops at the TS API.** Python sends it on the agent stream, but the TS API does not pass it to the page, so a user can't quote it.

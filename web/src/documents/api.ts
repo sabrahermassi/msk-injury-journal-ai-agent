@@ -1,5 +1,7 @@
 // Project 4.2, Medical PDFs: the shapes the TS API sends back, and the calls the Upload page makes.
 
+import { failure } from "../server-message";
+
 export type DocType = "report" | "letter" | "lab_result";
 
 // The 8 fields of a document. null means the PDF does not say.
@@ -63,7 +65,7 @@ export async function uploadDocument(file: File): Promise<UploadResult> {
 
 export async function fetchDocuments(): Promise<SavedDocument[]> {
   const response = await fetch("/api/documents");
-  if (!response.ok) throw new Error("Could not load the documents");
+  if (!response.ok) throw await failure(response, "Could not load the documents");
   return (await response.json()).documents;
 }
 
@@ -78,9 +80,9 @@ export async function fixDocumentFields(id: number, fields: DocumentFields): Pro
     body: JSON.stringify(fields),
   });
   if (!response.ok) {
+    if (response.status !== 400) throw await failure(response, "Saving the fixes failed");
     const body: { error?: unknown } | null = await response.json().catch(() => null);
-    if (response.status === 400 && typeof body?.error === "string") throw new FixRefused(body.error);
-    throw new Error("Saving the fixes failed");
+    throw typeof body?.error === "string" ? new FixRefused(body.error) : new Error("Saving the fixes failed");
   }
   return response.json();
 }

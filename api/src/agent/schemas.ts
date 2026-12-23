@@ -114,6 +114,3 @@ export const AgentEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("error"), message: z.string() }),
 ]);
 export type AgentEvent = z.infer<typeof AgentEvent>;
-
-// Python's error body, like {"detail": "No pending save with this key. Ask again."}
-export const PythonError = z.object({ detail: z.string() });
