@@ -69,6 +69,7 @@ from app.ask_notes.stream_answer import AnswerStream
 from app.core.db import is_database_down
 from app.core.embed import embed_query
 from app.core.env import require_env
+from app.core.model_call import ModelMissingError
 from app.core.similarity import cosine_similarity
 
 logger = logging.getLogger(__name__)
@@ -386,7 +387,8 @@ def run_hybrid(
             keep_citations(found)  # and the run's list (the router's Sources) still gets them
         except Exception as error:  # timeout, bad arguments: the agent tries instead
             draft.close()
-            if is_database_down(error):  # the agent's tools need the same database: the user is told instead
+            # the agent's tools need the same database and models: the user is told instead
+            if is_database_down(error) or isinstance(error, ModelMissingError):
                 raise
             logger.warning("direct %s failed (%s), sending to the agent", name, type(error).__name__)
             fallback = agent(question, registry, on_event=on_event, tool_timeout=tool_timeout, **agent_options)

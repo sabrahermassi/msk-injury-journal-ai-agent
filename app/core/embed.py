@@ -17,7 +17,7 @@ def _prefixes(model: str) -> tuple[str, str]:
 
 def _embed(texts: list[str], model: str) -> list[list[float]]:
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
-    response = model_call.call_model(lambda: client.embed(model=model, input=texts), "embedding")
+    response = model_call.call_model(lambda: client.embed(model=model, input=texts), "embedding", model)
     return [list(vector) for vector in response.embeddings]
 
 
