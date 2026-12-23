@@ -26,6 +26,7 @@ from typing import Any
 import psycopg
 from psycopg import sql
 
+from app.core.db import is_database_down
 from app.core.env import require_env
 
 VIEW = "journal"
@@ -130,6 +131,8 @@ def run_query(model_sql: str) -> QueryResult:
             check_columns(columns)
             rows = conn.execute(bounded(model_sql, columns)).fetchall()
         except psycopg.Error as error:
+            if is_database_down(error):  # the connection was lost: not the query's fault
+                raise
             raise UnsafeQueryError(f"the database refused the query: {safe_reason(error)}") from None
     return QueryResult(model_sql, columns, rows[:ROW_LIMIT], len(rows) > ROW_LIMIT)
 

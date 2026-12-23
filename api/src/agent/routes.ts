@@ -1,5 +1,6 @@
 import { Router, type Response } from "express";
-import { AgentEvent, AgentRequest, ConfirmRequest, ConfirmResult, PythonError } from "./schemas.js";
+import { AgentEvent, AgentRequest, ConfirmRequest, ConfirmResult } from "./schemas.js";
+import { PythonError } from "../python-errors.js";
 import type { AgentClient } from "./python-client.js";
 
 function send(res: Response, event: AgentEvent): void {

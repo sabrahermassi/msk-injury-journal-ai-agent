@@ -1,4 +1,5 @@
 import { DOCUMENT_UPLOAD_TIMEOUT_MS } from "../config.js";
+import { failed } from "../python-errors.js";
 import {
   Document,
   DocumentList,
@@ -33,10 +34,6 @@ export interface DocumentsClient {
   file(id: number): Promise<DocumentFile>;
 }
 
-async function failed(response: Response, path: string): Promise<never> {
-  throw new Error(`Python service answered ${response.status} on ${path}`);
-}
-
 export const documentsClient: DocumentsClient = {
   async upload(name, bytes) {
     const form = new FormData();
@@ -47,7 +44,7 @@ export const documentsClient: DocumentsClient = {
       signal: AbortSignal.timeout(DOCUMENT_UPLOAD_TIMEOUT_MS), // reading 50 pages takes much longer than any other call
     });
     if (response.ok) return UploadResult.parse(await response.json());
-    const refusal = PythonRefusal.safeParse(await response.json().catch(() => null));
+    const refusal = PythonRefusal.safeParse(await response.clone().json().catch(() => null));
     if (refusal.success) throw new UploadRefused(refusal.data.detail.code, refusal.data.detail.message);
     return failed(response, "/documents");
   },

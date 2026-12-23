@@ -212,6 +212,22 @@ uv run --env-file .env.eval python -m app.rag_evals.load_notes
 
 Open http://localhost:5173.
 
+**Who may call the app.** There is no login, so both services refuse a request that comes from another website. Two optional settings change the lists, with the same names in both services:
+
+| Setting | Default | What it holds |
+| --- | --- | --- |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | The names the services may be opened under, without a port |
+| `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | The web pages that may call them |
+
+A setting replaces its default list, so repeat the defaults you still need. An empty setting means the default. For example, to add your own domain:
+
+```
+ALLOWED_HOSTS=localhost,127.0.0.1,journal.example.com
+ALLOWED_ORIGINS=http://localhost:5173,https://journal.example.com
+```
+
+The AI service reads them from `.env`. The TS API does not read `.env`, so set them in its terminal too. This check stops websites in a browser, not other devices: a program can send any Host it likes. Never set `API_HOST=0.0.0.0` without a login, because it opens the journal to your network whatever these lists say.
+
 ## Commands
 
 | Command                                        | What it does                              |
@@ -221,9 +237,15 @@ Open http://localhost:5173.
 | `uv run mypy app tests`                        | Python type checks                        |
 | `cd api && npm test && npm run typecheck`      | TS API tests and type checks              |
 | `cd web && npm run build && npm run lint`      | React build and lint                      |
+| `cd web && npm run test:e2e`                   | The browser test, with fake API answers   |
+| `scripts/check.sh`                             | All the checks above, and what failed     |
+
+Before the first browser test, download its browser once: `cd web && npx playwright install chromium`.
+
+What each page is called and does: [feature map](docs/feature-map.md).
 
 Project-specific commands (benchmarks, indexing, experiments) are in each project's README.
 
 ## Tech stack
 
-Python (FastAPI, Pydantic, uv, pytest, mypy, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen2.5:3b`, `nomic-embed-text`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions
+Python (FastAPI, Pydantic, uv, pytest, mypy, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest, Playwright) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen2.5:3b`, `nomic-embed-text`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions

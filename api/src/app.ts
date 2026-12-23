@@ -1,4 +1,5 @@
 import express from "express";
+import { allowedCallersOnly } from "./allowed-callers.js";
 import { askNotesRoutes } from "./ask-notes/routes.js";
 import { agentRoutes } from "./agent/routes.js";
 import type { AgentClient } from "./agent/python-client.js";
@@ -19,6 +20,7 @@ export type Clients = {
 // One TS API for every project: each project adds its own routes here.
 export function createApp(clients: Clients) {
   const app = express();
+  app.use(allowedCallersOnly); // before express.json(), so a foreign website is refused before its body is read
   app.use(express.json());
   if (clients.journal) app.use(journalRoutes(clients.journal));
   if (clients.askNotes) app.use(askNotesRoutes(clients.askNotes));

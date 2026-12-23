@@ -129,7 +129,8 @@ flowchart TB
   questions per route. A direct route needs a searchNotes or askNotes example as the best match, a score
   of at least `MIN_SCORE = 0.65`, and a lead of `MIN_MARGIN = 0.03` over any other route.
 - **Otherwise the agent**, as before. askDatabase is never direct: only a model can write SQL. If the
-  embedding or the tool fails, the agent answers. For a direct searchNotes, code sets the arguments
+  embedding or the tool fails, the agent answers, except when the database can't be reached: then the run
+  ends with a clear message. For a direct searchNotes, code sets the arguments
   (body part and minimum severity from the question).
 - **Thresholds come from calibration** on the examples only (leave-one-out,
   `python -m app.agent.hybrid --calibrate`): the setting with the most right routes and 0 wrong.

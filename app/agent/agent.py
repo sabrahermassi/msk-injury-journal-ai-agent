@@ -69,6 +69,7 @@ from app.ask_notes.input_check import CRISIS, MEDICAL, OUT_OF_SCOPE, Level, emer
 from app.agent.memory import FACTS_HEADER
 from app.agent.tools import NOT_ANSWERED, ToolRegistry, UnknownToolError, collecting_citations, default_registry, keep_citations
 from app.core import llm, query_log
+from app.core.db import DATABASE_DOWN, is_database_down
 
 logger = logging.getLogger(__name__)
 
@@ -452,7 +453,10 @@ NOTE_NUMBER = re.compile(r"\b([Nn])ote(s?)\s+(\d+(?:(?:\s*,\s*|\s+and\s+)\d+)*)\
 # An open "(" not closed yet (a tag is short: up to 80 characters), "note 12" or "Notes 7 and" at the end,
 # or a last word that could become "note" ("no", "Not").
 MAYBE_TAG = re.compile(
-    r"\s*\([^)]{0,80}$|\b[Nn]otes?(?:\s+\d+(?:(?:\s*,\s*|\s+and\s+)\d*)*)?\s*,?\s*(?:and\s*)?$|\b(?:[Nn]|[Nn]o|[Nn]ot)$"
+    r"\s*\([^)]{0,80}$"
+    # each "," or "and" needs its number: with an optional one, 16 commas in a row took 9 seconds (SonarQube S5852)
+    r"|\b[Nn]otes?(?:\s+\d+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)\d+)*)?\s*,?\s*(?:and\s*)?$"
+    r"|\b(?:[Nn]|[Nn]o|[Nn]ot)$"
 )
 
 
@@ -842,7 +846,8 @@ def run_agent(
               "status": step.status, "seconds": step.seconds})
 
     def run_tool(name: str, arguments: dict[str, Any]) -> tuple[str, StepStatus]:
-        """Run one tool call, or give its earlier result. Errors and timeouts become results the model reads."""
+        """Run one tool call, or give its earlier result. Errors and timeouts become results the model reads.
+        A database that can't be reached ends the run instead: the model can't fix it, the user can."""
         key = call_key(name, arguments)
         if key in earlier:
             return f"You already called {name} with these arguments. The result was: {earlier[key]}", "repeated"
@@ -851,6 +856,8 @@ def run_agent(
         except ToolTimeoutError:
             return f"The {name} tool timed out after {tool_timeout:g} seconds. No result.", "timed_out"
         except Exception as error:  # the model gets the error as the result; the loop goes on
+            if is_database_down(error):
+                raise
             logger.warning("tool %s returned an error to the model: %s", name, error_summary(error))
             return error_result(name, error), "error"
         earlier[key] = content
@@ -1027,7 +1034,12 @@ def main() -> None:
     started = time.monotonic()
     if emergency_level(sys.argv[1]) == "medical":  # the warning first, then the normal answer
         print(f"Warning: {MEDICAL}")
-    result = run_agent(sys.argv[1])
+    try:
+        result = run_agent(sys.argv[1])
+    except Exception as error:
+        if is_database_down(error):  # never the driver's own text: it can hold connection details
+            sys.exit(DATABASE_DOWN)
+        raise
     for number, message in enumerate(result.messages, start=1):
         print(f"--- message {number}: {message['role']} ---")
         print(json.dumps(message, indent=2, default=str))

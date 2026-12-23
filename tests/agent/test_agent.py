@@ -20,6 +20,7 @@ from app.agent.agent import (
     PendingWrite,
     confirm_card,
     confirmation_text,
+    ready_to_show,
     run_agent,
     run_with_timeout,
     without_ids,
@@ -1201,6 +1202,30 @@ def test_the_streamed_draft_never_shows_a_note_id(pieces: list[str]) -> None:
     first_draft = events[:next((i for i, e in enumerate(events) if e["type"] == "reset"), len(events))]
     drafted = "".join(event["text"] for event in first_draft if event["type"] == "text")
     assert drafted == "Severity 8 (2026-04-02). In the note you wrote it."
+
+
+@pytest.mark.parametrize(("so_far", "held"), [
+    ("In no", "no"),
+    ("In note 12", "note 12"),
+    ("In notes 3, 4 and", "notes 3, 4 and"),
+    ("In notes 3, 4 and 5", "notes 3, 4 and 5"),
+    ("In notes 3, 4 and 5 you", ""),
+    ("Notes 7, 9, and 12", "Notes 7, 9, and 12"),
+    ("Notes 7, 9, and 12 say", ""),
+    ("see (note 7422, dated 2026", " (note 7422, dated 2026"),
+    ("notes 7,", "notes 7,"),
+    ("notes 7 and 9.", ""),
+])
+def test_only_text_that_may_become_a_note_id_is_held_back(so_far: str, held: str) -> None:
+    assert so_far[ready_to_show(so_far):] == held
+
+
+@pytest.mark.parametrize("text_so_far", ["note 1" + " , " * 16 + "x", "note 1," + " " * 1_600 + "x"])
+def test_a_long_run_of_commas_or_spaces_does_not_freeze_the_answer(text_so_far: str) -> None:
+    """SonarQube S5852: the regex took 9 s on 16 commas, and about 3 times longer for each one more."""
+    started = time.monotonic()
+    assert ready_to_show(text_so_far) == len(text_so_far)
+    assert time.monotonic() - started < 1
 
 
 @pytest.mark.parametrize(("question", "answered"), [

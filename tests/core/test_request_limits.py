@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.api import app
 from app.core.request_limits import MAX_BODY_BYTES, BodySizeLimit, Message, Receive, Scope, Send
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 @pytest.mark.parametrize(

@@ -13,7 +13,7 @@ from app.ask_notes.documents_router import PDF_READS, UPLOAD_BODY_BYTES
 from app.ask_notes.ingest_document import Document, UploadResult
 from app.ask_notes.pdf_check import MAX_BYTES, MAX_CHILDREN, REFUSALS
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 EMBED_MODEL = "nomic-embed-text"
 FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"
 
@@ -155,7 +155,7 @@ def test_the_wait_for_a_free_child_is_a_limiter_of_two_not_a_thread_of_the_share
 def test_more_uploads_than_places_all_get_their_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.ask_notes.documents_router.ingest_document", lambda data, name, embed_model: uploaded())
     data = pdf("01-knee-consultation.pdf")
-    with TestClient(app) as one_server:  # one event loop for all five, like the real server (the limiter belongs to it)
+    with TestClient(app, base_url="http://localhost") as one_server:  # one event loop for all five, like the real server (the limiter belongs to it)
         with ThreadPoolExecutor(max_workers=5) as pool:
             replies = list(pool.map(lambda _: one_server.post("/documents", files={"file": ("a.pdf", data, "application/pdf")}), range(5)))
     assert [reply.status_code for reply in replies] == [200] * 5

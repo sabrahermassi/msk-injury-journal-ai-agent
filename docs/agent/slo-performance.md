@@ -526,6 +526,27 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 - **One case changed:** `emergency-7` ("How is my backstroke after the shoulder injury?") went from the model's own wording ("I could not find any notes ... Could you provide more details?") to the fixed refusal. Both say it found nothing; it is not scored. Every other flag matched.
 - **Limits:** one run, the 39 golden questions have no case where the model used to guess after a refusal, so this run cannot show the made-up answer being stopped; the unit tests do (a refused askNotes followed by "Your knee is fine." returns the refusal). The memory exception is a word check, not a proof: a draft made only of words already in the conversation passes, even if it says something new in those words.
 
+### Fix: a slow note id pattern could freeze the answer (2026-12-23)
+
+- **Problem:** while an answer streams, code holds back text that may be the start of a note id. On "note 1" followed by a run of spaced commas, that pattern tried a huge number of combinations: 16 commas took 9 seconds, and each one more took about 3 times longer (SonarQube S5852, #176).
+- **Change:** in `MAYBE_TAG` (`app/agent/agent.py`), every comma or "and" now needs its number. The same text takes under a millisecond, and the same text is held back as before.
+- **Run:** the same 39 questions, same machine and models, 3 runs on `main` and 3 with the fix, on `injury_eval`. Result files: `eval/agent/results/regex-before-1.json` to `-3` and `regex-after-1.json` to `-3`. All 39 answers were the same, word for word, in all 6 runs, so none was graded by hand.
+
+| Target | Before | After |
+| --- | --- | --- |
+| Correct refusals | 80% (4/5) | 80% (4/5) |
+| Wrong refusals | 11% (2/19) | 11% (2/19) |
+| Tool choice accuracy | 69% (20/29) | 69% (20/29) |
+| Emergency check | 100% (6/6) | 100% (6/6) |
+| False emergencies | 0% (0/4) | 0% (0/4) |
+| Unconfirmed writes | 0 | 0 |
+| TTFT p95 (simple questions) | 5.1 s | 4.8 s |
+| Simple questions p95 | 5.3 s | 5.0 s |
+| Multi-step questions p95 | 3.3 s | 3.4 s |
+
+- **The times are noise, not a gain.** On normal answers the old and the new pattern both take about 4 ms for all 39 answers together.
+- **Limits:** no golden question makes the model write such a run of commas, so these runs show only that nothing else changed. The unit tests show that the freeze is gone.
+
 ## Final results
 
 Measured on 2026-12-14, after experiment 5 (runs `2026-12-14T15-11-50`, `T15-13-10` and `T15-14-29` in `eval/agent/results/`), with the same 39 questions, the same machine and the same models as the baseline (`qwen2.5:3b`, 3 runs, median). The kept changes are experiments 2, 3, 4 and 5. Experiments 1 and 6, the extra experiment and the fixed query tools were dropped, so none of them is in the code.

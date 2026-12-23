@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fetchTimeline, type TimelinePoint } from "./api";
+import { messageFor } from "../server-message";
 import Failed from "./Failed";
 
 // Project 4.1: severity over time for one body part, from the saved fields. No language model.
@@ -29,8 +30,8 @@ export default function Timeline({ version }: { version: number }) {
         setPoints(found);
         setError("");
       })
-      .catch(() => {
-        if (current) setError("Could not load the timeline. Are all 3 services running?");
+      .catch((failure: unknown) => {
+        if (current) setError(messageFor(failure, "Could not load the timeline. Are all 3 services running?"));
       });
     return () => {
       current = false;

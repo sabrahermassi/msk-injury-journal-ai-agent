@@ -19,6 +19,7 @@ flowchart LR
 - **AI service** (FastAPI, `:8000`): does the work. It checks every request again with Pydantic.
 - **All bodies are JSON**, except the agent stream (Server-Sent Events), the PDF upload (multipart) and the saved PDF file.
 - **No login.** Every endpoint works on the user `demo`. Login comes in Project 4.2.
+- **Other websites may not call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. No Origin is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
 - **Same limits on both hops.** Text limits are written twice, in Zod and in Pydantic, and `api/tests/python-contract.test.ts` checks they match. The TS API rejects first, so Python's errors rarely reach the page.
 
 ## The TS API (what the page calls)
@@ -79,7 +80,7 @@ The `done` event:
 | `400` | `{"error": "Invalid question.", "issues": [...]}` | The request fails the schema. |
 | `200`, then an `error` event | `"The AI service sent something unexpected."` | Python sent an event the schema does not know. The stream stops. |
 | `200`, then an `error` event | `"Connection to the AI service was lost."` | Python can't be reached or the connection broke. |
-| `200`, then an `error` event | Python's message | Ollama is down or too slow, or the run failed (`"The agent failed. Try again."`). |
+| `200`, then an `error` event | Python's message | The database can't be reached, Ollama is down or too slow, or the run failed (`"The agent failed. Try again."`). |
 
 - Once the stream has started, the status is already `200`, so errors arrive as an `error` event, never as a status code.
 - If the page closes, the TS API stops reading. The Python run still finishes in the background, bounded by the agent's own limits.
@@ -130,7 +131,8 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid note.", "issues": [...]}` | The request fails the schema. |
-| `502` | `{"error": "Saving failed. Is the AI service running?"}` | Python failed, can't be reached, or Ollama is down. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached, or Ollama is down or too slow. |
+| `502` | `{"error": "Saving failed. Is the AI service running?"}` | Python failed or can't be reached. |
 
 ### `GET /api/notes/:id`
 
@@ -144,6 +146,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | --- | --- | --- |
 | `400` | `{"error": "Invalid note id."}` | The id is not a whole number of at least 1. |
 | `404` | `{"error": "Note not found."}` | No such note for this user. Another user's note also gives 404, not 403, so its existence is not revealed. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The notes service is not available."}` | Python failed or can't be reached. |
 
 ### `PUT /api/notes/:id/fields`
@@ -164,6 +167,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | --- | --- | --- |
 | `400` | `{"error": "Invalid note id or fields."}` | The id or the body fails the schema. |
 | `404` | `{"error": "Note not found."}` | No such note for this user. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The notes service is not available."}` | Python failed or can't be reached. |
 
 ### `POST /api/journal`
@@ -187,19 +191,20 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid filters.", "issues": [...]}` | The request fails the schema. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached, or Ollama is down or too slow (only when a text is typed). |
 | `502` | `{"error": "The journal service is not available."}` | Python failed or can't be reached, or its answer failed the schema. |
 
 ### `GET /api/journal/body-parts`
 
 **Success:** `200`, a list of strings: the body parts in this user's notes.
 
-**Errors:** `502`, `{"error": "The journal service is not available."}`.
+**Errors:** `503` with Python's message when the database can't be reached. `502`, `{"error": "The journal service is not available."}`, for any other failure.
 
 ### `GET /api/journal/timeline`
 
 **Success:** `200`, a list of points: `note_id`, `note_date` (`YYYY-MM-DD`), `body_part`, `severity` (1 to 10). Ids and fields only, never note text. Oldest first. Notes with no date, body part or severity are left out, and over the point limit only the newest are kept.
 
-**Errors:** `502`, `{"error": "The journal service is not available."}`.
+**Errors:** `503` with Python's message when the database can't be reached. `502`, `{"error": "The journal service is not available."}`, for any other failure.
 
 ### `GET /api/journal/summary`
 
@@ -210,6 +215,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid dates.", "issues": [...]}` | A bad date, or `date_from` after `date_to`. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The journal service is not available."}` | Python failed, or its answer failed the schema. |
 
 ### `POST /api/journal/summary/highlights`
@@ -223,11 +229,12 @@ This is the only journal route that calls a model. It makes one call, and a seco
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid injury or dates.", "issues": [...]}` | A missing `body_part`, a bad date, an unknown field, or `date_from` after `date_to`. |
-| `502` | `{"error": "The highlights could not be made right now. Try again."}` | Python failed, the model was unavailable or too slow, or Python's answer failed the schema. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached, or Ollama is down or too slow. |
+| `502` | `{"error": "The highlights could not be made right now. Try again."}` | Python failed, its answer failed the schema, or it took longer than the TS API's 90 s limit. |
 
 ## The AI service (what the TS API calls)
 
-FastAPI answers on `:8000`. The page never calls it directly. The test page `/docs` lists the same endpoints.
+FastAPI answers on `:8000`. The page never calls it directly. The test page `/docs` lists the same endpoints; its "Try it out" buttons work for `GET` only, because a save from that page has a foreign Origin (`403`).
 
 | Method and path | Request | Success | Called by |
 | --- | --- | --- | --- |
@@ -257,7 +264,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `413` | The body is larger than 1,000,000 bytes. A declared `Content-Length` over the limit is refused before the body is read. Without one, the body is read and counted until it goes over the limit. `POST /documents` is the exception: it allows about 10 MB and answers the coded `too_large` body in both cases. |
 | `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. `POST /documents` is the exception: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
 | `502` | `POST /extract`: the model returned invalid fields twice. |
-| `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). `POST /agent/confirm`: the write failed. |
+| `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). The database can't be reached (any endpoint, except the upload's `save_failed`). `POST /agent/confirm`: the write failed. |
 | `500` | Anything else. |
 
 - Every request body rejects unknown fields (`StrictRequest`), so a misspelled field is an error, not ignored.
@@ -284,7 +291,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 
 - **Request:** none. One user and at most about 50 documents, so there are no filters and no paging.
 - **Success:** `200`, `{"documents": [...]}`, each a document as above. Newest `doc_date` first, documents with no date last, then newest upload first. The page opens the fix form from this list, so it needs no extra call.
-- **Errors:** `502` on the TS API, `{"error": "The documents service is not available."}`, when Python fails or can't be reached.
+- **Errors:** `503` with Python's message when the database can't be reached. `502` on the TS API, `{"error": "The documents service is not available."}`, when Python fails in another way or can't be reached.
 
 ### `PUT /api/documents/:id/fields` and `PUT /documents/{document_id}/fields`
 
@@ -298,6 +305,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 | --- | --- | --- |
 | `400` | `{"error": "Invalid document id or fields."}` | The id or the body fails the schema. |
 | `404` | `{"error": "Document not found."}` | No such document for this user. Another user's document also gives 404, not 403. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The documents service is not available."}` | Python failed or can't be reached. |
 
 ### `GET /api/documents/:id/file` and `GET /documents/{document_id}/file`
@@ -305,7 +313,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 - **What "open a page" means:** the page has no saved text of its own (the data model keeps the chunks, the page number and the section title, not the page text). So the route returns the saved PDF, and the web page opens it at the cited page with `#page=N` after the URL, which the browser's PDF viewer understands. No page is rendered on the server, so no library is needed.
 - **Request:** `id` in the path, a whole number of at least 1.
 - **Success:** `200`, the file bytes, `Content-Type: application/pdf`, `Content-Disposition: inline; filename="document-<id>.pdf"` (never the original file name), and `X-Content-Type-Options: nosniff`. The file is only ever served as `application/pdf`, to be opened by the browser's own PDF viewer, which runs a PDF's scripts in its own sandbox. A `Content-Security-Policy: sandbox` header is not set, because it can stop some browsers' viewers from opening a PDF at all (not tested yet): the Medical PDFs step tests it in the browsers the owner uses, and if it works it is added; if not, the file is served as a download and the `#page=N` jump is lost.
-- **Errors:** `400` `{"error": "Invalid document id."}`. `404` `{"error": "Document not found."}` when there is no such document for this user, and `{"error": "The file is missing. Upload it again."}` when the row exists but the file does not (the next upload of the same file writes it again). `502` as above.
+- **Errors:** `400` `{"error": "Invalid document id."}`. `404` `{"error": "Document not found."}` when there is no such document for this user, and `{"error": "The file is missing. Upload it again."}` when the row exists but the file does not (the next upload of the same file writes it again). `503` and `502` as above.
 - **The path never comes from the request:** the file is found from the `documents` row, never from a name or path the client sends.
 
 ### Citations from a PDF (changes the `done` event's `citations`)
@@ -327,18 +335,19 @@ One list for the whole app. The page shows the `error` text as it is.
 | Status | Where | Meaning | What the user can do |
 | --- | --- | --- | --- |
 | `400` | TS API | The request is wrong: the body fails the schema, or an id is not a number. `issues` lists the problems. | Fix the input. A bug in the page if it comes from a normal click. |
+| `403` | TS API, Python | The request comes from a foreign website: its Host or Origin is not in the allowed list. Refused before the body is read. The TS API sends `{"error": ...}`, Python `{"detail": ...}`. | Open the app at `http://localhost:5173`, or add the address to `ALLOWED_HOSTS` or `ALLOWED_ORIGINS`. |
 | `404` | TS API, Python | The note, the document or the pending save does not exist for this user. | Reload, or ask again. |
 | `413` | Python | The body is over 1 MB. The TS API's own JSON limit is 100 KB, so this rarely gets through. | Send less. A PDF upload has its own 10 MB limit, with code `too_large`. |
 | `415`, `413`, `422`, `503`, `500` with a `code` | TS API, Python | A PDF upload was refused: `not_pdf`, `too_large`, `too_many_pages`, `no_text`, `empty`, `unreadable`, `fields_failed`, `model_down` or `save_failed`. The page chooses its text from the `code`. Table in the [PDF ingestion spec](pdf-ingestion-spec.md). | What the message says, for example upload a PDF with selectable text. |
 | `422` | Python | The body fails the Pydantic model. The TS API checks the same rules first. The page never sees a `422`: the TS API turns it into `502` (on the agent stream, into an `error` event). The one exception is a PDF upload: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with a `code`, passed through. | A bug in the schemas. The contract test (`api/tests/python-contract.test.ts`) compares the main schema properties, not every validator, so drift can go unseen. |
 | `502` | TS API | Python can't be reached, failed, or answered something the schema does not allow. | Start the AI service, then try again. |
 | `504` | TS API | A PDF upload took longer than 120 seconds. Python may still finish and save it. `{"error": "Reading this PDF took too long. It may still finish: check your documents, then try again."}` | Check the document list. Uploading the same file again says "already saved". |
-| `503` | Python, and the confirm route | Ollama is down or too slow, or a confirmed write failed (nothing saved). A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start Ollama, or press Confirm again. It can't save twice. |
+| `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, or a confirmed write failed (nothing saved). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502` except the upload, and the page shows it. A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start the database or Ollama, whichever the message names, or press Confirm again. It can't save twice. |
 | `500` | Python | An unexpected bug. The TS API turns it into `502`, except `save_failed` on a PDF upload, which keeps its `500` and its `code`. | Report it, with the `X-Request-ID` if there is one. |
 | `error` event | Agent stream | The run failed after the stream started. | Ask again. |
 
 **Known gaps**
 
 - **The TS API has no JSON error handler.** A body that is not valid JSON, or one over Express's 100 KB limit, gets Express's default HTML error page, not `{"error": ...}`.
-- **Python's status codes are lost on most TS routes.** Except for confirm (`404` and `503` are passed on) and the two note routes (`404`), any Python error becomes `502`. So "Ollama is down" (`503`) shows as "service not available", not as its own message.
+- **Some of Python's status codes are lost on the TS routes.** A `503` is passed on with its message, except on a PDF upload, where only a refusal with a `code` is. Confirm, the note routes and the document routes also pass on a `404`. Any other Python error becomes `502`.
 - **The `X-Request-ID` header stops at the TS API.** Python sends it on the agent stream, but the TS API does not pass it to the page, so a user can't quote it.

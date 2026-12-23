@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { fetchNote } from "../ask-notes/api";
 import { fixFields, saveNote, type NoteFields } from "./api";
+import { messageFor } from "../server-message";
 import Failed from "./Failed";
 
 // Project 4.1: type a new note and save it. The fields the model read are shown to confirm or fix,
@@ -29,7 +30,7 @@ export default function AddNote({ onChanged }: { onChanged: () => void }) {
         setNoteDate(note.note_date ?? "");
         setFieldsLoaded(true);
       })
-      .catch(() => setFieldsError("The note is saved, but the fields it read couldn't be loaded."));
+      .catch((failure: unknown) => setFieldsError(`The note is saved, but the fields it read couldn't be loaded. ${messageFor(failure, "")}`.trim()));
   }
 
   function handleSave(event: FormEvent) {
@@ -46,7 +47,7 @@ export default function AddNote({ onChanged }: { onChanged: () => void }) {
         onChanged(); // the note exists now: refresh the list and the timeline
         loadFields(result.note_id);
       })
-      .catch(() => setError("Saving the note failed. Are all 3 services running?"))
+      .catch((failure: unknown) => setError(messageFor(failure, "Saving the note failed. Are all 3 services running?")))
       .finally(() => setSaving(false));
   }
 
@@ -65,7 +66,7 @@ export default function AddNote({ onChanged }: { onChanged: () => void }) {
         setMessage("Fixes saved.");
         onChanged();
       })
-      .catch(() => setError("Saving the fixes failed. Check the fields and try again."))
+      .catch((failure: unknown) => setError(messageFor(failure, "Saving the fixes failed. Check the fields and try again.")))
       .finally(() => setFixing(false));
   }
 

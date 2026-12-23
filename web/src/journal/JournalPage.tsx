@@ -3,6 +3,7 @@ import Failed from "./Failed";
 import NoteList from "./NoteList";
 import Timeline from "./Timeline";
 import { fetchDocuments, type SavedDocument } from "../documents/api";
+import { messageFor } from "../server-message";
 import { fetchBodyParts, fetchNotes, type JournalFilters, type JournalNote } from "./api";
 import "./JournalPage.css";
 
@@ -50,8 +51,8 @@ export default function JournalPage({ visit }: { visit: number }) {
         setNotes(found);
         setSearches((n) => n + 1);
       })
-      .catch(() => {
-        if (thisRequest === latest.current) setNotesError("Loading the notes failed. Are all 3 services running?");
+      .catch((failure: unknown) => {
+        if (thisRequest === latest.current) setNotesError(messageFor(failure, "Loading the notes failed. Are all 3 services running?"));
       })
       .finally(() => {
         if (thisRequest === latest.current) setLoading(false);
@@ -67,14 +68,13 @@ export default function JournalPage({ visit }: { visit: number }) {
         loadedBodyParts.current = true;
         setBodyPartsError("");
       })
-      .catch(() => {
+      .catch((failure: unknown) => {
         if (thisRequest !== latestBodyParts.current) return;
         // after an earlier load the old list stays: say so, instead of "only Any"
-        setBodyPartsError(
-          loadedBodyParts.current
-            ? "Could not refresh the body parts, so the dropdown may be out of date."
-            : 'Could not load the body parts, so the dropdown only has "Any".',
-        );
+        const own = loadedBodyParts.current
+          ? "Could not refresh the body parts, so the dropdown may be out of date."
+          : 'Could not load the body parts, so the dropdown only has "Any".';
+        setBodyPartsError(`${own} ${messageFor(failure, "")}`.trim()); // both: what is missing here, and why
       });
   }
 
@@ -86,8 +86,8 @@ export default function JournalPage({ visit }: { visit: number }) {
         setDocuments(found);
         setDocumentsError("");
       })
-      .catch(() => {
-        if (thisRequest === latestDocuments.current) setDocumentsError("Could not load your documents, so the list shows notes only.");
+      .catch((failure: unknown) => {
+        if (thisRequest === latestDocuments.current) setDocumentsError(`Could not load your documents, so the list shows notes only. ${messageFor(failure, "")}`.trim());
       });
   }
 

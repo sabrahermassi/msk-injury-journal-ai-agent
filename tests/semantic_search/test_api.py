@@ -8,7 +8,7 @@ from app.semantic_search.extraction.schema import Injury
 
 FIELDS = Injury(injury="knee pain", body_part="knee", severity=5, cause="running", date=None)
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 @pytest.fixture(autouse=True)
