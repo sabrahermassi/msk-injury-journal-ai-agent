@@ -579,7 +579,9 @@ def code_reply(question: str) -> AgentResult | None:
         if trace is not None:
             trace.scope = "out_of_scope"
         return AgentResult(answer=OUT_OF_SCOPE, stop_reason="answered", model_calls=0)
-    if STATEMENT.search(plain) and not NOT_A_STATEMENT.search(plain) and not ASKS_TO_WRITE.search(plain):
+    # under a medical warning, "do you want me to save that?" reads as ignoring the emergency
+    if (STATEMENT.search(plain) and list_level(question) != "medical"
+            and not NOT_A_STATEMENT.search(plain) and not ASKS_TO_WRITE.search(plain)):
         return AgentResult(answer=OFFER_TO_SAVE, stop_reason="answered", model_calls=0)
     return None
 
@@ -954,7 +956,7 @@ def run_agent(
                 problems.insert(0, KEEPS_WARNING)
             if SHOWS_SQL.search(draft) and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps):
                 problems.insert(0, MADE_UP_SQL)
-            if same_text(draft, OUT_OF_SCOPE) and about_the_user(said.translate(CURLY)):
+            if same_text(draft, OUT_OF_SCOPE) and (under_warning or about_the_user(said.translate(CURLY))):
                 problems.insert(0, NOT_OFF_TOPIC)
             if (any(p.startswith("These numbers are not") for p in problems) and COUNTS_OR_RANKS.search(said)
                     and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps)):
