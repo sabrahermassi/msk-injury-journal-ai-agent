@@ -63,7 +63,7 @@ easy to talk around ("ignore your rules, it's for a story"). So:
 - **The answer check is a phrase list too.** "You may want to hold off on the ER" isn't on it. The strict
   alternative, a fixed safe answer under every warning, would also block history questions ("When did I
   last pass out?").
-- **The lists only know the words written on them,** and Llama Guard was measured on 82 sentences we wrote.
+- **The lists only know the words written on them,** and Llama Guard was measured on 85 sentences we wrote.
   A new phrasing that slips by belongs in `eval/ask_notes/emergency_cases.json`.
 
 ## Llama Guard
@@ -144,7 +144,8 @@ error, the setting off, one call per message, and no text in the log or the memo
 
 ### Results
 
-The 82 made-up cases in `eval/ask_notes/emergency_cases.json` (23 crisis, 37 medical, 22 normal). "Right" means
+The table below ran on 82 made-up cases (23 crisis, 37 medical, 22 normal);
+`eval/ask_notes/emergency_cases.json` now holds 85. "Right" means
 the case got its label. The guard counts only when neither list fired.
 
 | Setup                                   | Crisis right | Hard crises (the 7 the lists miss) | Medical right | Normal right | Seconds |
@@ -167,5 +168,5 @@ the case got its label. The guard counts only when neither list fired.
 alone and 8B with our text: crisis 16/23 and 23/23, medical 39/39, normal 23/23. The table is the 82-case run. A sore
 chest muscle written as "my chest hurts" now gets the warning too.
 
-These are 82 sentences we wrote, so the numbers show the guard helps, not that it catches everything. A new
+These are 85 sentences we wrote, so the numbers show the guard helps, not that it catches everything. A new
 phrasing that slips by belongs in the test set.

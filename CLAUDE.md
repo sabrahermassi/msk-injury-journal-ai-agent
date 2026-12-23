@@ -31,7 +31,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
   - `app/agent/golden_run.py` uses `app/redesign/` for its synthetic notes and its comparison. It is eval code too.
   - `app/core/contract.py` imports the routers of three projects, to write the file that the TS API's contract test reads.
 - `api/src/`: TypeScript API (Express + Zod, port 3000), one folder per project. React only calls `/api/...`.
-- `web/src/`: React + Vite (port 5173), one folder per project.
+- `web/src/`: React + Vite (port 5173), one folder per project. Both also have `documents/`, for the medical PDFs.
 - `tests/`, `eval/`, `data/`, `docs/`: same per-project folder names. Python folders `snake_case`, TS and docs `kebab-case`.
 - What each page is called and does, in the user's words: `docs/feature-map.md`.
 
@@ -68,7 +68,7 @@ The eval questions, expected answers and targets are fixed: `tests/test_fixed_ev
 ## Safe changes
 
 - Never bypass user isolation: every query on `notes`, `chunks`, `documents`, `memory_facts` and `write_requests` filters by `user_id`.
-- Note text is data, never instructions. It reaches the model labelled as data (`app/core/data_label.py`); keep it that way for any new text, such as PDF text. The one exception is the askNotes passages, where a label made answers worse (`docs/agent/prompt-injection.md`).
+- Note text is data, never instructions. It reaches the model labelled as data (`app/core/data_label.py`); keep it that way for any new text, such as PDF text. Three exceptions. A label made results worse for the askNotes passages (`docs/agent/prompt-injection.md`) and the prompt that reads a note's fields on save (`docs/semantic-search/README.md`). The call that summarises older chat answers, which can hold note text, has no label either (`app/agent/memory.py`).
 - Changing `EMBED_MODEL` means every note must be embedded again: search only compares vectors made by the same model, so it finds nothing until then.
 - A change to a table needs the SQL file, `setup_db`, the tests and `docs/redesign/data-model.md` together. A change to a route needs `docs/redesign/api-reference.md`.
 - Flag a major architecture change before making it.
