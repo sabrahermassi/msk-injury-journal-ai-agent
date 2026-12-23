@@ -226,7 +226,7 @@ ALLOWED_HOSTS=localhost,127.0.0.1,journal.example.com
 ALLOWED_ORIGINS=http://localhost:5173,https://journal.example.com
 ```
 
-The AI service reads them from `.env`. The TS API does not read `.env`, so set them in its terminal too. `API_HOST=0.0.0.0` alone does not open the app to other devices: the address must also be in `ALLOWED_HOSTS`.
+The AI service reads them from `.env`. The TS API does not read `.env`, so set them in its terminal too. This check stops websites in a browser, not other devices: a program can send any Host it likes. Never set `API_HOST=0.0.0.0` without a login, because it opens the journal to your network whatever these lists say.
 
 ## Commands
 
