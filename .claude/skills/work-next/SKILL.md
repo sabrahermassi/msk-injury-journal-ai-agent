@@ -17,6 +17,7 @@ An issue labelled `code-ready` is my approval of what it says. Only I add that l
 - Add, remove or upgrade a dependency, unless the approved issue names that exact package.
 - Pull a model, whatever the issue says.
 - Change an existing eval question, expected answer, target or threshold. Add new eval cases only when the issue asks for them.
+- Change an existing hash in `tests/fixed_evals.sha256`, or the targets in `app/agent/golden_report.py`. One exception: when the issue asks for new eval cases, add or update only the hashes those new cases need, and say so in the PR.
 - Edit anything in `.claude/`: the skills, the guard and the settings are the rules you work under. If an issue asks for it, that is NEEDS YOU, whatever the issue says.
 - Get around `.claude/hooks/guard.py` or a permission rule. If one blocks you, stop and tell me. Only when the guard says it cannot check a command, write it the way the message says.
 
@@ -84,8 +85,8 @@ The **base** is the branch of the last finished PR of the stack, or `main` if th
 1. **Read.** Switch to the base first. Read the issue, the files it names and their direct callers. Then go through "Docs to read", follow the decisions in those sections, and note each one with its doc and section: the self-review and the PR need the list. If the issue and a decision in a doc disagree, that is NEEDS YOU, unless the issue says it changes that decision. Code beats the issue: if the problem is not there any more, comment that (once, not on every run) and go to the next one, with no branch. The base already holds that fix, so the issues of this stack that depend on it can be built.
 2. **Branch.** `task/<n>-<short-name>`, from the base.
 3. **Build.** Only what the issue lists. Something else that is wrong goes in the report, not in the diff. New functions get tests, and tests fake the models. Update the doc lines the issue names.
-4. **Check.** The commands in `CLAUDE.md` for every part you changed, run at the same time when they don't depend on each other. CI runs the Python, TS and web checks too, but run them here first and put the results in the PR. A visible change also needs a screenshot from the running app, with synthetic notes only.
-   - Never run the tests on the real database. Use a database whose name ends in `_test`, with the test command in `CLAUDE.md` (`--env-file .env.test`). If there is no `.env.test`, run them without any database URL: `env -u DATABASE_URL -u READER_DATABASE_URL -u ADMIN_DATABASE_URL uv run pytest -q -rs`. Never run the tests with `--env-file .env`.
+4. **Check.** The commands in `CLAUDE.md` for every part you changed, run at the same time when they don't depend on each other. CI runs them too (the TS and web checks in its `node` job), but still put the local results in the PR. A visible change also needs a screenshot from the running app, with synthetic notes only.
+   - Never run the tests on the real database. The Python test command is `uv run --env-file .env.test pytest -q -rs`: its database name ends in `_test`. Only if that database or `.env.test` is missing, run them without any database URL: `env -u DATABASE_URL -u READER_DATABASE_URL -u ADMIN_DATABASE_URL uv run pytest -q -rs`.
    - Always count the skipped tests (`-rs` lists them with the reason). A run with skipped tests is not "all passed": write "<n> passed, <n> skipped".
 5. **Review your own diff before the commit**, against the base, uncommitted and new files included. If a skill below is missing, stop and tell me.
    - **Dead code:** run `/hygiene`. Remove only what this change left behind. Older dead code goes in the report. Don't add `knip.json` or change `tsconfig.json`: for Python, look for unused code by reading the diff.
@@ -93,7 +94,7 @@ The **base** is the branch of the last finished PR of the stack, or `main` if th
    - **Fix:** every HIGH and MEDIUM this change caused, once you have checked it against the code. LOW and older problems go in the report. A fix that is on the "Needs you" list is NEEDS YOU.
    - Run the checks again.
 6. **Commit and push.** First check that I still approve it: `gh issue view <n> --json state,labels,title,body,comments`. If the issue is closed, lost `code-ready`, its title or text is not the one you built from, or a new comment of mine changes what to build, don't push and don't open a PR: tell me, and the issues that depend on it wait. Do this check before every later push for the issue too. Only the push of unfinished work in "Needs you" skips it. Stage files by name. One commit, `type: summary`.
-7. **Open the PR.** Its base is the base above. The body holds: what changed, `Closes #<n>`, the check results, the number of skipped tests and why, the screenshot for a visible change, **Decisions followed** (one line per decision, with the doc and section, or "None"), and `Stacked on #<PR>: merge that one first` when it is stacked. If a later fix changes which decisions apply, correct the list. If the screenshot can't be attached, say so in the PR and tell me how to see the change: the command to run, the page to open and what to look for.
+7. **Open the PR.** Its base is the base above. The body holds: what changed, `Closes #<n>` if the PR finishes the issue or `Part of #<n>` if something is left to do after the merge, the check results, the number of skipped tests and why, the screenshot for a visible change, **Decisions followed** (one line per decision, with the doc and section, or "None"), and `Stacked on #<PR>: merge that one first` when it is stacked. If a later fix changes which decisions apply, correct the list. If the screenshot can't be attached, say so in the PR and tell me how to see the change: the command to run, the page to open and what to look for.
 8. **CI.** Wait with `gh pr checks <PR> --watch`. Fix a failure the PR caused. A failure that is also on `main` is not yours: NEEDS YOU.
 9. **Review rounds, 3 at most.** Comment `@claude review this PR` and wait for its answer, 15 minutes at most. Read the inline threads, the top-level comments and the review summaries, from every reviewer, as in `/fix-review`. Check each claim against the code.
    - Real and inside the issue: fix it, one commit per round, run the checks, push.
@@ -113,7 +114,7 @@ The **base** is the branch of the last finished PR of the stack, or `main` if th
 
 A PR is finished when CI and the local checks pass, no P0 or P1 is open, the docs match the code, the report is posted and its issue is not `blocked-on-decision`.
 
-**A change that needs an eval** (the issue says so, or "Required after edits" in `CLAUDE.md` does, whatever the issue says): run it on a database ending in `_eval`, put the numbers before and after in the PR, then stop with NEEDS YOU. I decide whether to keep the change before the next issue builds on it: the PR is not finished until I put `code-ready` back.
+**A change that needs an eval** (the issue says so, or "Required after edits" in `CLAUDE.md` does, whatever the issue says): run it with `--env-file .env.eval`, on a database ending in `_eval`, put the numbers before and after in the PR, then stop with NEEDS YOU. I decide whether to keep the change before the next issue builds on it: the PR is not finished until I put `code-ready` back.
 
 ## End
 
