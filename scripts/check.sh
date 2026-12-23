@@ -21,6 +21,7 @@ else # never the real database: without the test database, its tests are skipped
 fi
 check mypy . uv run mypy app tests
 check ruff . uv run ruff check app tests
+check unused . scripts/unused.sh
 check api-tests api npm test
 check api-types api npm run typecheck
 check web-build web npm run build
