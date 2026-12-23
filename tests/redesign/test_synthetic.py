@@ -244,3 +244,10 @@ def test_reread_compares_what_saving_would_store(
 
     assert "n1: date 2022-03-03, body part left knee, pain level 4" in capsys.readouterr().out
     assert lines[1:] == ["  date: 1 of 1 right", "  pain level: 1 of 1 right", "  body part: 1 of 1 right"]
+
+
+def test_reread_refuses_fewer_than_one_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.argv", ["synthetic", "--reread", "--runs", "0"])
+
+    with pytest.raises(SystemExit):
+        synthetic.main()

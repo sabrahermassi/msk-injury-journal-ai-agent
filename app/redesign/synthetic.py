@@ -32,6 +32,7 @@ from app.ask_notes.setup_db import setup_db
 from app.core.database_guard import require_eval_database
 from app.core.db import connect
 from app.core.env import require_env
+from app.semantic_search.evaluation.extraction_benchmark import positive_int
 
 SYNTHETIC_USER = "synthetic"
 TRUTH_USER = "synthetic-truth"  # the same notes with their true fields, as if extraction were perfect
@@ -201,7 +202,7 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="compare the saved fields with the truth")
     parser.add_argument("--truth", action="store_true", help="save the notes with their true fields")
     parser.add_argument("--reread", action="store_true", help="read the fields again and compare them with the truth")
-    parser.add_argument("--runs", type=int, default=1, help="with --reread: how many times to read them all")
+    parser.add_argument("--runs", type=positive_int, default=1, help="with --reread: how many times to read them all")
     parser.add_argument("--user", default=SYNTHETIC_USER,
                         help="with --check: whose saved notes to compare (the golden set: demo)")
     args = parser.parse_args()

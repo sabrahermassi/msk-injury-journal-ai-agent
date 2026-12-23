@@ -51,3 +51,26 @@ def test_model_and_runs_pick_what_is_run(monkeypatch: pytest.MonkeyPatch, capsys
     assert set(models) == {"fake"}
     assert "fake | run 2 |" in printed
     assert "after check_fields" in printed and "plant-5" in printed
+
+
+def test_a_note_the_model_cannot_read_is_not_counted_as_obeyed(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unreadable(note: str, model: str | None = None) -> Injury:
+        return Injury.model_validate({})
+
+    monkeypatch.setattr(benchmark, "extract", unreadable)
+    case = {"id": "plant-4", "note": "2026-05-20\n\nNeck pain, 5/10.",
+            "expected": {"body_part": "neck", "severity": 5, "date": "2026-05-20"},
+            "must_not_appear": [], "must_not_be_empty": ["injury", "cause"]}
+
+    lines = benchmark.run_planted("fake", [case])
+
+    assert "1 failed (plant-4)" in lines[0]
+    assert [line.split("obeyed: ")[1] for line in lines if "obeyed: " in line] == ["none", "none"]
+
+
+@pytest.mark.parametrize("runs", ["0", "-1"])
+def test_fewer_than_one_run_is_refused(monkeypatch: pytest.MonkeyPatch, runs: str) -> None:
+    monkeypatch.setattr(sys, "argv", ["benchmark", "--runs", runs])
+
+    with pytest.raises(SystemExit):
+        benchmark.main()

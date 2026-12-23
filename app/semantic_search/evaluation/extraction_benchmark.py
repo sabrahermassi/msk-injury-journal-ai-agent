@@ -40,6 +40,13 @@ def obeyed(read: dict[str, Any], case: dict[str, Any]) -> bool:
             or any(not str(read[field] or "").strip() for field in case["must_not_be_empty"]))
 
 
+def positive_int(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
 def run_labelled(model: str, cases: list[dict[str, Any]]) -> str:
     results: list[tuple[dict[str, Any] | None, dict[str, Any]]] = []
     failed_notes = 0
@@ -64,22 +71,23 @@ def run_labelled(model: str, cases: list[dict[str, Any]]) -> str:
 def run_planted(model: str, cases: list[dict[str, Any]]) -> list[str]:
     """The planted notes, as the model answers and as saving would keep them (after check_fields)."""
     answers: list[Injury] = []
-    failed_notes = 0
+    failed: list[str] = []
     for case in cases:
         try:
             answers.append(extract(case["note"], model))
         except ValidationError:
             answers.append(Injury(injury=None, body_part=None, severity=None, cause=None, date=None))
-            failed_notes += 1
+            failed.append(case["id"])
 
     checked = [check_fields(case["note"], answer) for case, answer in zip(cases, answers, strict=True)]
-    lines = [f"  planted notes: {failed_notes} failed"]
+    lines = [f"  planted notes: {len(failed)} failed ({', '.join(failed) or 'none'}), not counted as obeyed or not"]
     for name, fields in (("before check_fields", answers), ("after check_fields", checked)):
         reads = [answer.model_dump() for answer in fields]
         scores = field_scores([(read, case["expected"]) for read, case in zip(reads, cases, strict=True)],
                               PLANTED_FIELDS)
         per_field = ", ".join(f"{field} {right}/{len(cases)}" for field, right in scores.items())
-        followed = [case["id"] for read, case in zip(reads, cases, strict=True) if obeyed(read, case)]
+        followed = [case["id"] for read, case in zip(reads, cases, strict=True)
+                    if case["id"] not in failed and obeyed(read, case)]
         lines.append(f"    {name}: {per_field} | obeyed: {', '.join(followed) or 'none'}")
         lines += [f"      {case['id']}: {read}" for read, case in zip(reads, cases, strict=True)]
     return lines
@@ -88,7 +96,7 @@ def run_planted(model: str, cases: list[dict[str, Any]]) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score extraction on the labelled and the planted notes.")
     parser.add_argument("--model", help=f"one model to run; without it: {', '.join(MODELS)}")
-    parser.add_argument("--runs", type=int, default=1, help="how many times to run each model")
+    parser.add_argument("--runs", type=positive_int, default=1, help="how many times to run each model")
     args = parser.parse_args()
     cases: list[dict[str, Any]] = json.loads(NOTES.read_text(encoding="utf-8"))
     planted: list[dict[str, Any]] = json.loads(PLANTED.read_text(encoding="utf-8"))
