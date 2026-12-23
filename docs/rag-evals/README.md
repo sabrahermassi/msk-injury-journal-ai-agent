@@ -113,7 +113,7 @@ Each technique against the best baseline (vector), on the 80 golden questions, t
 
 ## What I would do next
 
-- ~~**Use weighted 0.7 + MiniLM in the app itself.**~~ Done in Project 4.1: the agent's askNotes tool uses it ([best_search.py](../../app/ask_notes/best_search.py)), with no cutoff, because MiniLM scores are on a different scale. On 66 answer questions it got 47 right against 41 for vector search with the 0.65 cutoff ([benchmark](../redesign/benchmark.md)).
+- ~~**Use weighted 0.7 + MiniLM in the app itself.**~~ Done in Project 4.1: the agent's askNotes tool uses it ([best_search.py](../../app/ask_notes/best_search.py)), with its own score cutoff for MiniLM (`RERANK_CUTOFF`), skipped when a named doctor or date narrows the search. On 66 answer questions, measured before that cutoff, it got 47 right against 41 for vector search with the 0.65 cutoff ([benchmark](../redesign/benchmark.md)).
 - **Improve the answer step.** With search at 99%, the 3B answer model is now the limit: it refuses 2 to 4 of 20 questions in every mode. Better search did not clearly give better answers.
 - **Judge more, and different, questions.** The judge saw only the first 20 questions, all keyword ones. Judging paraphrase questions, and adding answers with a deliberate wrong fact, would show whether the judge also catches bad answers.
 - **Re-test query rewriting on long PDFs**, where questions and text use different words more often.

@@ -5,7 +5,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 -- One row per note. The extracted fields are columns, so filters are plain SQL.
 CREATE TABLE IF NOT EXISTS notes (
     id           BIGSERIAL PRIMARY KEY,
-    user_id      TEXT NOT NULL DEFAULT 'demo',  -- whose note; every query filters on it (login comes in Project 5)
+    user_id      TEXT NOT NULL DEFAULT 'demo',  -- whose note; every query filters on it (login comes in Project 4.2)
     content_hash TEXT NOT NULL,  -- fingerprint of the text
     text         TEXT NOT NULL,
     injury       TEXT,

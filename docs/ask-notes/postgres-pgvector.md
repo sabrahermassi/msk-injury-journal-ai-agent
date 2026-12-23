@@ -4,7 +4,7 @@
 | ------------ | ------------------------------------------------------------------------- |
 | **Database** | Postgres 17 with the pgvector extension, in Docker (`docker-compose.yml`) |
 | **Driver**   | psycopg 3, with plain SQL                                                 |
-| **Tables**   | `notes` and `chunks` (`app/ask_notes/schema.sql`)                         |
+| **Tables**   | `notes`, `chunks` (`app/ask_notes/schema.sql`) and `documents` (`app/ask_notes/documents.sql`) |
 | **Why**      | One real database for notes, extracted fields and vectors                 |
 
 ## Part 1: The general idea
@@ -34,7 +34,7 @@ Cosine **similarity** = 1 − cosine **distance**. So "similarity at least 0.54"
 | Word                   | Plain English                                                    | Example in our tables                         |
 | ---------------------- | ---------------------------------------------------------------- | --------------------------------------------- |
 | Primary key            | A unique number for each row, picked by Postgres (`BIGSERIAL`)   | `notes.id`, `chunks.id`                       |
-| Foreign key            | A column that points to a row in another table                   | `chunks.note_id` points to `notes.id`         |
+| Foreign key            | A column that points to a row in another table                   | `chunks.note_id` points to `notes.id`, `chunks.document_id` to `documents.id` |
 | `ON DELETE CASCADE`    | Deleting the row pointed to also deletes the rows pointing to it | Delete a note, its chunks go too              |
 | `UNIQUE`               | This value (or combination) can't appear twice                   | `(user_id, content_hash)`: no duplicate notes |
 | `CHECK`                | The value must pass a test                                       | `severity BETWEEN 1 AND 10`                   |
@@ -62,7 +62,7 @@ flowchart LR
 
 - **`notes`**: one row per note: who wrote it (`user_id`), the full text, a fingerprint of the text (`content_hash`), and the extracted fields (injury, body part, severity, cause, date) as columns, so filters are plain SQL.
 - **`chunks`**: one row per piece of a note: which note (`note_id`), its order (`position`), where it sits in the note (`start_offset`, `end_offset`, for highlighting citations), its text, its vector (`embedding`, 768 numbers) and the model that made it.
-- `user_id` is there from day one, so login (Project 5) needs no migration.
+- `user_id` is there from day one, so login (Project 4.2) needs no migration.
 
 ## Part 3: How HNSW search works
 

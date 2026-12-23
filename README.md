@@ -128,7 +128,7 @@ uv run streamlit run app/rag_evals/ui.py                                # the de
 
 Right tools came out the same in every run. The saved files (`baseline.json`, `hybrid.json`) hold one run each: agent alone 2.62 s and 1.98 calls, hybrid 1.74 s and 1.20 calls. The table averages 3 back-to-back runs of each mode; those runs weren't saved.
 
-Prompt injection: 6 of 7 counted cases pass; the one fail can change the answer's text, but can't save or run SQL. The misses that are left, the trade-offs and what's next: [docs/agent](docs/agent/README.md).
+Prompt injection: 10 of 11 counted cases pass; the one fail can change the answer's text, but can't save or run SQL. The misses that are left, the trade-offs and what's next: [docs/agent](docs/agent/README.md).
 
 **Run it:**
 

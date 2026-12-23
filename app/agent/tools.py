@@ -164,8 +164,7 @@ CALCULATOR = Tool(
 
 
 # ---------- tools 2 and 3: search and ask, both over the same journal (Postgres) ----------
-# Notes saved in the app (POST /notes) are in Postgres, so both tools read Postgres. The Project 1
-# /search endpoint and its notes.json store stay as they are, for the Project 1 page.
+# Notes saved in the app (POST /notes) are in Postgres, so both tools read Postgres.
 
 NOTE_PREVIEW_CHARS = 300  # enough for the model to see what a note is about
 MAX_NOTES = 5

@@ -8,7 +8,7 @@ from app.semantic_search.extraction.schema import Injury
 from app.semantic_search.store import NoteRecord
 
 # Results scoring below this are not returned. Chosen by the threshold experiment
-# (python -m app.embedding.threshold): keeps all 12 injury questions, blocks 23 of 28 off-topic.
+# (python -m app.semantic_search.evaluation.threshold): keeps all 12 injury questions, blocks 23 of 28 off-topic.
 MIN_SCORE = 0.54
 
 

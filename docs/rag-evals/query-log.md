@@ -12,9 +12,9 @@
 | Column                       | Example                     | Meaning                                                          |
 | ---------------------------- | --------------------------- | ---------------------------------------------------------------- |
 | `request_id`                 | `3f2c…`                     | Unique id, also sent back in the `X-Request-ID` header           |
-| `feature`                    | `agent`                     | Which AI feature: `agent` (P4, every agent question), `eval` (the harness). `search` (P1) and `ask_notes` (P2) rows came from `/search` and `/ask`, removed in Project 4.1 |
+| `feature`                    | `agent`                     | Which AI feature: `agent` (P4, every agent question), `eval` (the harness), `summary` (the doctor summary highlights). `search` (P1) and `ask_notes` (P2) rows came from `/search` and `/ask`, removed in Project 4.1 |
 | `scope`                      | `in_scope`                  | The input check's label: `in_scope`, `out_of_scope`, `urgent` (a crisis: no search, no answer) |
-| `chunk_ids`, `scores`        | `{12,7,31}`, `{0.81,0.7,…}` | Retrieved chunks, best first, and their scores                   |
+| `chunk_ids`, `scores`        | `{12,7,31}`, `{0.81,0.7,…}` | Retrieved chunks, best first, and their scores. For `summary`: the ids of the notes read, with no scores |
 | `dropped_by_threshold`       | `2`                         | How many chunks a score cutoff removed (0.65 before Project 4.1, none then, the MiniLM rerank cutoff since) |
 | `quote_check`                | `retried`                   | `passed` first time, `retried` (passed the second time), `failed` |
 | `outcome`                    | `answered`                  | `answered`, `refused` (a failed answer check, a quote check that failed twice, or the off-topic reply, from the model or from code: its `scope` is then `out_of_scope`), `not_found` (also an agent turn whose askNotes found nothing: the run keeps this label instead of overwriting it with `answered`), `error`, `timeout`, `needs_confirmation` (waiting for Run, Remember or Save), `needs_clarification` (waiting for the answer to a clarifying question). Never empty for an agent question since Project 4.1 |
@@ -92,9 +92,9 @@ Project 5's tracing extends this table instead of starting from zero.
 
 ## Agent questions
 
-Since Project 4.1, each agent question writes one row with `feature = 'agent'`, and its id comes back in `X-Request-ID`. askNotes fills `scope`, `chunk_ids`, `scores` and `quote_check` on that row (if it runs twice in one question, the last call wins), and every model call adds its tokens. The `outcome` comes from how the run stopped: `answered`, `refused` (failed the answer check), `timeout`, `error`. It stays empty when the run stopped to ask the user (a save to confirm, a clarifying question). Clicking Confirm writes no row.
+Since Project 4.1, each agent question writes one row with `feature = 'agent'`, and its id comes back in `X-Request-ID`. askNotes fills `scope`, `chunk_ids`, `scores` and `quote_check` on that row (if it runs twice in one question, the last call wins), and every model call adds its tokens. The `outcome` comes from how the run stopped: `answered`, `refused` (failed the answer check), `timeout`, `error`. When the run stopped to ask the user, it is `needs_confirmation` (a save or a query to confirm) or `needs_clarification` (a clarifying question). Clicking Confirm writes no row.
 
 ## Not covered yet
 
-- The Journal (`/journal`) doesn't write rows: it runs no language model. (`search` stays an allowed feature value for Project 1's old rows.)
+- The Journal (`/journal`) runs no language model and writes no row, except for the doctor summary highlights, which use a model and write a `summary` row. (`search` stays an allowed feature value for Project 1's old rows.)
 - The TS API doesn't forward `X-Request-ID` yet; the Python service sends it.

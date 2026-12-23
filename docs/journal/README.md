@@ -1,6 +1,6 @@
 # Journal (Project 4.1)
 
-The web app has three pages: Ask your journal, New entry and Journal. This doc covers two of them, **New
+The web app has five pages: Ask your journal, New entry, Journal, Documents and Doctor summary. This doc covers two of them, **New
 entry** and **Journal**, both reading your notes from Postgres. New entry is where you write a note and
 check its fields; the Journal shows the pain timeline and searches your notes with filters in plain SQL. They replace Project 1's Search page, which read the
 old JSON file (`data/semantic_search/notes.json`) instead of the notes the agent uses.

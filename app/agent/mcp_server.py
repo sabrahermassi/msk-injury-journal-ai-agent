@@ -21,7 +21,7 @@ Safety, on purpose:
   crisis message and the tool does not run; a medical emergency gets the warning on top of the result.
 - stdio only: the client starts this as a local program, so nothing on the network can reach it.
 - The user is ONLY_USER (app/core/users.py), set here once: tools never take a user id as an argument. The
-  production version (Project 4.1) gets the user from an OAuth token and serves over HTTPS.
+  production version (Project 4.2) gets the user from an OAuth token and serves over HTTPS.
 - Logs go to stderr (stdout carries the protocol) and hold the tool name, status and seconds only:
   never the arguments or the result, which can hold note text.
 """
