@@ -16,7 +16,7 @@ def site(link: str) -> str | None:
     site we trust (None), so it is only allowed if the user typed the whole link."""
     if not re.match(r"(?:https?://|www\.)", link, re.IGNORECASE):
         return None  # an email address or an image
-    url = link if re.match(r"https?://", link, re.IGNORECASE) else f"http://{link}"
+    url = link if re.match(r"https?://", link, re.IGNORECASE) else f"//{link}"  # "//" alone: read as a host
     try:
         parts = urlsplit(url)
         host, _ = parts.hostname, parts.port  # .port raises ValueError for a port that isn't a number
