@@ -29,12 +29,15 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 - `api/src/`: TypeScript API (Express + Zod, port 3000), one folder per project. React only calls `/api/...`.
 - `web/src/`: React + Vite (port 5173), one folder per project.
 - `tests/`, `eval/`, `data/`, `docs/`: same per-project folder names. Python folders `snake_case`, TS and docs `kebab-case`.
+- What each page is called and does, in the user's words: `docs/feature-map.md`.
 
 ## Commands
 
 - Python: `uv run --env-file .env.test pytest -q -rs` (its own database, see the README; `-rs` lists the skipped tests) and `uv run mypy app tests`
 - TS API: `cd api && npm test && npm run typecheck`
 - React: `cd web && npm run build && npm run lint`
+- Browser test: `cd web && npm run test:e2e` (the API answers are fakes; once: `npx playwright install chromium`)
+- All of the above at once: `scripts/check.sh`. It names each failed check and counts the skipped tests
 - Run: `uv run --env-file .env fastapi dev app/api.py`, `cd api && npm run dev`, `cd web && npm run dev`
 
 ## Required after edits
