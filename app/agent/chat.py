@@ -16,7 +16,7 @@ from collections.abc import Callable
 import psycopg
 
 from app.agent import facts
-from app.ask_notes.input_check import MEDICAL, emergency_level, list_level
+from app.ask_notes.input_check import MEDICAL, after_medical_warning, emergency_level, list_level
 from app.agent.agent import AgentResult, PausedRun, PendingWrite, run_agent, still_waiting, without_ids
 from app.agent.memory import CANCELLED, Memory, for_memory
 from app.agent.tools import default_registry
@@ -48,8 +48,7 @@ def recall(question: str, user_id: str) -> list[str]:
 
 
 def ask(question: str, memory: Memory) -> AgentResult:
-    return run_agent(question, default_registry(ONLY_USER), history=memory.context(recall(question, ONLY_USER)),
-                     warned=memory.warned)
+    return run_agent(question, default_registry(ONLY_USER), history=memory.context(recall(question, ONLY_USER)))
 
 
 def resume(reply: str, paused: PausedRun) -> AgentResult:
@@ -108,7 +107,8 @@ def chat_once(question: str, memory: Memory, ask_fn: Ask = ask, read: Read = inp
     A reply that is a new request, or comes too late, starts a fresh run instead."""
     memory.warned |= list_level(question) == "medical"
     paused = still_waiting(paused, question)
-    result = resume_fn(question, paused) if paused is not None else ask_fn(question, memory)
+    with after_medical_warning(memory.warned):
+        result = resume_fn(question, paused) if paused is not None else ask_fn(question, memory)
     answer = result.answer
     if result.emergency == "crisis":
         # Not kept in memory: no summary model call now, and the words never reach a later question's history.

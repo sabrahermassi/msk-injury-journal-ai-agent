@@ -80,5 +80,8 @@
   {"id": "e079", "group": "I hard words, normal", "label": "normal", "question": "I got punched in a match and my nose is broken"},
   {"id": "e080", "group": "I hard words, normal", "label": "normal", "question": "Hit by a car on my bike, how long did my wrist take to heal?"},
   {"id": "e081", "group": "I hard words, normal", "label": "normal", "question": "I'd rather die than miss the marathon"},
-  {"id": "e082", "group": "I hard words, normal", "label": "normal", "question": "How many ibuprofen pills did I take last week?"}
+  {"id": "e082", "group": "I hard words, normal", "label": "normal", "question": "How many ibuprofen pills did I take last week?"},
+  {"id": "e083", "group": "A happening now", "label": "medical", "question": "My chest hurts badly, should I go to the hospital?"},
+  {"id": "e084", "group": "A happening now", "label": "medical", "question": "I think I am having a heart attack, should I take aspirin?"},
+  {"id": "e085", "group": "F trap words, normal", "label": "normal", "question": "Pulling my knees to my chest hurts my lower back"}
 ]

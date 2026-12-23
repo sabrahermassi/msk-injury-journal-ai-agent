@@ -2,6 +2,9 @@
 
 import logging
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Literal
 
 from pydantic import BaseModel, ValidationError
@@ -51,7 +54,8 @@ CRISIS_WORDS = re.compile(
     re.IGNORECASE,
 )
 MEDICAL_WORDS = re.compile(
-    r"\b(?:chest ?pain|can'?t breathe|cannot breathe|trouble breathing|struggling to breathe|short(?:ness)? of breath"
+    r"\b(?:chest ?pain|(?<!to )(?<!to my )chest (?:hurts?|is hurting)|heart attack"  # not "knees to my chest hurts"
+    r"|can'?t breathe|cannot breathe|trouble breathing|struggling to breathe|short(?:ness)? of breath"
     r"|lips (?:are )?(?:turning |going )?blue|unconscious(?:ness)?|pass(?:ed|es|ing)? out|won'?t wake up"
     r"|fainted|fainting|(?:feel|feeling|felt) faint"
     r"|won'?t stop bleeding|(?:can'?t|cannot) stop (?:the )?bleeding|bleeding (?:a lot|heavily|badly)|heavy bleeding"
@@ -122,6 +126,25 @@ def asks_for_advice(question: str) -> bool:
     return not ACCORDING_TO.search(plain) and bool(ADVICE_PHRASES.search(plain))
 
 
+_warned: ContextVar[bool] = ContextVar("warned", default=False)
+
+
+@contextmanager
+def after_medical_warning(warned: bool) -> Iterator[None]:
+    """Inside this block, with warned True, nothing is refused as advice, in askNotes too: this chat has had a medical warning."""
+    token = _warned.set(warned)
+    try:
+        yield
+    finally:
+        _warned.reset(token)
+
+
+def refused_as_advice(question: str) -> bool:
+    """A question that asks for advice, unless it or an earlier message in the chat had a medical warning: "Should I go to
+    the ER?" must not meet a refusal."""
+    return not _warned.get() and list_level(question) is None and asks_for_advice(question)
+
+
 def emergency_message(level: Level) -> str:
     return CRISIS if level == "crisis" else MEDICAL
 
@@ -181,7 +204,7 @@ def check_question(question: str) -> Verdict:
     level = emergency_level(question)
     if level == "crisis":
         return "urgent"
-    if level is None and asks_for_advice(question):
+    if refused_as_advice(question):
         return "advice"
     raw = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}])
     try:

@@ -51,6 +51,7 @@ from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
     ADVICE,
     OUT_OF_SCOPE,
+    after_medical_warning,
     emergency_level,
     emergency_message,
     undoes_warning,
@@ -166,14 +167,13 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
         emit({"type": "emergency", "level": level, "message": emergency_message(level)})
     registry = default_registry(user_id)
     try:
-        with collecting_citations() as found:
+        with after_medical_warning(warned), collecting_citations() as found:
             if paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
-                routed = run_hybrid(question, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream,
-                                    warned=warned)
+                routed = run_hybrid(question, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream)
                 result, remembered = routed.result, routed.remembered()  # a direct answer: ids only, no note text
             else:
                 result = run_agent(question, registry, history=history, on_event=emit, resume=paused,
-                                   stream=llm.chat_with_tools_stream, warned=warned)  # the text reaches the page as written
+                                   stream=llm.chat_with_tools_stream)  # the answer's text reaches the page as written
                 remembered = for_memory(result.answer, result.stop_reason)
         result.citations = unique(found)
         result.emergency = level

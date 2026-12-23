@@ -7,10 +7,11 @@ import pytest
 from ollama import Message  # noqa: TID251 - the type of a message
 
 from app.agent import chat, hybrid, mcp_server, router
-from app.agent.agent import AgentResult, code_reply, run_agent
+from app.agent.agent import AgentResult, code_reply, run_agent, run_with_timeout
 from app.agent.conversations import Conversation
 from app.agent.memory import Memory
 from app.agent.tools import default_registry
+from app.ask_notes import input_check
 from app.ask_notes.input_check import ADVICE, MEDICAL
 from app.core import llm, query_log
 from tests.agent.test_mcp_server import fake_source, text_of, with_client
@@ -109,18 +110,31 @@ def test_a_follow_up_after_a_medical_warning_is_not_refused(web: Conversation, m
     assert result.answer != ADVICE and result.model_calls > 0
 
 
-def test_a_warned_chat_is_not_refused_in_the_terminal_or_the_hybrid_router() -> None:
+def test_a_warned_chat_is_not_refused_in_the_terminal() -> None:
     memory = Memory(summarize=lambda *args, **kwargs: "")
-    seen: list[bool] = []
+    replies: list[AgentResult | None] = []
 
     def ask(question: str, memory: Memory) -> AgentResult:
-        seen.append(memory.warned)
+        replies.append(code_reply(question))
         return AgentResult("ok", "answered", 1)
 
-    for question in ("I have chest pain", "Should I go to the ER?"):
+    for question in ("Should I go to the ER?", "I have chest pain", "Should I go to the ER?"):
         chat.chat_once(question, memory, ask)
-    assert seen == [True, True]
-    assert code_reply("Should I go to the ER?", warned=True) is None
+    assert replies[0] is not None and replies[0].answer == ADVICE  # before the warning
+    assert replies[2] is None
+    assert code_reply("Should I go to the ER?") is not None  # another chat is not affected
+
+
+def test_ask_notes_does_not_refuse_a_follow_up_either(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A tool runs in a worker thread: the flag must reach it there."""
+    monkeypatch.setattr(input_check, "chat", lambda messages: '{"scope": "in_scope"}')
+
+    def verdict() -> str:
+        return run_with_timeout(lambda: input_check.check_question("Should I go to the ER?"), 5)
+
+    assert verdict() == "advice"
+    with input_check.after_medical_warning(True):
+        assert verdict() == "in_scope"
 
 
 def test_the_refusal_names_the_emergency_numbers() -> None:

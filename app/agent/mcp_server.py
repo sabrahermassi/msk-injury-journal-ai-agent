@@ -39,7 +39,7 @@ from mcp.server.stdio import stdio_server
 
 from app.agent.agent import DATA_LABEL, TOOL_TIMEOUT_SECONDS, error_result
 from app.agent.tools import ToolRegistry, default_registry
-from app.ask_notes.input_check import ADVICE, CRISIS, MEDICAL, asks_for_advice, emergency_level
+from app.ask_notes.input_check import ADVICE, CRISIS, MEDICAL, emergency_level, refused_as_advice
 from app.core.redact import install_log_redaction
 from app.core.users import ONLY_USER
 
@@ -109,7 +109,7 @@ async def call_tool(registry: ToolRegistry, name: str, arguments: dict[str, Any]
         if level == "crisis":  # only the crisis message: the tool does not run
             status = "crisis"
             return text_result(CRISIS)
-        if level != "medical" and asks_for_advice(question_in(arguments)):
+        if refused_as_advice(question_in(arguments)):
             status = "advice"
             return text_result(ADVICE)
         try:
