@@ -104,7 +104,7 @@ The **base** is the branch of the last finished PR of the stack that is still op
 10. **Docs, once the review rounds are over.** Follow `.claude/skills/docs-check/SKILL.md`, but compare with the base, not `main`, and skip its "Wait" step and the hub.
     - Fix every doc line this PR made wrong, and add what the docs now miss about it. The doc follows the code, but if the code breaks a decision or a rule in a doc, that is NEEDS YOU. Docs that were already wrong go in the report.
     - Commit the docs on their own, `docs: summary`, push, and wait for CI as in step 8. No new review round for it. Nothing stale: no commit.
-11. **Report** as a PR comment and in the session. It must be readable in under a minute: plain English, no `@name`, no file names, no function names, no implementation details. Exactly these parts, in this order:
+11. **Check the PR body, then report.** First, once the review rounds and the docs are done, read the body again (`gh pr view <PR> --json body`) against the final diff and check results. Update with `gh pr edit` whatever no longer matches: what changed, `Closes` or `Part of`, check results, skipped tests, screenshot or how to see the change, decisions followed, stacking. Then post the report as a PR comment and in the session. It must be readable in under a minute: plain English, no `@name`, no file names, no function names, no implementation details. Exactly these parts, in this order:
     - **Problem:** one line. What was wrong before, and what it meant for the user.
     - **Fixed:** one line. What is true now.
     - **Skipped, and why:** one short bullet each, review comments included, or "Nothing".
@@ -112,17 +112,19 @@ The **base** is the branch of the last finished PR of the stack that is still op
     - **Before you merge:** what I have to do by hand, or "Nothing".
 12. **Next issue.** Do not wait for me.
 
-A PR is finished when CI and the local checks pass, no P0 or P1 is open, the docs match the code, the report is posted and its issue is not `blocked-on-decision`.
+A PR is finished when CI and the local checks pass, no P0 or P1 is open, the docs and the PR body match the code, the report is posted and matches it, and its issue is not `blocked-on-decision`.
 
 **A change that needs an eval** (the issue says so, or "Required after edits" in `CLAUDE.md` does, whatever the issue says): run it with `--env-file .env.eval`, on a database ending in `_eval`, put the numbers before and after in the PR, then stop with NEEDS YOU. I decide whether to keep the change before the next issue builds on it: the PR is not finished until I put `code-ready` back (see "Needs you").
 
 ## End
 
-When no issue of the stack is left to build, or the stack has 5 open PRs, read every open PR of the stack once more for late comments, bottom first. Switch to that PR's branch before you fix anything, and handle the comments as in step 9, then step 10 again if the code changed.
+When no issue of the stack is left to build, or the stack has 5 open PRs, read every open PR of the stack once more for late comments, bottom first. Switch to that PR's branch before you fix anything, and handle the comments as in step 9, then step 10 again if the code changed, and check the PR body again as in step 11.
 
-After a fix to a PR, bring it into every PR above it, in order: switch to the branch, `git merge` the branch below it, run the checks, push and wait for CI. A conflict where one side's behaviour would be lost is NEEDS YOU. If the fix changes something that PR relies on, do its review round and docs again, and correct its report.
+After a fix to a PR, bring it into every PR above it, in order: switch to the branch, `git merge` the branch below it, run the checks, push and wait for CI. A conflict where one side's behaviour would be lost is NEEDS YOU. If the fix changes something that PR relies on, do its review round and docs again, and correct its body and report.
 
 Before the list, check every open PR of the stack from the bottom up, because an earlier run may have stopped halfway: after `git fetch origin`, `git merge-base --is-ancestor origin/<branch below> origin/<branch>` must succeed. If it fails, the PR lacks a fix from the one below: bring it in as above. Until that is done, the PR is not finished: don't list it as ready.
+
+Last, before you call any PR ready to merge, read its body and its report comment again, for every open PR of the stack. Compare both with the final diff, the check results, the review threads and each other. Fix what is old, stale or does not match: the body with `gh pr edit`, the report by editing that same comment, which is your comment on the PR that starts with **Problem:** (`gh api repos/<owner>/<repo>/issues/<PR>/comments` shows its id, then `gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id> -F body=@<file>`), not by posting a second one.
 
 Then list the PRs in merge order, bottom first, with one line each, and the issues that wait for me.
 
