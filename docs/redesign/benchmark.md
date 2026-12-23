@@ -112,11 +112,11 @@ Best per kind of question (right / asked):
 ## Run it again
 
 ```bash
-uv run --env-file .env python -m app.redesign.synthetic            # save the 80 notes through ingest
-uv run --env-file .env python -m app.redesign.synthetic --truth    # the same notes with their true fields
-uv run --env-file .env python -m app.redesign.compare --only rag,rag-best,cag,sql,summary,combo
-uv run --env-file .env python -m app.redesign.compare --only sql,summary --user synthetic-truth
+uv run --env-file .env.eval python -m app.redesign.synthetic            # save the 80 notes through ingest
+uv run --env-file .env.eval python -m app.redesign.synthetic --truth    # the same notes with their true fields
+uv run --env-file .env.eval python -m app.redesign.compare --only rag,rag-best,cag,sql,summary,combo
+uv run --env-file .env.eval python -m app.redesign.compare --only sql,summary --user synthetic-truth
 ollama pull qwen2.5:7b                                                # once: the setup only pulls 3B
-uv run --env-file .env python -m app.redesign.compare --only cag --model qwen2.5:7b
+uv run --env-file .env.eval python -m app.redesign.compare --only cag --model qwen2.5:7b
 uv run python -m app.redesign.benchmark                            # rebuild benchmark-results.md
 ```

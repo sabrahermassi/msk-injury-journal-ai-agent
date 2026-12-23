@@ -3,6 +3,8 @@
 What `app.redesign.measure_data` printed on the real journal on 2026-12-12. It holds counts and averages only,
 no note text. The system design and the benchmark use these numbers.
 
+Only the owner runs it, on the real notes. It is the one eval that does not ask for an `_eval` database.
+
 ```bash
 uv run --env-file .env python -m app.redesign.measure_data
 ```

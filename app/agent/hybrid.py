@@ -28,7 +28,7 @@ to the model as history, outside the step 12 data label, so note text stored the
 answer.
 
     uv run --env-file .env python -m app.agent.hybrid --calibrate    pick MIN_SCORE and MIN_MARGIN
-    uv run --env-file .env python -m app.agent.tool_choice --hybrid  the 41 cases through the router
+    uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid  the 41 cases through the router
 """
 
 import argparse

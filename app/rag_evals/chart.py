@@ -5,8 +5,8 @@ Scores: hit rate@5 and MRR (from a saved compare run) and faithfulness and answe
 Modes: BM25 and vector (the baselines), hybrid (RRF), and the chosen pipeline: weighted 0.7 + MiniLM.
 
 Run, after saving the inputs:
-    uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
-    uv run --env-file .env python -m app.rag_evals.judge --mode bm25 --limit 20     (and vector, hybrid, weighted-0.7+minilm)
+    uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector hybrid weighted-0.7+minilm --save final
+    uv run --env-file .env.eval python -m app.rag_evals.judge --mode bm25 --limit 20     (and vector, hybrid, weighted-0.7+minilm)
     uv run python -m app.rag_evals.chart --results final
 """
 

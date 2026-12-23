@@ -4,7 +4,7 @@ Each mode is one harness run (logged in query_log). The scores are also saved as
 eval/rag_evals/results/, ids and numbers only, for the comparison UI and the chart.
 
 Needs Postgres with the test notes saved (python -m app.rag_evals.load_notes) and Ollama.
-Run: uv run --env-file .env python -m app.rag_evals.compare --modes bm25 vector --k 5 --save baselines
+Run: uv run --env-file .env.eval python -m app.rag_evals.compare --modes bm25 vector --k 5 --save baselines
 """
 
 import argparse
@@ -12,6 +12,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from app.core.database_guard import require_eval_database
 from app.core.env import require_env
 from app.rag_evals.golden import GoldenCase, load_golden, load_notes
 from app.rag_evals.harness import (
@@ -97,6 +98,7 @@ def main() -> None:
     parser.add_argument("--save", metavar="NAME", help="also save to eval/rag_evals/results/NAME.json")
     parser.add_argument("--cases", nargs="+", metavar="ID", help="only these golden questions, e.g. g031 g037")
     args = parser.parse_args()
+    require_eval_database()
 
     cases = load_golden()
     if args.cases:

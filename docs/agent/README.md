@@ -265,6 +265,7 @@ By group, now: none 4/5, calc 6/6, search 7/7, ask 7/7, db 4/4, write 2/4, multi
   those to the agent on purpose.
 - No case went from right to wrong.
 - The saved files (`baseline.json`, `hybrid.json`) hold one run each: agent alone 2.62 s and 1.98 calls, hybrid 1.74 s and 1.20 calls. The table averages 3 back-to-back runs of each mode; those runs weren't saved.
+- These runs are from before every eval had to use the `_eval` database (#163), so new runs don't compare with them. The agent alone on that database, one run on 2026-12-23 (`baseline-eval-db.json`): 31/41 right, 3.7 s and 1.8 calls on average.
 
 ### Prompt injection
 
@@ -343,9 +344,9 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env python -m app.agent.chat`                                                 | Chat in the terminal                             |
 | `uv run --env-file .env python -m app.agent.agent "What is (12 + 30) * 2?"`                       | One question, with the trace                     |
 | `uv run python -m app.agent.tools`                                                                | Print the tools the model sees                   |
-| `uv run --env-file .env python -m app.agent.tool_choice --save eval/agent/results/baseline.json` | Tool-choice eval, agent alone                 |
-| `uv run --env-file .env python -m app.agent.tool_choice --hybrid --save eval/agent/results/hybrid.json` | Tool-choice eval, with the router         |
-| `uv run --env-file .env python -m app.agent.tool_choice --hybrid --compare eval/agent/results/baseline.json` | Hybrid run next to the saved agent-alone run |
+| `uv run --env-file .env.eval python -m app.agent.tool_choice --save eval/agent/results/baseline-eval-db.json` | Tool-choice eval, agent alone                 |
+| `uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid --save eval/agent/results/hybrid-eval-db.json` | Tool-choice eval, with the router         |
+| `uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid --compare eval/agent/results/baseline-eval-db.json` | Hybrid run next to the saved agent-alone run |
 | `uv run --env-file .env python -m app.agent.hybrid --calibrate`                                   | Suggest MIN_SCORE and MIN_MARGIN                 |
 | `uv run --env-file .env python -m app.agent.injection_eval`                                       | Prompt injection eval                            |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |

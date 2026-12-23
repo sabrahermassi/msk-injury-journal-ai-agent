@@ -6,7 +6,8 @@ import sys
 
 import pytest
 
-from tests.conftest import DATABASE_URLS, is_test_name, unsafe_urls
+from app.core.database_guard import DATABASE_URLS, ends_in
+from tests.conftest import unsafe_urls
 
 TEST = "postgresql://u_test:secret@localhost/injury_test"
 REAL = "postgresql://u:secret@localhost/injury_ai"
@@ -44,7 +45,7 @@ def test_any_other_database_is_refused_without_showing_the_password(key: str, ur
     ("injury_test", True), ("a" * 58 + "_test", True), ("a" * 63 + "_test", False), ("é" * 30 + "_test", False), ("injury_ai", False),
 ])
 def test_a_name_postgres_would_cut_is_not_a_test_name(name: str, ok: bool) -> None:
-    assert is_test_name(name) is ok  # 63 bytes at most, not 63 letters
+    assert ends_in(name, "_test") is ok  # 63 bytes at most, not 63 letters
     assert (unsafe_urls({"DATABASE_URL": f"postgresql://u:secret@localhost/{name}"}) == []) is ok
 
 

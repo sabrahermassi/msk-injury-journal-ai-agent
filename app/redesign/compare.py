@@ -11,7 +11,7 @@ The answer prompt is the same for all six: only what goes in the context changes
 Runs on the synthetic notes (load them first with app.redesign.synthetic). Fake data, so it prints answers.
 Needs Postgres and Ollama.
 
-Run: uv run --env-file .env python -m app.redesign.compare
+Run: uv run --env-file .env.eval python -m app.redesign.compare
 Quick try: add --limit 3 --only cag
 Another model: add --model qwen2.5:7b (pull it first with: ollama pull qwen2.5:7b)
 SQL on perfect fields: add --only sql --user synthetic-truth (save them first with app.redesign.synthetic --truth)
@@ -39,6 +39,7 @@ from pydantic import BaseModel, Field
 from app.agent.database import QUOTED, UnsafeQueryError, clean, nulls_last
 from app.ask_notes.answer import MIN_SCORE
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
+from app.core.database_guard import require_eval_database
 from app.core.db import connect
 from app.core.env import require_env
 from app.rag_evals.retrievers import make_retriever
@@ -440,6 +441,7 @@ def main() -> None:
     parser.add_argument("--user", default=SYNTHETIC_USER, choices=[SYNTHETIC_USER, TRUTH_USER],
                         help="whose notes: synthetic (extracted fields) or synthetic-truth (true fields)")
     args = parser.parse_args()
+    require_eval_database()
 
     strategies = [s for s in args.only.split(",") if s in STRATEGIES]
     cases = load_golden()[: args.limit or None]
