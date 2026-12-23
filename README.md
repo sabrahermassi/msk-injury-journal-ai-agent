@@ -75,8 +75,8 @@ Click a name for that part's README.
 - **[P1 Fields](docs/semantic-search/README.md)**: **Extract fields**: the model reads body part, severity, cause and date from each note. **Filters**: they narrow every search.
 - **[Journal pages](docs/journal/README.md)**: the pages for your notes and PDFs, without the agent. **New entry**: write a note and fix the fields the model read. **Filter search**: your notes filtered in plain SQL (body part, minimum severity, dates), newest first, or, if you type text, the matching notes from P3's chosen search (BM25 + vector, then MiniLM), unrelated ones hidden. It calls no chat model. **Timeline**: a pain chart per body part. **Documents**: upload medical PDFs, see what was saved, open one at its page. **Doctor summary**: each injury's notes and PDFs by date, to show at a visit, built by code; one button asks the model to pick treatment and effect sentences, which are checked word for word against the notes.
 - **[Claude Desktop](docs/agent/mcp-server.md)**: uses the three read tools over MCP; it can't save anything.
-- **Ollama** runs the models locally: `qwen2.5:3b` (answers, tools, fields, the eval judge) and `nomic-embed-text` (vectors).
-- **[Postgres + pgvector](docs/ask-notes/postgres-pgvector.md)**: notes, chunks, vectors, the query log, facts and confirmed writes.
+- **Ollama** runs the models locally: `qwen2.5:3b` (answers, tools, fields, the eval judge), `nomic-embed-text` (vectors) and, when `GUARD_MODEL` is set, `llama-guard3:8b` (the emergency wording the phrase lists miss).
+- **[Postgres + pgvector](docs/ask-notes/postgres-pgvector.md)**: notes, documents, chunks, vectors, the query log, facts and confirmed writes.
 
 ## The projects
 
@@ -87,7 +87,7 @@ Click a name for that part's README.
 | 3. RAG evals       | Keyword + vector search, fusion, reranking, measured with hit rate and MRR       | ✅ done ([tag](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p3-rag-evals))       | [docs/rag-evals](docs/rag-evals/README.md)             |
 | 4. Agent       | Tool loop with memory, confirmed writes, read-only text-to-SQL, answer checks, injection defenses, MCP server, hybrid router | ✅ done ([tag](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p4-agent)) | [docs/agent](docs/agent/README.md)             |
 | 4.1 Re-architecture | Measure RAG against CAG, SQL and summaries on one person's journal, move the agent to the winner, new UI (Agent, New entry, Journal), then system design and SLOs | ✅ done ([tag](https://github.com/sabrahermassi/msk-injury-journal-ai-agent/tree/p4.1-redesign)): RAG with P3's search won and is connected; new UI built | [docs/redesign](docs/redesign/benchmark.md), [docs/journal](docs/journal/README.md), [SLOs and results](docs/agent/slo-performance.md), [data model](docs/redesign/data-model.md), [API reference](docs/redesign/api-reference.md), [PDF ingestion spec](docs/redesign/pdf-ingestion-spec.md), [threat model](docs/redesign/threat-model.md) |
-| 4.2 Production RAG | Add medical PDFs, then make the app production-ready and live | 🚧 in progress: PDF upload check, layout read, section-aware chunking, field extraction, the search header and the search over notes and PDFs built, the rerank cutoff (-10.0) and the fixed passage format built, neighbour chunks tried and removed, advice questions refused before the search (a phrase list; a model label failed), the answer's citations and quote check tested for PDFs; saving a document, the upload page, Documents in the Journal and PDF citations in Ask are built; the Doctor summary page is built (facts by code, highlights checked word for word); the 40-question PDF golden set is scored and used to fix the quote placement, the prompt and the search cutoff (hit@5 88%, 26 of 32 answerable questions cited the right document and page, 8 of 8 unanswerable refused, 4 of 32 answerable wrongly refused), four PDF cases are in the injection eval (the final answer of each passed), and log lines are redacted; still to do: production hardening and going live, then the leftover quality gaps | [PDF ingestion spec](docs/redesign/pdf-ingestion-spec.md) |
+| 4.2 Production RAG | Add medical PDFs, then make the app production-ready and live | 🚧 in progress: PDF upload check, layout read, section-aware chunking, field extraction, the search header and the search over notes and PDFs built, the rerank cutoff (-10.0) and the fixed passage format built, neighbour chunks tried and removed, advice questions refused before the search (a phrase list; a model label failed), the answer's citations and quote check tested for PDFs; saving a document, the upload page, Documents in the Journal and PDF citations in Ask are built; the Doctor summary page is built (facts by code, highlights checked word for word); the 40-question PDF golden set is scored and used to fix the quote placement, the prompt and the search cutoff (hit@5 91%, 27 of 32 answerable questions cited the right document and page, 8 of 8 unanswerable refused, 3 of 32 answerable wrongly refused), four PDF cases are in the injection eval (the final answer of each passed), and log lines are redacted; still to do: production hardening and going live, then the leftover quality gaps | [PDF ingestion spec](docs/redesign/pdf-ingestion-spec.md) |
 | 4.3 Real-world testing | Load test, simulated users, red team and chaos tests on the live app | planned |  |
 
 Each project's README explains how it works, its files, and its own commands.
@@ -135,7 +135,7 @@ Prompt injection: 10 of 11 counted cases pass; the one fail can change the answe
 ```bash
 uv run --env-file .env python -m app.agent.chat                         # chat in the terminal
 uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid --compare eval/agent/results/baseline-eval-db.json
-uv run --env-file .env python -m app.agent.injection_eval               # prompt injection eval
+uv run --env-file .env.eval python -m app.agent.injection_eval          # prompt injection eval
 uv run --env-file .env python -m app.agent.mcp_server                   # MCP server, for Claude Desktop
 ```
 
@@ -166,6 +166,7 @@ uv sync
 (cd web && npm install)
 ollama pull qwen2.5:3b
 ollama pull nomic-embed-text
+ollama pull llama-guard3:8b
 cp .env.example .env
 docker compose up -d --wait
 uv run --env-file .env python -m app.ask_notes.setup_db
@@ -249,4 +250,4 @@ Project-specific commands (benchmarks, indexing, experiments) are in each projec
 
 ## Tech stack
 
-Python (FastAPI, Pydantic, uv, pytest, mypy, Ruff, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest, Playwright) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen2.5:3b`, `nomic-embed-text`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions
+Python (FastAPI, Pydantic, uv, pytest, mypy, Ruff, Streamlit, pandas, matplotlib) · TypeScript (Express, Zod, React, Vite, Vitest, Playwright) · Postgres 17 + pgvector (psycopg 3) · pdfplumber (PDF text) · Ollama (`qwen2.5:3b`, `nomic-embed-text`, optional `llama-guard3:8b`) · sentence-transformers + PyTorch (MiniLM reranker) · MCP Python SDK (`mcp`) · Docker Compose · GitHub Actions

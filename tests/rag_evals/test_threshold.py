@@ -4,8 +4,7 @@ from app.ask_notes.retrieve import RetrievedChunk
 from app.rag_evals.golden import GoldenCase, load_golden, load_notes
 from app.rag_evals.harness import resolve_note_ids, run_eval
 from app.rag_evals.retrievers import VectorRetriever
-from app.rag_evals.threshold import ThresholdRetriever, format_sweep, sweep
-from app.core.search_filters import SearchFilters
+from app.rag_evals.threshold import format_sweep, sweep
 
 CASE = GoldenCase.model_validate(
     {"id": "g001", "question": "X-ray?", "kind": "keyword", "relevant": [{"note": "n06", "passage": "no X-ray was needed"}]}
@@ -21,19 +20,6 @@ def chunk(note_id: int, text: str, score: float) -> RetrievedChunk:
 
 RIGHT = chunk(6, "She said no X-ray was needed.", 0.62)
 WEAK = chunk(9, "Something unrelated.", 0.35)
-
-
-class Fixed:
-    name = "fixed"
-
-    def search(self, question: str, top_k: int, filters: SearchFilters | None = None) -> list[RetrievedChunk]:
-        return [RIGHT, WEAK]
-
-
-def test_threshold_retriever_drops_weak_chunks() -> None:
-    retriever = ThresholdRetriever(Fixed(), 0.5)
-    assert retriever.name == "fixed>=0.5"
-    assert retriever.search("q", 5) == [RIGHT]
 
 
 def test_a_strict_threshold_costs_recall_and_a_loose_one_keeps_unanswerables() -> None:

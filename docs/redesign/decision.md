@@ -50,5 +50,5 @@ and counting notes isn't counting injuries. Not solved by this choice; written d
 ## What this changes in the Project 4.1 plan
 
 The plan expected structured fields on save, SQL for exact questions and one summary per injury. The
-numbers don't support them, so those phases are not needed. The system design (Project 4.1, step 4)
-will describe the system as chosen here.
+numbers don't support them, so those phases are not needed. The [system design](system-design.md)
+describes the system as chosen here.

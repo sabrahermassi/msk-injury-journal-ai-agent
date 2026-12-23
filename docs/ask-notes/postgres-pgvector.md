@@ -107,24 +107,23 @@ flowchart LR
 
 ### When a question is asked
 
+This is how an HNSW search works in general. **Our search does not use the index:** it keeps the user's chunks that pass the filters, then ranks all of them exactly. askNotes also adds BM25 and MiniLM, and drops chunks under -10.0, unless a doctor or date you named narrowed the search.
+
 ```mermaid
 flowchart LR
     Q["Question"]
     T["Top layer"]
     B["Bottom layer"]
     K["5 closest"]
-    S["Threshold"]
 
     Q --> T
     T --> B
     B --> K
-    K --> S
 ```
 
-- Python embeds the question and runs `ORDER BY embedding <=> question LIMIT 5`.
+- A plain HNSW search runs `ORDER BY embedding <=> question LIMIT 5`.
 - The search starts on the top layer, hops to whichever neighbour is closer to the question, then goes down and repeats on the bottom layer.
 - It computes the distance only for the vectors it visits: a few hundred, even with millions stored.
-- The threshold is a separate step afterwards, in our code.
 
 ### It's approximate
 
@@ -149,7 +148,7 @@ flowchart LR
 | `docker-compose.yml`         | Runs Postgres 17 with pgvector, data kept in a volume         |
 | `app/core/db.py`             | `connect()`: opens a connection and registers the vector type |
 | `app/ask_notes/schema.sql`   | The tables, rules and indexes                                 |
-| `app/ask_notes/setup_db.py`  | Runs `schema.sql`; safe to run again                          |
+| `app/ask_notes/setup_db.py`  | Runs the six SQL files and creates the reader and writer users; safe to run again |
 | `tests/ask_notes/test_db.py` | Tests on a real database, rolled back after each              |
 
 | Test                               | Checks                           |

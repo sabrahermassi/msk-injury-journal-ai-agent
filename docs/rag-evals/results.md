@@ -92,7 +92,7 @@ uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid weigh
 **Chosen fusion method:** weighted, 0.7 vector, because it is the only mode that beats vector on both hit@5 and MRR by more than the noise.
 
 - Hit@5 94% against vector's 90%: 75 of 80 questions against 72, so 3 more questions found. RRF found only 1 more (73).
-- Why not RRF under the "1 or 2 questions" rule in `weighted-fusion.md`: weighted-0.7 beats RRF by only 2 questions, but RRF already failed step 6 (MRR 0.73, below vector). So the fallback is vector alone, and weighted-0.7 beats vector by 3 questions and 0.04 MRR.
+- Why not RRF, although a gap of 1 or 2 questions is noise: weighted-0.7 beats RRF by only 2 questions, but RRF already failed step 6 (MRR 0.73, below vector). So the fallback is vector alone, and weighted-0.7 beats vector by 3 questions and 0.04 MRR.
 - MRR 0.80 against vector's 0.76 and RRF's 0.73: the right passage also ranks higher. RRF lowered MRR because it gives BM25 an equal vote.
 - It wins on paraphrase (95% against 90%) and keeps all 4 filtered questions (RRF lost 1). Keyword drops from RRF's 93% to 90%, still above vector's 87%.
 - Cost: about 18 ms more than vector alone (64 against 46), from running BM25 too. No model call is added.
@@ -124,20 +124,6 @@ Worth the delay: **yes, for the MiniLM cross-encoder only**, because it is the o
 - **In the app since Project 4.1**: this step was the eval only. Project 4.1 made weighted 0.7 + MiniLM the search behind the agent's askNotes tool ([best_search.py](../../app/ask_notes/best_search.py)), with no 0.65 cutoff, because MiniLM scores are on a different scale ([benchmark](../redesign/benchmark.md)).
 
 ## Query rewriting (step 9)
-
-```bash
-uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid hybrid+rewrite hybrid+multi-query hybrid+hyde --cases <10 worst ids>
-uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid hybrid+rewrite hybrid+multi-query hybrid+hyde --save rewriting
-```
-
-| Mode                 | 10 worst: hit@5 | All 80: hit@5 | All 80: MRR | Avg ms |
-| -------------------- | --------------- | ------------- | ----------- | ------ |
-| Hybrid               |                 |               |             |        |
-| Hybrid + rewrite     |                 |               |             |        |
-| Hybrid + multi-query |                 |               |             |        |
-| Hybrid + HyDE        |                 |               |             |        |
-
-Kept: ____ (or none), because ____.
 
 On the chosen pipeline (weighted 0.7 + MiniLM):
 

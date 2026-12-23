@@ -1,6 +1,6 @@
 """Project 4.1: answer the same golden questions six ways and compare them.
 
-- rag: the 5 closest chunks above the 0.65 cutoff (today's search), then one answer call
+- rag: the 5 closest chunks above the 0.65 cutoff (plain vector search), then one answer call
 - rag-best: Project 3's chosen search (weighted 0.7 + MiniLM), top 5, no cutoff, then one answer call
 - cag: every note in the prompt, oldest first, then one answer call (context-augmented generation)
 - sql: one call writes a SELECT on the journal, code runs it, one call answers from the rows
