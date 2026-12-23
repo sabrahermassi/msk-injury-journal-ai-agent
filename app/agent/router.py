@@ -51,6 +51,7 @@ from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
     ADVICE,
     OUT_OF_SCOPE,
+    after_medical_warning,
     emergency_level,
     emergency_message,
     undoes_warning,
@@ -157,6 +158,8 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
         conversation.paused = None
         conversation.turn += 1
         turn = conversation.turn  # a newer message in this conversation makes this one stale
+        conversation.memory.warned |= level == "medical"
+        warned = conversation.memory.warned
         history = [] if paused else conversation.memory.context(recall(question, user_id))
     if paused is not None and paused.medical:  # "Today" answers a question asked under the warning
         level = "medical"
@@ -164,7 +167,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
         emit({"type": "emergency", "level": level, "message": emergency_message(level)})
     registry = default_registry(user_id)
     try:
-        with collecting_citations() as found:
+        with after_medical_warning(warned), collecting_citations() as found:
             if paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
                 routed = run_hybrid(question, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream)
                 result, remembered = routed.result, routed.remembered()  # a direct answer: ids only, no note text

@@ -96,7 +96,7 @@ the emergency lists first, before its router and the agent.
 2. **A phrase list for advice, in plain code** (`asks_for_advice`, after the emergency check, no model). "Should I stop running?",
    "Is my uric acid level dangerous?" and "What medicine can I take?" ask the agent to advise or to judge a result, which it
    never does: they get "I can't give medical advice or say whether a result is good or bad" and what to ask instead, with no
-   search. A medical emergency skips this list. Past tense stays in scope ("Which painkiller did I take?"), and so do "Can I take a look at my note?" and "What do I have scheduled?". Measured, with its
+   search. The agent and the MCP server run the same list before any tool. A medical emergency skips this list. Past tense stays in scope ("Which painkiller did I take?"), and so do "Can I take a look at my note?", "What do I have scheduled?", "How far could I ...?" and any question that says "according to". Measured, with its
    limits, in the [PDF spec](../redesign/pdf-ingestion-spec.md#advice-questions-measured); a model label for it was tried and removed.
 3. **The model sorts the rest** into in scope or out of scope. It can't call a question urgent: the small
    model had little safety training and is easy to talk around, so it is never trusted to catch an

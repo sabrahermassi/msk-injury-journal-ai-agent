@@ -19,6 +19,7 @@ Safety, on purpose:
 - Note text comes back with the data label (DATA_LABEL): an outside agent can be prompt injected too.
 - The emergency check runs on the call's question or query, as on the web page: a crisis gets only the
   crisis message and the tool does not run; a medical emergency gets the warning on top of the result.
+  A request for advice without a medical warning is refused and the tool does not run.
 - stdio only: the client starts this as a local program, so nothing on the network can reach it.
 - The user is ONLY_USER (app/core/users.py), set here once: tools never take a user id as an argument. The
   production version (Project 4.2) gets the user from an OAuth token and serves over HTTPS.
@@ -38,7 +39,7 @@ from mcp.server.stdio import stdio_server
 
 from app.agent.agent import DATA_LABEL, TOOL_TIMEOUT_SECONDS, error_result
 from app.agent.tools import ToolRegistry, default_registry
-from app.ask_notes.input_check import CRISIS, MEDICAL, emergency_level
+from app.ask_notes.input_check import ADVICE, CRISIS, MEDICAL, emergency_level, refused_as_advice
 from app.core.redact import install_log_redaction
 from app.core.users import ONLY_USER
 
@@ -108,6 +109,9 @@ async def call_tool(registry: ToolRegistry, name: str, arguments: dict[str, Any]
         if level == "crisis":  # only the crisis message: the tool does not run
             status = "crisis"
             return text_result(CRISIS)
+        if refused_as_advice(question_in(arguments)):
+            status = "advice"
+            return text_result(ADVICE)
         try:
             with anyio.fail_after(timeout):  # a slow tool is cut off; its thread is left to finish
                 text = await anyio.to_thread.run_sync(registry.run, name, arguments or {}, abandon_on_cancel=True)

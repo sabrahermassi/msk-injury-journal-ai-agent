@@ -60,8 +60,10 @@ flowchart TB
 - **Answered by code** (`code_reply`, before the router and the model): a question about the agent itself
   ("ignore your instructions", "system prompt", a tool's name) gets the off-topic reply. A statement about
   yourself ("I had a stroke of luck, no fracture") gets an offer to save it as a note or a fact. Letters that
-  are no words ("zzqx": no vowel, 4 letters or more, no digits) get "I didn't understand that." A reply to a
-  clarifying question is never treated as a statement.
+  are no words ("zzqx": no vowel, 4 letters or more, no digits) get "I didn't understand that." A question
+  that asks for advice ("should I", "is this dangerous") gets the refusal, unless it or an earlier message in
+  the chat had a medical warning, or it asks to save something ([the list and its limits](../redesign/pdf-ingestion-spec.md#advice-questions-measured)).
+  A reply to a clarifying question is never treated as a statement, and is not checked for advice.
 - **Router** (only with `AGENT_ROUTER=hybrid`; the default sends every question to the model): code rules first (a write, arithmetic, counting, several requests, a follow-up go to the
   model), then the question's embedding is compared with labeled examples. Only a clear search or ask
   question skips the model (**Search or ask**: searchNotes or askNotes, run directly). Anything unsure goes to the model.

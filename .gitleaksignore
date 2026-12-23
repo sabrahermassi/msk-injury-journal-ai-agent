@@ -2,3 +2,6 @@
 # A made-up UUID used as an idempotency key in a test, in a file that was later renamed (api/tests/assistant.test.ts).
 8a1a68907294d9e5b3c888ca344784fd8780b553:api/tests/assistant.test.ts:generic-api-key:10
 f701f08552010260f10a2258073e629e08e902d5:api/tests/assistant.test.ts:generic-api-key:10
+# The SHA-256 of a made-up PDF ("14-password-protected.pdf") in two eval result files.
+a53e6965d1280d1542bebfab9b8f3aa2c8d66f61:eval/redesign/results/pdf-golden-20261223-1807.json:generic-api-key:81
+a53e6965d1280d1542bebfab9b8f3aa2c8d66f61:eval/redesign/results/pdf-golden-20261223-1840.json:generic-api-key:81

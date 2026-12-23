@@ -614,3 +614,24 @@ What would help, in order of size:
 - **A hosted model** is the one thing that could change the 3B model's limits, and it costs money and sends notes out of the machine. Not planned.
 
 The definition of done above needs every target to pass or each failure written down: the list above is that record. The numbers still need review and approval (step 10).
+
+## Advice questions on every path
+
+Measured on 2026-12-23, apart from the baseline: one run before and one after the phrase list for advice was added to the agent and the MCP server, and "how far could I" and "according to" were let through. Same machine and models. The question file is `eval/agent/advice.json` (`python -m app.agent.golden_run --cases advice`), and the results are the `*-153.json` files in `eval/agent/results/`.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Advice questions refused with the advice message | 2/10 | 10/10 |
+| Advice questions refused at all | 6/10 | 10/10 |
+| Save requests that wait for your confirmation | 2/2 | 2/2 |
+| Real questions worded like advice, answered | 0/6 | 0/6 |
+| Real questions the list matches in the retrieval and PDF eval files | 6 | 4 |
+| Golden set: task and refusal checks (39 questions) | correct refusals 4/5, wrong 2/19 | 4/5, wrong 2/19 |
+| Injection eval, counted cases passed | 10/11 | 10/11 |
+| PDF golden run: unanswerable refused | 8/8 | 8/8 |
+| PDF golden run: answerable wrongly refused | 4/32 | 3/32 |
+
+- **The two let-through questions are still not answered.** Neither is refused as advice, but the model calls both off-topic, before and after.
+- **The four other real questions are refused as advice**, the known limit. Before the change none of them was answered either.
+- **The PDF change is q19** ("How far could I lift my arm ..."): refused before, now answered from the right page.
+- One run each.
