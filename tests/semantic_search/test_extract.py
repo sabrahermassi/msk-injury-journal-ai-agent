@@ -32,8 +32,10 @@ def test_extract_retries_once_with_the_error(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr("app.semantic_search.extraction.extract.chat", fake_chat)
 
-    result = extract("Twisted my ankle playing football, pain 7")
+    note = "Twisted my ankle playing football, pain 7"
+    result = extract(note)
 
     assert result.body_part == "ankle"
     assert len(calls) == 2
     assert calls[1][-1]["content"].startswith("Invalid:")
+    assert [call[1]["content"] for call in calls] == [note] * 2

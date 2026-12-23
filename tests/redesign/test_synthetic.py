@@ -19,6 +19,7 @@ from app.redesign.synthetic import (
     same_body_part,
     split_side,
 )
+from app.semantic_search.extraction.schema import Injury
 from tests.redesign.test_measure_data import FakeConn
 
 HEADER = re.compile(r"^([A-Z][a-z]+ \d{1,2}, \d{4})\n")
@@ -229,3 +230,24 @@ def test_check_reads_the_user_it_is_given(eval_database: None, monkeypatch: pyte
     monkeypatch.setattr("sys.argv", ["synthetic", "--check"])
     synthetic.main()
     assert users == ["demo", "synthetic"]
+
+
+def test_reread_compares_what_saving_would_store(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    note = SyntheticNote(id="n1", text="March 3, 2022\nLeft knee sore, 4 out of 10.",
+                         truth=synthetic.Truth(date=date(2022, 3, 3), body_part="left knee", injury="sore", severity=4))
+    wrong_model = Injury(injury="sore", body_part="elbow", severity=9, cause=None, date=None)
+    monkeypatch.setattr("app.ask_notes.ingest.extract", lambda text: wrong_model)
+
+    lines = compare([note], synthetic.reread([note]))
+
+    assert "n1: date 2022-03-03, body part left knee, pain level 4" in capsys.readouterr().out
+    assert lines[1:] == ["  date: 1 of 1 right", "  pain level: 1 of 1 right", "  body part: 1 of 1 right"]
+
+
+def test_reread_refuses_fewer_than_one_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.argv", ["synthetic", "--reread", "--runs", "0"])
+
+    with pytest.raises(SystemExit):
+        synthetic.main()

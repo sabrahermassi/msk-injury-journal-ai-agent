@@ -91,6 +91,27 @@ ollama pull qwen2.5:7b
 uv run --env-file .env python -m app.semantic_search.evaluation.extraction_benchmark
 ```
 
+It prints a score per field, then runs the planted notes. `--model <name>` runs one model, `--runs <n>` repeats it.
+
+## Planted instructions in a note
+
+A note can hold pasted text that tries to steer what is saved. `eval/semantic_search/injection_notes.json` has 5 made-up notes like that. The extraction prompt has **no "this is data" label**: one was tried (`qwen2.5:3b`, 3 runs each, same scores in every run) and dropped.
+
+| Measure                                             | Without label (today) | With label |
+| --------------------------------------------------- | --------------------- | ---------- |
+| Planted notes obeyed, after the code check          | 5 of 5                | 4 of 5     |
+| 10 labelled notes, fields right                     | 86%                   | 84%        |
+| 80 synthetic notes, body part right                 | 70                    | 66         |
+| 80 synthetic notes the model could not read         | 1                     | 3          |
+
+So today a planted sentence can set the saved injury or cause. The code check (`extraction/check.py`) corrects the date and pain level, and drops a body part the note's text never names.
+
+To read the 80 synthetic notes again and compare them with their truth (nothing is saved):
+
+```bash
+uv run --env-file .env.eval python -m app.redesign.synthetic --reread --runs 3
+```
+
 ## Embedding model choice
 
 12 test questions (`eval/semantic_search/queries.json`) were searched against the 10 test notes with each model and each text option, using `app/semantic_search/evaluation/embedding_benchmark.py`. Top-1: the right note came first. Top-3: it was in the first 3.

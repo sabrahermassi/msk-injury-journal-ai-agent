@@ -35,6 +35,16 @@ def parse_date(value: str | None) -> date | None:
         return None
 
 
+def read_fields(text: str) -> Injury:
+    """The fields a note is saved with. A note the model can't read keeps only what its own text states."""
+    try:
+        fields = extract(text)
+    except ValidationError:
+        fields = Injury(injury=None, body_part=None, severity=None, cause=None, date=None)
+        logger.warning("extraction failed, note saved without fields (hash %s)", content_hash(text)[:12])
+    return check_fields(text, fields)  # the note's own words beat the model's guess (experiment 4)
+
+
 def ingest_note(text: str, embed_model: str, user_id: str) -> IngestResult:
     """Save one note and its chunks. Saving the same text again changes nothing (upsert)."""
     note_hash = content_hash(text)
@@ -50,12 +60,7 @@ def ingest_note(text: str, embed_model: str, user_id: str) -> IngestResult:
         return IngestResult(note_id=row[0], chunks=row[1], created=False)
 
     # 2. The slow part, outside any transaction: extract fields, chunk, embed.
-    try:
-        fields = extract(text)
-    except ValidationError:
-        fields = Injury(injury=None, body_part=None, severity=None, cause=None, date=None)
-        logger.warning("extraction failed, note saved without fields (hash %s)", note_hash[:12])
-    fields = check_fields(text, fields)  # the note's own words beat the model's guess (experiment 4)
+    fields = read_fields(text)
     chunks = chunk_note(0, text)  # note id is set below, once Postgres gives one
     vectors = embed_documents([chunk.text for chunk in chunks], embed_model)
 
