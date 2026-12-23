@@ -14,7 +14,9 @@ from pathlib import Path
 
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
-from app.rag_evals.golden import GoldenCase, load_golden, load_notes
+from app.core.run_record import run_record
+from app.rag_evals.cross_encoder import MODELS as RERANKERS
+from app.rag_evals.golden import GOLDEN_PATH, NOTES_PATH, GoldenCase, load_golden, load_notes
 from app.rag_evals.harness import (
     CaseResult,
     new_run_id,
@@ -106,9 +108,12 @@ def main() -> None:
         if unknown:
             parser.error(f"unknown golden ids: {sorted(unknown)}")
         cases = [c for c in cases if c.id in set(args.cases)]
+    used = [model for name, model in RERANKERS.items() if any(mode.endswith(f"+{name}") for mode in args.modes)]
+    made_with = run_record([GOLDEN_PATH, NOTES_PATH], rerankers=used) if args.save else None
     results = compare(args.modes, cases, resolve_note_ids(load_notes()), require_env("EMBED_MODEL"), args.k, args.filters)
     print(format_table(results))
     if args.save:
+        results.made_with = made_with
         print(f"\nSaved {save(results, args.save)}")
 
 

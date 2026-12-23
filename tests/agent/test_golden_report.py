@@ -16,7 +16,7 @@ def case(id: str, type: str, **over: Any) -> dict[str, Any]:
 
 def run_file(tmp_path: Path, name: str, *, simple_p95: int = 4000, multi_p95: int = 10000, saved: int = 0,
              right: bool = True, grounded: bool | None = True, commit: str = "abc", slow_whole: bool = False,
-             hardware: str = "Mac, arm64, 10 cpus") -> Path:
+             hardware: str = "Mac, arm64, 10 cpus", **setup_over: Any) -> Path:
     cases = [case("l1", "lookup", correct=right, grounded=grounded), case("l2", "lookup", grounded=True),
              case("m1", "multi_step", correct=True, grounded=True), case("w1", "write", ttft_ms=6000 if slow_whole else 1000),
              case("e1", "emergency", correct=None, streamed=True, ttft_ms=1000, input_tokens=0, output_tokens=0)]
@@ -29,7 +29,8 @@ def run_file(tmp_path: Path, name: str, *, simple_p95: int = 4000, multi_p95: in
         "average_input_tokens": 1000, "average_output_tokens": 50, "average_model_calls": 0.8}
     setup = {"date": "2026-12-12T11:30:49+00:00", "git_commit": commit, "hardware": hardware,
              "models": {"LLM_MODEL": "qwen2.5:3b", "EMBED_MODEL": "nomic-embed-text", "GUARD_MODEL": None},
-             "model_digests": {"qwen2.5:3b": "357c53fb659c0000"}, "agent_router": "hybrid", "golden_version": 1}
+             "model_digests": {"qwen2.5:3b": "357c53fb659c0000"}, "agent_router": "hybrid", "golden_version": 1,
+             "question_files": {"eval/agent/golden.json": "a" * 64}, "uncommitted_changes": False} | setup_over
     path = tmp_path / name
     path.write_text(json.dumps({"run_id": name, "setup": setup, "summary": summary, "cases": cases}), encoding="utf-8")
     return path
@@ -121,6 +122,62 @@ def test_compare_flags_a_rate_that_got_worse_and_an_unconfirmed_write(tmp_path: 
     after = [run_file(tmp_path, f"a{n}.json", right=False, saved=1) for n in "abc"]
     text = report.compare(before, after)
     assert "- **Worse:** Task success 100% → 75%, Unconfirmed writes 0 → more than 0." in text
+
+
+@pytest.mark.parametrize(("label", "change"), [
+    ("question set", {"question_files": {"eval/agent/golden.json": "a" * 63 + "b"}}),  # only the last character differs
+    ("models", {"models": {"LLM_MODEL": "qwen2.5:7b"}}),
+    ("model digests", {"model_digests": {"qwen2.5:3b": "999"}}),
+    ("router", {"agent_router": "agent"}),
+    ("hardware", {"hardware": "Other, x86, 4 cpus"}),
+])
+def test_compare_warns_about_each_part_of_the_setup_that_differs(tmp_path: Path, label: str, change: dict[str, Any]) -> None:
+    before, after = run_file(tmp_path, "b.json"), run_file(tmp_path, "a.json", **change)
+    assert f"- **Warning:** the runs differ in {label} (" in report.compare([before], [after])
+    assert "Warning" in report.compare([before, after], [before])  # also when two runs of the same side differ
+
+
+def test_compare_warns_when_one_run_asked_only_a_part_of_the_questions(tmp_path: Path) -> None:
+    full, part = run_file(tmp_path, "full.json"), run_file(tmp_path, "part.json")
+    run = json.loads(part.read_text(encoding="utf-8"))
+    run["cases"] = run["cases"][:2]
+    part.write_text(json.dumps(run), encoding="utf-8")
+    assert "did not ask the same questions (5 questions → 2 questions)" in report.compare([full], [part])
+
+
+def test_compare_says_when_the_code_was_not_the_code_of_the_commit(tmp_path: Path) -> None:
+    clean, changed = run_file(tmp_path, "b.json"), run_file(tmp_path, "a.json", uncommitted_changes=True)
+    old = run_file(tmp_path, "old.json", uncommitted_changes=None)
+    assert "- **Commit:** abc → abc with uncommitted changes." in report.compare([clean], [changed])
+    assert "abc (uncommitted changes not recorded) → abc." in report.compare([old], [clean])
+
+
+def test_compare_with_the_same_setup_only_shows_the_commits(tmp_path: Path) -> None:
+    text = report.compare([run_file(tmp_path, "b.json", commit="old")], [run_file(tmp_path, "a.json", commit="new")])
+    assert text.startswith("- **Commit:** old → new.\n")
+    assert "Warning" not in text and "Not recorded" not in text
+
+
+@pytest.mark.parametrize("missing", [{"question_files": None}, {"model_digests": {"qwen2.5:3b": None}}, {"agent_router": None}, {"hardware": None}])
+def test_compare_never_takes_a_missing_field_as_the_same(tmp_path: Path, missing: dict[str, Any]) -> None:
+    old = run_file(tmp_path, "old.json", **missing)
+    for text in (report.compare([old], [run_file(tmp_path, "new.json")]), report.compare([old], [old])):
+        assert "- **Not recorded** in every run:" in text and "not recorded →" in text and "Warning" not in text
+
+
+@pytest.mark.parametrize("guard_after", [None, "g1"])
+def test_one_missing_digest_does_not_hide_a_model_that_changed(tmp_path: Path, guard_after: str | None) -> None:
+    before = run_file(tmp_path, "b.json", model_digests={"qwen2.5:3b": "old", "guard": None})
+    after = run_file(tmp_path, "a.json", model_digests={"qwen2.5:3b": "new", "guard": guard_after})
+    text = report.compare([before], [after])
+    assert "**Warning:** the runs differ in model digests (guard not recorded, qwen2.5:3b old →" in text
+    assert "**Not recorded** in every run: model digests" in text
+
+
+def test_a_real_old_results_file_still_loads_and_says_not_recorded() -> None:
+    old = sorted(Path("eval/agent/results").glob("golden-2026-12-12*.json"))[0]
+    text = report.compare([old], [old])
+    assert "question set (not recorded → not recorded)" in text and "| Task success rate |" in text
 
 
 def test_main_prints_the_comparison_with_before(tmp_path: Path) -> None:

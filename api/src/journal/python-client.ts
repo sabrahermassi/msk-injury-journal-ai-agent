@@ -1,4 +1,4 @@
-import { HIGHLIGHTS_TIMEOUT_MS } from "../config.js";
+import { HIGHLIGHTS_TIMEOUT_MS, JOURNAL_SEARCH_TIMEOUT_MS, READ_TIMEOUT_MS } from "../config.js";
 import { failed } from "../python-errors.js";
 import {
   BodyParts,
@@ -24,19 +24,16 @@ export interface JournalClient {
   highlights(request: HighlightsRequest): Promise<Highlights>;
 }
 
-async function callPython(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(`${PYTHON_URL}${path}`, init);
+async function callPython(path: string, init: RequestInit = {}, timeoutMs = READ_TIMEOUT_MS): Promise<unknown> {
+  const response = await fetch(`${PYTHON_URL}${path}`, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) return failed(response, path);
   return response.json();
 }
 
 export const journalClient: JournalClient = {
   async notes(request) {
-    const body = await callPython("/journal", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
-    });
+    const init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) };
+    const body = await callPython("/journal", init, request.query?.trim() ? JOURNAL_SEARCH_TIMEOUT_MS : READ_TIMEOUT_MS); // only a typed text is embedded, not spaces
     return JournalNotes.parse(body); // check Python's answer too
   },
   async bodyParts() {
@@ -50,12 +47,8 @@ export const journalClient: JournalClient = {
     return Summary.parse(await callPython(`/journal/summary?${params}`));
   },
   async highlights(request) {
-    const body = await callPython("/journal/summary/highlights", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
-      signal: AbortSignal.timeout(HIGHLIGHTS_TIMEOUT_MS), // up to two model calls, far longer than any other journal call
-    });
+    const init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) };
+    const body = await callPython("/journal/summary/highlights", init, HIGHLIGHTS_TIMEOUT_MS); // up to two model calls
     return Highlights.parse(body);
   },
 };
