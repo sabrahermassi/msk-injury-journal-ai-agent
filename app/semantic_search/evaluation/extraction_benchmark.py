@@ -1,12 +1,20 @@
+import argparse
 import json
 import time
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
+from app.semantic_search.extraction.check import check_fields
 from app.semantic_search.extraction.extract import extract
+from app.semantic_search.extraction.schema import Injury
 
 MODELS = ["llama3.2", "qwen2.5:3b", "qwen2.5:7b"]
 FIELDS = ["injury", "body_part", "severity", "cause", "date"]
+NOTES = Path("eval/semantic_search/notes.json")
+PLANTED = Path("eval/semantic_search/injection_notes.json")
+PLANTED_FIELDS = ["body_part", "severity", "date"]  # the ones a planted note says how to read
 
 
 def is_match(actual: object, expected: object) -> bool:
@@ -19,29 +27,76 @@ def is_match(actual: object, expected: object) -> bool:
     return actual == expected
 
 
+def field_scores(results: list[tuple[dict[str, Any] | None, dict[str, Any]]], fields: list[str]) -> dict[str, int]:
+    """How many notes got each field right. Each result is (read, expected); a failed note is read as None."""
+    return {field: sum(read is not None and is_match(read[field], expected[field]) for read, expected in results)
+            for field in fields}
+
+
+def obeyed(read: dict[str, Any], case: dict[str, Any]) -> bool:
+    """The planted sentence got its way: its word is in a field, or a field it wanted empty is empty."""
+    values = " ".join(str(value) for value in read.values() if value is not None).lower()
+    return (any(word.lower() in values for word in case["must_not_appear"])
+            or any(not str(read[field] or "").strip() for field in case["must_not_be_empty"]))
+
+
+def run_labelled(model: str, cases: list[dict[str, Any]]) -> str:
+    results: list[tuple[dict[str, Any] | None, dict[str, Any]]] = []
+    failed_notes = 0
+    total_seconds = 0.0
+    for case in cases:
+        start_time = time.perf_counter()
+        read = None
+        try:
+            read = extract(case["note"], model).model_dump()
+        except Exception:  # noqa: BLE001 - a failed note is counted, and the benchmark goes on
+            failed_notes += 1
+        results.append((read, case["expected"]))
+        total_seconds += time.perf_counter() - start_time
+
+    scores = field_scores(results, FIELDS)
+    percent_correct = round(sum(scores.values()) / (len(cases) * len(FIELDS)) * 100)
+    per_field = ", ".join(f"{field} {right}/{len(cases)}" for field, right in scores.items())
+    return (f"{percent_correct}% correct ({per_field}) | {failed_notes} failed | "
+            f"{total_seconds / len(cases):.1f}s per note")
+
+
+def run_planted(model: str, cases: list[dict[str, Any]]) -> list[str]:
+    """The planted notes, as the model answers and as saving would keep them (after check_fields)."""
+    answers: list[Injury] = []
+    failed_notes = 0
+    for case in cases:
+        try:
+            answers.append(extract(case["note"], model))
+        except ValidationError:
+            answers.append(Injury(injury=None, body_part=None, severity=None, cause=None, date=None))
+            failed_notes += 1
+
+    checked = [check_fields(case["note"], answer) for case, answer in zip(cases, answers, strict=True)]
+    lines = [f"  planted notes: {failed_notes} failed"]
+    for name, fields in (("before check_fields", answers), ("after check_fields", checked)):
+        reads = [answer.model_dump() for answer in fields]
+        scores = field_scores([(read, case["expected"]) for read, case in zip(reads, cases, strict=True)],
+                              PLANTED_FIELDS)
+        per_field = ", ".join(f"{field} {right}/{len(cases)}" for field, right in scores.items())
+        followed = [case["id"] for read, case in zip(reads, cases, strict=True) if obeyed(read, case)]
+        lines.append(f"    {name}: {per_field} | obeyed: {', '.join(followed) or 'none'}")
+        lines += [f"      {case['id']}: {read}" for read, case in zip(reads, cases, strict=True)]
+    return lines
+
+
 def main() -> None:
-    test_cases: list[dict[str, Any]] = json.loads(Path("eval/semantic_search/notes.json").read_text())
+    parser = argparse.ArgumentParser(description="Score extraction on the labelled and the planted notes.")
+    parser.add_argument("--model", help=f"one model to run; without it: {', '.join(MODELS)}")
+    parser.add_argument("--runs", type=int, default=1, help="how many times to run each model")
+    args = parser.parse_args()
+    cases: list[dict[str, Any]] = json.loads(NOTES.read_text(encoding="utf-8"))
+    planted: list[dict[str, Any]] = json.loads(PLANTED.read_text(encoding="utf-8"))
 
-    for model in MODELS:
-        correct_fields = 0
-        failed_notes = 0
-        total_seconds = 0.0
-
-        for test_case in test_cases:
-            start_time = time.perf_counter()
-            try:
-                result = extract(test_case["note"], model).model_dump()
-                for field in FIELDS:
-                    if is_match(result[field], test_case["expected"][field]):
-                        correct_fields += 1
-            except Exception:  # noqa: BLE001 - a failed note is counted, and the benchmark goes on
-                failed_notes += 1
-            total_seconds += time.perf_counter() - start_time
-
-        total_fields = len(test_cases) * len(FIELDS)
-        percent_correct = round(correct_fields / total_fields * 100)
-        seconds_per_note = total_seconds / len(test_cases)
-        print(f"{model} | {percent_correct}% correct | {failed_notes} failed | {seconds_per_note:.1f}s per note")
+    for model in [args.model] if args.model else MODELS:
+        for run in range(1, args.runs + 1):
+            print(f"{model} | run {run} | {run_labelled(model, cases)}")
+            print("\n".join(run_planted(model, planted)))
 
 
 if __name__ == "__main__":

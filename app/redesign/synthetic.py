@@ -8,6 +8,8 @@ Save them (needs Postgres and Ollama; saving again changes nothing):
     uv run --env-file .env.eval python -m app.redesign.synthetic
 Check what extraction saved against the truth (prints fake values, never anything of yours):
     uv run --env-file .env.eval python -m app.redesign.synthetic --check
+Read the fields again with the model and compare them with the truth (needs Ollama; reads and writes no rows):
+    uv run --env-file .env.eval python -m app.redesign.synthetic --reread --runs 3
 The golden set's notes (user demo, in the _eval database):
     uv run --env-file .env.eval python -m app.redesign.synthetic --check --user demo
 Save them a second time with their TRUE fields, under the user "synthetic-truth" (no models, a few seconds).
@@ -25,7 +27,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from app.ask_notes.ingest import content_hash, ingest_note
+from app.ask_notes.ingest import content_hash, ingest_note, parse_date, read_fields
 from app.ask_notes.setup_db import setup_db
 from app.core.database_guard import require_eval_database
 from app.core.db import connect
@@ -153,6 +155,17 @@ def load_saved(user_id: str = SYNTHETIC_USER) -> dict[str, Saved]:
     return {row[0]: Saved(note_date=row[1], body_part=row[2], severity=row[3]) for row in rows}
 
 
+def reread(notes: list[SyntheticNote]) -> dict[str, Saved]:
+    """What saving each note would store today. Prints one line per note, so two runs can be diffed."""
+    found: dict[str, Saved] = {}
+    for n in notes:
+        fields = read_fields(n.text)
+        got = Saved(note_date=parse_date(fields.date), body_part=fields.body_part, severity=fields.severity)
+        print(f"{n.id}: date {got.note_date}, body part {got.body_part}, pain level {got.severity}")
+        found[content_hash(n.text)] = got
+    return found
+
+
 SAVE_TRUTH = """
 INSERT INTO notes (user_id, content_hash, text, injury, body_part, severity, cause, note_date)
 VALUES (%(user_id)s, %(hash)s, %(text)s, %(injury)s, %(body_part)s, %(severity)s, NULL, %(date)s)
@@ -187,6 +200,8 @@ def main() -> None:
     parser.add_argument("--delete", action="store_true", help="delete every synthetic note")
     parser.add_argument("--check", action="store_true", help="compare the saved fields with the truth")
     parser.add_argument("--truth", action="store_true", help="save the notes with their true fields")
+    parser.add_argument("--reread", action="store_true", help="read the fields again and compare them with the truth")
+    parser.add_argument("--runs", type=int, default=1, help="with --reread: how many times to read them all")
     parser.add_argument("--user", default=SYNTHETIC_USER,
                         help="with --check: whose saved notes to compare (the golden set: demo)")
     args = parser.parse_args()
@@ -195,6 +210,12 @@ def main() -> None:
         print(f"Deleted {delete_all()} synthetic notes.")
         return
     notes = load_batches()
+    if args.reread:
+        model = require_env("LLM_MODEL")
+        for run in range(1, args.runs + 1):
+            print(f"{model}, run {run}")
+            print("\n".join(compare(notes, reread(notes))))
+        return
     if args.check:
         print("\n".join(compare(notes, load_saved(args.user))))
         return
