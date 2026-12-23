@@ -5,10 +5,11 @@ The description is read from GitHub's event file, never put into a shell command
 import json
 import os
 import re
-import subprocess
 import sys
 import time
+import urllib.request
 
+API = "https://api.github.com/graphql"
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?\s+#\d+", re.IGNORECASE)
 NOT_LINKED = re.compile(r"^Not linked:[ \t]*\S", re.IGNORECASE | re.MULTILINE)
 QUERY = """query($owner: String!, $name: String!, $number: Int!) {
@@ -27,12 +28,12 @@ def passes(body: str, base: str, default_branch: str, linked: int) -> bool:
 
 def linked_issues(repository: str, number: int) -> int:
     owner, name = repository.split("/")
-    reply = subprocess.run(
-        ["gh", "api", "graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}", "-f", f"name={name}",
-         "-F", f"number={number}", "--jq", ".data.repository.pullRequest.closingIssuesReferences.totalCount"],
-        check=True, capture_output=True, text=True,
-    )
-    return int(reply.stdout)
+    query = {"query": QUERY, "variables": {"owner": owner, "name": name, "number": number}}
+    token = os.environ["GH_TOKEN"]  # noqa: TID251 - set by the workflow
+    request = urllib.request.Request(API, data=json.dumps(query).encode(), headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(request, timeout=30) as reply:
+        answer = json.load(reply)
+    return int(answer["data"]["repository"]["pullRequest"]["closingIssuesReferences"]["totalCount"])
 
 
 def main() -> None:
