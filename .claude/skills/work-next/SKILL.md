@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Work next
 
-Typing `/work-next <stack name>` (for example `/work-next A` or `/work-next SLOP`) approves the commits, pushes, pull requests and PR comments below, for the issues of that stack only. With no name, take the first stack that has an open `code-ready` issue. `/work-next resume <issue number>` finishes a half-done issue, then goes on with its stack (see "Resume"). `/work-next merged <PR number>` runs only "After I merge".
+Typing `/work-next <stack name>` (for example `/work-next A` or `/work-next SLOP`) approves the commits, pushes, pull requests and PR comments below, for the issues of that stack only. With no name, take the first stack that has an open `code-ready` issue. `/work-next resume <issue number>` finishes a half-done issue, then goes on with its stack (see "Resume"). `/work-next merged <number of the PR I just merged>` runs only "After I merge".
 
 An issue labelled `code-ready` is my approval of what it says. Only I add that label. For this loop, these rules replace "one step at a time" and "don't commit or push unless I ask" in `CLAUDE.md`, and the wait for my answer in `/fix-review`. Every other rule in `CLAUDE.md` stays.
 
@@ -35,7 +35,7 @@ Also stop when the same check fails twice after a fix, or when a P0 or P1 is sti
 Then:
 
 1. Comment on the issue, and say in the session: `NEEDS YOU: <what>. Why: <why>. Options: <options, your pick first>.`
-2. Swap its label: `gh issue edit <n> --add-label blocked-on-decision --remove-label code-ready`.
+2. Swap its label: `gh issue edit <n> --add-label blocked-on-decision --remove-label code-ready`. My answer is `code-ready` back and `blocked-on-decision` gone. If an issue has both labels, ask me which one is right: don't build it, and don't count its PR as finished.
 3. If there is unfinished work, commit it to its branch and push, with no PR. If the PR exists, leave it open.
 4. Go on with the next issue only if it does not depend on this one. It then branches from the base (see "For each issue").
 
@@ -50,10 +50,10 @@ The early check and step 1 (Read) both use this list. Grep each doc for what the
 
 - `git status --porcelain` must be empty and Docker's Postgres must be running. If not, stop and tell me.
 - `git switch main`, then `git pull --ff-only`.
-- List every open issue: `gh issue list --state open --limit 1000 --json number,title,body,labels`. Keep the whole stack, also the issues without `code-ready`: its issues have the label `stack:<name>`, for example `stack:SLOP`. The title starts with the stack name and the issue's place, for example `[A2]`, `[SLOP10]` or `[SLOP6a]`. Work in that order, at most 5 PRs in one stack. Sort by the number, then by the letter after it: SLOP2, SLOP6a, SLOP6b, SLOP10.
+- List every open issue: `gh issue list --state open --limit 1000 --json number,title,body,labels`. Keep the whole stack, also the issues without `code-ready`: its issues have the label `stack:<name>`, for example `stack:SLOP`. The title starts with the stack name and the issue's place, for example `[A2]`, `[SLOP10]` or `[SLOP6a]`. Work in that order, at most 5 open PRs in one stack: at 5, go to "End", and tell me which issues are left. Sort by the number, then by the letter after it: SLOP2, SLOP6a, SLOP6b, SLOP10.
 - Build only the issues labelled `code-ready`. If one depends on something that is not done, don't build it: tell me what it waits for.
 - **What "depends on" means in this file:** every issue or stack named in the issue's "Depends on" line, whatever its stack.
-  - An issue of this stack is done when it is closed, its PR is finished, or you found it already fixed (step 1 below).
+  - An issue of this stack is done when it is closed, you found it already fixed (step 1 below), or its PR is finished and says `Closes #<n>`. A PR that says `Part of #<n>` leaves work to do, so its issue is not done.
   - An issue of another stack is done only when it is closed. A finished PR is not enough. A whole stack is done when all its issues are closed.
   - A dependency marked "order only" never blocks. If it is not done yet, say in the early check that the order differs.
   - A name that matches no issue, open or closed: don't build the issue, and tell me.
@@ -73,7 +73,7 @@ The early check and step 1 (Read) both use this list. Grep each doc for what the
    - **No uncommitted changes:** do "Start", but don't skip this issue.
    - **Uncommitted changes on this issue's branch:** they are its unfinished work. Never run `git switch main` or `git pull` here, and never stash. Run `git fetch origin`, read the changes, and commit the ones that belong to the issue to this branch, without a push. If some don't belong to it, stop and tell me. Then do the rest of "Start" from this branch, and don't skip this issue.
    - **Uncommitted changes on any other branch:** stop and tell me.
-3. Switch to `task/<n>-...`, and get it from `origin` if it is only there. No branch: build the issue as usual. More than one: stop and ask me which.
+3. Switch to `task/<n>-...`, and get it from `origin` if it is only there. No branch: build the issue as usual. More than one: stop and ask me which. If its PR is already merged and work is left, don't add to that branch: build what is left on a new branch from the base, `task/<n>-<short-name>-2`, with a new PR.
 4. Its base is the base of its PR, if that is `main` or the branch of a PR that is still open. If that PR was merged, the base is `main`: do the steps of "After I merge" for this PR first. With no PR, it is the base described below. If the base on `origin` has commits the branch lacks, `git merge` it from there (for example `origin/main`). A conflict where one side's behaviour would be lost is NEEDS YOU.
 5. Find the first step below that is not done, from the diff, the commits, the PR and its comments, and go on from there. Run the checks and the review of your own diff again in any case: an interrupted run proves nothing. Review rounds already done count towards the 3, and don't post a comment or a reply that is already there.
 6. Then go on with the next issue of the stack.
@@ -114,11 +114,11 @@ The **base** is the branch of the last finished PR of the stack that is still op
 
 A PR is finished when CI and the local checks pass, no P0 or P1 is open, the docs match the code, the report is posted and its issue is not `blocked-on-decision`.
 
-**A change that needs an eval** (the issue says so, or "Required after edits" in `CLAUDE.md` does, whatever the issue says): run it with `--env-file .env.eval`, on a database ending in `_eval`, put the numbers before and after in the PR, then stop with NEEDS YOU. I decide whether to keep the change before the next issue builds on it: the PR is not finished until I put `code-ready` back.
+**A change that needs an eval** (the issue says so, or "Required after edits" in `CLAUDE.md` does, whatever the issue says): run it with `--env-file .env.eval`, on a database ending in `_eval`, put the numbers before and after in the PR, then stop with NEEDS YOU. I decide whether to keep the change before the next issue builds on it: the PR is not finished until I put `code-ready` back (see "Needs you").
 
 ## End
 
-When no issue of the stack is left, read every PR of the stack once more for late comments, bottom first. Switch to that PR's branch before you fix anything, and handle the comments as in step 9, then step 10 again if the code changed.
+When no issue of the stack is left to build, or the stack has 5 open PRs, read every open PR of the stack once more for late comments, bottom first. Switch to that PR's branch before you fix anything, and handle the comments as in step 9, then step 10 again if the code changed.
 
 After a fix to a PR, bring it into every PR above it, in order: switch to the branch, `git merge` the branch below it, run the checks, push and wait for CI. A conflict where one side's behaviour would be lost is NEEDS YOU. If the fix changes something that PR relies on, do its review round and docs again, and correct its report.
 
