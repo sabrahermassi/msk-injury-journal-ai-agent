@@ -1,12 +1,13 @@
 import { Router, type Response as ExpressResponse } from "express";
 import { Readable } from "node:stream";
 import { MAX_UPLOAD_BYTES } from "../config.js";
+import { sendFailure } from "../python-errors.js";
 import { FieldTooLong, UploadRefused, type DocumentsClient } from "./python-client.js";
 import { DocumentFieldsRequest, REFUSALS, type RefusalCode } from "./schemas.js";
 
 const BODY_CAP = MAX_UPLOAD_BYTES + 100_000; // the file and the multipart framing, like Python's UPLOAD_BODY_BYTES
 const PDF_START = new TextEncoder().encode("%PDF-");
-const NOT_AVAILABLE = { error: "The documents service is not available." };
+const NOT_AVAILABLE = "The documents service is not available.";
 
 // The refusals this API makes itself, before Python sees the file. The messages are the spec's "Refusals" (Python says the same).
 const OWN_MESSAGES = {
@@ -110,8 +111,7 @@ export function documentsRoutes(python: DocumentsClient): Router {
     try {
       res.json({ documents: await python.list() });
     } catch (error) {
-      console.error(error);
-      res.status(502).json(NOT_AVAILABLE);
+      sendFailure(res, error, NOT_AVAILABLE);
     }
   });
 
@@ -134,8 +134,7 @@ export function documentsRoutes(python: DocumentsClient): Router {
         res.status(400).json({ error: error.message });
         return;
       }
-      console.error(error);
-      res.status(502).json(NOT_AVAILABLE);
+      sendFailure(res, error, NOT_AVAILABLE);
     }
   });
 
@@ -163,8 +162,7 @@ export function documentsRoutes(python: DocumentsClient): Router {
         })
         .send(Buffer.from(file.bytes));
     } catch (error) {
-      console.error(error);
-      res.status(502).json(NOT_AVAILABLE);
+      sendFailure(res, error, NOT_AVAILABLE);
     }
   });
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchNote } from "../ask-notes/api";
+import { messageFor } from "../server-message";
 import { documentFileUrl, shortDate } from "../documents/api";
 import Failed from "./Failed";
 import { fetchHighlights, fetchSummary, type Highlights, type InjurySummary, type SummaryDocument, type SummaryNote } from "./api";
@@ -51,8 +52,8 @@ function NoteEntry({ note }: { note: SummaryNote }) {
         setText(found.text);
         setError("");
       })
-      .catch(() => {
-        if (mine === latest.current) setError("Could not load this note.");
+      .catch((failure: unknown) => {
+        if (mine === latest.current) setError(messageFor(failure, "Could not load this note."));
       });
   }
 

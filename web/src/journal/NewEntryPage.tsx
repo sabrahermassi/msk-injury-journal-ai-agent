@@ -3,6 +3,7 @@ import AddNote from "./AddNote";
 import Failed from "./Failed";
 import NoteList from "./NoteList";
 import { fetchNotes, type JournalNote } from "./api";
+import { messageFor } from "../server-message";
 import "./JournalPage.css";
 
 // Project 4.1: New entry. Write a note, check its fields, and see the latest notes below (a few at a time).
@@ -21,8 +22,8 @@ export default function NewEntryPage() {
         setRecent(found);
         setError("");
       })
-      .catch(() => {
-        if (current) setError("Could not load your latest notes. Are all 3 services running?");
+      .catch((failure: unknown) => {
+        if (current) setError(messageFor(failure, "Could not load your latest notes. Are all 3 services running?"));
       });
     return () => {
       current = false;

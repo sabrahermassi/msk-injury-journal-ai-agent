@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { DOC_TYPE_LABELS, documentFileUrl, fixDocumentFields, FixRefused, shortDate, type DocType, type SavedDocument } from "./api";
+import { messageFor } from "../server-message";
 
 // One saved document: what was read from it, a link that opens the PDF, and the 8 fields to fix.
 // A wrong field otherwise ends up silently in the Journal's filters, like a note's fields.
@@ -24,7 +25,7 @@ export default function DocumentCard({ document, onChanged }: { document: SavedD
         setForm(toForm(fixed));
         setEditing(false);
       })
-      .catch((failure: unknown) => setError(failure instanceof FixRefused ? failure.message : "Saving the fixes failed. Are all 3 services running?"))
+      .catch((failure: unknown) => setError(failure instanceof FixRefused ? failure.message : messageFor(failure, "Saving the fixes failed. Are all 3 services running?")))
       .finally(() => setSaving(false));
   }
 

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { sendFailure } from "../python-errors.js";
 import { HighlightsRequest, JournalRequest, SummaryQuery } from "./schemas.js";
 import type { JournalClient } from "./python-client.js";
 
@@ -11,8 +12,7 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.bodyParts());
     } catch (error) {
-      console.error(error);
-      res.status(502).json({ error: "The journal service is not available." });
+      sendFailure(res, error, "The journal service is not available.");
     }
   });
 
@@ -20,8 +20,7 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.timeline());
     } catch (error) {
-      console.error(error);
-      res.status(502).json({ error: "The journal service is not available." });
+      sendFailure(res, error, "The journal service is not available.");
     }
   });
 
@@ -34,8 +33,7 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.summary(parsed.data));
     } catch (error) {
-      console.error(error);
-      res.status(502).json({ error: "The journal service is not available." });
+      sendFailure(res, error, "The journal service is not available.");
     }
   });
 
@@ -48,8 +46,7 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.highlights(parsed.data));
     } catch (error) {
-      console.error(error);
-      res.status(502).json({ error: "The highlights could not be made right now. Try again." });
+      sendFailure(res, error, "The highlights could not be made right now. Try again.");
     }
   });
 
@@ -62,8 +59,7 @@ export function journalRoutes(python: JournalClient): Router {
     try {
       res.json(await python.notes(parsed.data));
     } catch (error) {
-      console.error(error);
-      res.status(502).json({ error: "The journal service is not available." });
+      sendFailure(res, error, "The journal service is not available.");
     }
   });
 

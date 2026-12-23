@@ -13,12 +13,15 @@ import re
 import time
 from collections.abc import Callable
 
+import psycopg
+
 from app.agent import facts
 from app.ask_notes.input_check import MEDICAL, emergency_level
 from app.agent.agent import AgentResult, PausedRun, PendingWrite, run_agent, still_waiting, without_ids
 from app.agent.memory import CANCELLED, Memory, for_memory
 from app.agent.writes import WriteResult, confirm_write
 from app.core.env import require_env
+from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -154,6 +157,11 @@ def chat_loop(read: Read, ask_fn: Ask, confirm: Confirm, resume_fn: Resume = res
             result, answer = chat_once(question, memory, ask_fn, read, confirm, paused, resume_fn)
         except ModelUnavailableError as error:  # keep the chat, its memory and any open question: retry works
             print(f"Agent: {error}")
+            continue
+        except psycopg.OperationalError as error:
+            if not is_database_down(error):
+                raise
+            print(f"Agent: {DATABASE_DOWN}")
             continue
         paused = result.paused
         used = [step.tool for step in result.steps]

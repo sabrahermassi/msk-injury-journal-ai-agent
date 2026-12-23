@@ -1,4 +1,5 @@
 import { HIGHLIGHTS_TIMEOUT_MS } from "../config.js";
+import { failed } from "../python-errors.js";
 import {
   BodyParts,
   Highlights,
@@ -25,9 +26,7 @@ export interface JournalClient {
 
 async function callPython(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(`${PYTHON_URL}${path}`, init);
-  if (!response.ok) {
-    throw new Error(`Python service answered ${response.status} on ${path}`);
-  }
+  if (!response.ok) return failed(response, path);
   return response.json();
 }
 

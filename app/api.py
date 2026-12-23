@@ -1,6 +1,8 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -12,11 +14,14 @@ from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
 from app.core.allowed_callers import AllowedCallersOnly
+from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import BodySizeLimit
 from app.core.redact import install_log_redaction
 from app.journal.router import router as journal_router
 from app.semantic_search.router import router as semantic_search_router
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -42,12 +47,25 @@ app.include_router(agent_router)
 app.include_router(journal_router)
 
 
-@app.exception_handler(ModelUnavailableError)
-def model_unavailable(request: Request, error: ModelUnavailableError) -> JSONResponse:
-    """Any endpoint: when Ollama is down or too slow, answer 503 with a clear message, not a 500.
-
-    Keeps the X-Request-ID header the endpoint set, so a failed request can be traced to its log row.
-    """
+def unavailable(request: Request, message: str) -> JSONResponse:
+    """A 503 with a clear message. Keeps the X-Request-ID header the endpoint set, so a failed request can be
+    traced to its log row."""
     request_id = getattr(request.state, "request_id", None)
     headers = {"X-Request-ID": request_id} if request_id else None
-    return JSONResponse(status_code=503, content={"detail": str(error)}, headers=headers)
+    return JSONResponse(status_code=503, content={"detail": message}, headers=headers)
+
+
+@app.exception_handler(ModelUnavailableError)
+def model_unavailable(request: Request, error: ModelUnavailableError) -> JSONResponse:
+    """Any endpoint: when Ollama is down or too slow, answer 503 with a clear message, not a 500."""
+    return unavailable(request, str(error))
+
+
+@app.exception_handler(psycopg.OperationalError)
+def database_unavailable(request: Request, error: psycopg.OperationalError) -> JSONResponse:
+    """Any endpoint: when Postgres can't be reached, answer 503 with a clear message. A slow query or a lock
+    wait is the same class of error with the database up: it stays a 500."""
+    if not is_database_down(error):
+        raise error
+    logger.warning("database unavailable (%s)", type(error).__name__)  # the type only: the text can hold connection details
+    return unavailable(request, DATABASE_DOWN)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Failed from "../journal/Failed";
 import DocumentCard from "./DocumentCard";
 import { fetchDocuments, uploadDocument, UploadFailed, type SavedDocument, type UploadResult } from "./api";
+import { messageFor } from "../server-message";
 import "./UploadPage.css";
 
 type Status = "waiting" | "reading" | "saved" | "already" | "refused" | "unsure";
@@ -52,8 +53,8 @@ export default function UploadPage({ visit }: { visit: number }) {
         setDocuments(found);
         setError("");
       })
-      .catch(() => {
-        if (current) setError("Could not load your documents. Are all 3 services running?");
+      .catch((failure: unknown) => {
+        if (current) setError(messageFor(failure, "Could not load your documents. Are all 3 services running?"));
       });
     return () => {
       current = false;

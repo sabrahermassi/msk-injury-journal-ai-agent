@@ -1,5 +1,7 @@
 // Project 4.1: the shapes the TS API sends back, and the two calls the Journal page makes.
 
+import { failure } from "../server-message";
+
 export type JournalNote = {
   id: number;
   text: string;
@@ -18,7 +20,7 @@ export type JournalFilters = {
 
 export async function fetchBodyParts(): Promise<string[]> {
   const response = await fetch("/api/journal/body-parts");
-  if (!response.ok) throw new Error("Could not load body parts");
+  if (!response.ok) throw await failure(response, "Could not load body parts");
   return response.json();
 }
 
@@ -29,7 +31,7 @@ export async function fetchNotes(query: string, filters: JournalFilters): Promis
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(query ? { query, filters } : { filters }),
   });
-  if (!response.ok) throw new Error("Loading the notes failed");
+  if (!response.ok) throw await failure(response, "Loading the notes failed");
   return response.json();
 }
 
@@ -42,7 +44,7 @@ export async function saveNote(text: string): Promise<SavedNote> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
   });
-  if (!response.ok) throw new Error("Saving the note failed");
+  if (!response.ok) throw await failure(response, "Saving the note failed");
   return response.json();
 }
 
@@ -55,7 +57,7 @@ export async function fixFields(id: number, fields: NoteFields): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(fields),
   });
-  if (!response.ok) throw new Error("Saving the fixes failed");
+  if (!response.ok) throw await failure(response, "Saving the fixes failed");
 }
 
 // One note on the injury timeline: IDs and fields only.
@@ -63,7 +65,7 @@ export type TimelinePoint = { note_id: number; note_date: string; body_part: str
 
 export async function fetchTimeline(): Promise<TimelinePoint[]> {
   const response = await fetch("/api/journal/timeline");
-  if (!response.ok) throw new Error("Could not load the timeline");
+  if (!response.ok) throw await failure(response, "Could not load the timeline");
   return response.json();
 }
 
@@ -116,7 +118,7 @@ export async function fetchSummary(dateFrom: string, dateTo: string): Promise<In
   if (dateFrom) params.set("date_from", dateFrom);
   if (dateTo) params.set("date_to", dateTo);
   const response = await fetch(`/api/journal/summary?${params}`);
-  if (!response.ok) throw new Error("Loading the summary failed");
+  if (!response.ok) throw await failure(response, "Loading the summary failed");
   return (await response.json()).injuries;
 }
 
@@ -137,6 +139,6 @@ export async function fetchHighlights(bodyPart: string | null, dateFrom: string,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ body_part: bodyPart, ...(dateFrom && { date_from: dateFrom }), ...(dateTo && { date_to: dateTo }) }),
   });
-  if (!response.ok) throw new Error("The highlights could not be made right now. Try again.");
+  if (!response.ok) throw await failure(response, "The highlights could not be made right now. Try again.");
   return response.json();
 }

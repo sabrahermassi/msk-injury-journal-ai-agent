@@ -57,6 +57,7 @@ from app.ask_notes.input_check import (
 )
 from app.ask_notes.router import reject_nul
 from app.core import llm, query_log
+from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import StrictRequest
 
@@ -277,7 +278,7 @@ async def agent_stream(request: AgentRequest) -> StreamingResponse:
         except Exception as error:
             trace.outcome = query_log.failure_outcome(error)
             logger.warning("agent run failed (%s), request %s", type(error).__name__, trace.request_id)
-            last = {"type": "error", "message": FAILED}
+            last = {"type": "error", "message": DATABASE_DOWN if is_database_down(error) else FAILED}
         # Saved before the last event, so the row exists once the page has its answer. A database write:
         # kept off the event loop. Never raises.
         await run_in_threadpool(query_log.finish, trace)
