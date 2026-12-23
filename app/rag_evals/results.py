@@ -4,6 +4,7 @@ Kept apart from compare.py so the comparison UI can run online with just streaml
 """
 
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -32,6 +33,7 @@ class Results(BaseModel):
     k: int
     filters: bool
     modes: dict[str, ModeResult]
+    made_with: dict[str, Any] | None = None  # app/core/run_record.py; None in results saved before it existed
 
 
 def load_results(path: Path) -> Results:
