@@ -98,7 +98,7 @@ def test_a_wrong_date_from_the_model_is_replaced_by_the_notes_own(
 
 
 def test_post_notes_endpoint(calls: dict[str, int]) -> None:
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://localhost")
     text = long_note()
     first = client.post("/notes", json={"text": text})
     assert first.status_code == 200
@@ -113,7 +113,7 @@ def test_post_notes_endpoint(calls: dict[str, int]) -> None:
 
 @pytest.mark.parametrize("body", [{"text": ""}, {"text": "   \n  "}, {"text": "x" * 20_001}, {"text": "knee\x00pain"}, {}])
 def test_post_notes_rejects_bad_input(body: dict[str, str]) -> None:
-    assert TestClient(app).post("/notes", json=body).status_code == 422
+    assert TestClient(app, base_url="http://localhost").post("/notes", json=body).status_code == 422
 
 
 # --- Project 4.1: the Journal corrects the extracted fields ---

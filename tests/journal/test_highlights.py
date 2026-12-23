@@ -18,7 +18,7 @@ from app.journal import highlights as module
 from app.journal import router
 from app.journal.highlights import Highlights, build_messages, check, highlights, parse, read_notes
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 TEXTS = {
     1: "Knee sore after the run. I iced it for 20 minutes. Could not go down the stairs.",

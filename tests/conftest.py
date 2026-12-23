@@ -58,6 +58,14 @@ def guard_off(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def default_callers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test: the default allowed Host names and Origins, even if your shell sets others, so the test clients
+    on http://localhost are served. Tests of the settings (tests/core/test_allowed_callers.py) set their own."""
+    monkeypatch.delenv("ALLOWED_HOSTS", raising=False)
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def exact_path_off(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test: the exact path (a named doctor or date narrows the PDFs by SQL) does not open a database connection, so a
     test that fakes the search needs no Postgres. Tests of the exact path itself call app.ask_notes.exact_path directly."""

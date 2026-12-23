@@ -33,7 +33,7 @@ from app.agent.writes import STILL_RUNNING, WriteResult
 from app.core import llm, query_log
 from app.core.model_call import ModelUnavailableError
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 NOTE = PendingWrite("addNote", {"text": "My knee hurts."}, str(uuid.uuid4()))
 
 

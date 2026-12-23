@@ -37,7 +37,7 @@ FAKE_PDFS = Path(__file__).parents[2] / "eval" / "redesign" / "documents"
 MODEL = "nomic-embed-text"
 FIELDS = DocumentFields(doc_date="2024-03-12", doctor="Dr. Priya Venn", clinic="St. Aldwin", diagnosis="Suspected medial meniscus strain.",
                         medications=None, follow_ups=None, body_part="left knee", doc_type="report")
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 def pdf(name: str = "01-knee-consultation.pdf") -> bytes:
