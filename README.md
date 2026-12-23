@@ -150,7 +150,7 @@ web/src/    React app (Vite, port 5173): one folder per project
 tests/  eval/  data/  docs/   one folder per project, same names
 ```
 
-Rule: shared code lives in `app/core/`. A later project may reuse an earlier project's code (Project 3 measures Project 2's retrieval); an earlier project never imports a later one. One exception since Project 4.1: `app/ask_notes/best_search.py` imports Project 3's retrievers, because Project 3's search won and askNotes uses it.
+Rule: shared code lives in `app/core/`. A later project may reuse an earlier project's code (Project 3 measures Project 2's retrieval); an earlier project never imports a later one. The few exceptions are listed in [CLAUDE.md](CLAUDE.md), under "Layout", and `tests/test_import_rule.py` checks them.
 
 ## Run the whole app
 

@@ -19,7 +19,8 @@ from app.core.db import connect
 from app.core.env import require_env
 from app.rag_evals.golden import GoldenCase, load_golden, load_notes
 from app.rag_evals.metrics import CaseScore, Summary, score_case, summarize
-from app.rag_evals.retrievers import EVAL_USER, MODES, Retriever, make_retriever
+from app.rag_evals.retriever import Retriever
+from app.rag_evals.retrievers import EVAL_USER, MODES, make_retriever
 
 
 @dataclass(frozen=True)

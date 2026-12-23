@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from app.ask_notes.retrieve import RetrievedChunk
 from app.rag_evals.rerank import CANDIDATES
-from app.rag_evals.retrievers import Retriever
+from app.rag_evals.retriever import Retriever
 from app.semantic_search.search import SearchFilters
 
 # short name used in the mode (weighted-0.7+minilm) -> Hugging Face model id

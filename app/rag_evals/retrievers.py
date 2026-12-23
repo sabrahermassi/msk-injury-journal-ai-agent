@@ -4,21 +4,20 @@ The strategy pattern: every retriever has a `name` and a `search` method with th
 The harness only knows that interface; adding a search method never changes the harness.
 """
 
-from typing import Protocol
-
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.rag_evals.bm25 import BM25Retriever
+from app.rag_evals.cross_encoder import CrossEncoderRetriever
+from app.rag_evals.fusion import HybridRetriever, WeightedRetriever
+from app.rag_evals.rerank import RerankRetriever
+from app.rag_evals.retriever import Retriever
+from app.rag_evals.rewrite import (
+    HydeRetriever,
+    MultiQueryRetriever,
+    RewriteRetriever,
+)
 from app.semantic_search.search import SearchFilters
 
 EVAL_USER = "eval"  # the test notes are saved under this user, apart from your real notes
-
-
-class Retriever(Protocol):
-    name: str
-
-    def search(self, question: str, top_k: int, filters: SearchFilters | None = None) -> list[RetrievedChunk]:
-        """The top_k chunks for the question, best first."""
-        ...
 
 
 class VectorRetriever:
@@ -49,16 +48,6 @@ def make_retriever(mode: str, embed_model: str, user_id: str = EVAL_USER, docume
         return BM25Retriever(embed_model, user_id, documents)
     if mode == "vector":
         return VectorRetriever(embed_model, user_id, documents)
-    # Imported here, because these modules import Retriever from this file.
-    from app.rag_evals.cross_encoder import CrossEncoderRetriever
-    from app.rag_evals.fusion import HybridRetriever, WeightedRetriever
-    from app.rag_evals.rerank import RerankRetriever
-    from app.rag_evals.rewrite import (
-        HydeRetriever,
-        MultiQueryRetriever,
-        RewriteRetriever,
-    )
-
     bm25, vector = BM25Retriever(embed_model, user_id, documents), VectorRetriever(embed_model, user_id, documents)
     if mode == "hybrid":
         return HybridRetriever([bm25, vector])

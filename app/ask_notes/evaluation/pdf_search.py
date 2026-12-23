@@ -41,7 +41,8 @@ from app.core.database_guard import require_eval_database
 from app.core.db import connect
 from app.core.embed import embed_documents
 from app.rag_evals.metrics import summarize
-from app.rag_evals.retrievers import Retriever, make_retriever
+from app.rag_evals.retriever import Retriever
+from app.rag_evals.retrievers import make_retriever
 from app.semantic_search.search import SearchFilters
 
 MODEL = "nomic-embed-text"
