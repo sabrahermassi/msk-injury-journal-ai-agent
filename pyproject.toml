@@ -5,7 +5,9 @@ description = "Search injury notes by meaning: LLM extraction, embeddings and se
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anyio>=4.16.0",
     "fastapi[standard]>=0.164.0",
+    "httpx>=0.28.1",
     "matplotlib>=3.11.2",
     "mcp>=2.3",
     "ollama>=0.6.3",
@@ -15,6 +17,7 @@ dependencies = [
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.3",
     "sentence-transformers>=6.3.0",
+    "starlette>=1.10.0",
     "streamlit>=1.68.0",
     "torch>=2.15.0",  # already installed by sentence-transformers; listed so the source below applies
 ]
