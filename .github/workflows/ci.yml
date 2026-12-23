@@ -9,6 +9,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15  # a hang fails after 15 minutes, not GitHub's default of 6 hours
+    permissions:
+      contents: read
     # A real Postgres + pgvector for the database tests, like docker compose locally.
     services:
       db:
@@ -28,11 +30,12 @@ jobs:
       DATABASE_URL: postgresql://injury:injury@localhost:5432/injury_test
       READER_DATABASE_URL: postgresql://injury_reader_test:reader-ci@localhost:5432/injury_test  # step 9, made by setup_db
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: uv sync
-      - run: uv run pytest -q -rs  # -rs lists the skipped tests
-      - run: uv run mypy app tests
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+      # --locked: only the versions in uv.lock. --no-build: never run a package's own build code.
+      - run: uv sync --locked --no-build
+      - run: uv run --locked --no-build pytest -q -rs  # -rs lists the skipped tests
+      - run: uv run --locked --no-build mypy app tests
 
   # The TS API and the web app. No database and no model: the tests use fakes.
   node:
@@ -45,13 +48,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 26
-      - run: npm ci
+      # --ignore-scripts: a package can't run its own code during the install.
+      - run: npm ci --ignore-scripts
         working-directory: api
       - run: npm test
         working-directory: api
       - run: npm run typecheck
         working-directory: api
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         working-directory: web
       - run: npm run lint
         working-directory: web
@@ -66,7 +70,7 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           fetch-depth: 0  # gitleaks reads the commits, not only the files
       # Pinned to a commit, not a tag: this action reads the whole repository. It is v2.3.9.
@@ -74,7 +78,7 @@ jobs:
       - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
       # Python: every pinned package in uv.lock, checked against known advisories. uvx runs pip-audit in its own
       # environment, so it is not a dependency of the project.
       - run: uv export --frozen --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
