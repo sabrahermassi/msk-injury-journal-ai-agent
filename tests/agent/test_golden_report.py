@@ -128,6 +128,7 @@ def test_compare_flags_a_rate_that_got_worse_and_an_unconfirmed_write(tmp_path: 
     ("question set", {"question_files": {"eval/agent/golden.json": "a" * 63 + "b"}}),  # only the last character differs
     ("models", {"models": {"LLM_MODEL": "qwen2.5:7b"}}),
     ("model digests", {"model_digests": {"qwen2.5:3b": "999"}}),
+    ("router", {"agent_router": "agent"}),
     ("hardware", {"hardware": "Other, x86, 4 cpus"}),
 ])
 def test_compare_warns_about_each_part_of_the_setup_that_differs(tmp_path: Path, label: str, change: dict[str, Any]) -> None:
@@ -157,7 +158,7 @@ def test_compare_with_the_same_setup_only_shows_the_commits(tmp_path: Path) -> N
     assert "Warning" not in text and "Not recorded" not in text
 
 
-@pytest.mark.parametrize("missing", [{"question_files": None}, {"model_digests": {"qwen2.5:3b": None}}, {"hardware": None}])
+@pytest.mark.parametrize("missing", [{"question_files": None}, {"model_digests": {"qwen2.5:3b": None}}, {"agent_router": None}, {"hardware": None}])
 def test_compare_never_takes_a_missing_field_as_the_same(tmp_path: Path, missing: dict[str, Any]) -> None:
     old = run_file(tmp_path, "old.json", **missing)
     for text in (report.compare([old], [run_file(tmp_path, "new.json")]), report.compare([old], [old])):

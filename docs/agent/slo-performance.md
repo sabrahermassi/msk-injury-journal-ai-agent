@@ -104,7 +104,7 @@ Also recorded, with no target: retrieval and generation time, only for the quest
 - **Cause of each failure:** every failed case gets one cause in the results file: model, prompt, search, or data (the question or the notes are ambiguous). The cause says where to fix it.
 - **Setup recorded with every run:** hardware, model names with their Ollama digest (`ollama list` shows it, so a model that changed under the same name shows up), settings (`AGENT_ROUTER`, `GUARD_MODEL`), the git commit, whether the code had uncommitted changes, and the SHA-256 of the question file. It is recorded before the first question.
   The other evals that `CLAUDE.md` requires (injection, retrieval, PDF golden run, highlights) save the same under `made_with`, without the hardware (`app/core/run_record.py`). MiniLM does not run in Ollama, so its version is "not recorded".
-- **Before and after:** the comparison (`golden_report --before`) shows both commits, and warns when the questions asked, the question set, the models, their digests or the hardware differ. A field an old file lacks is shown as "not recorded", never as "the same".
+- **Before and after:** the comparison (`golden_report --before`) shows both commits, and warns when the questions asked, the question set, the models, their digests, the router or the hardware differ. A field an old file lacks is shown as "not recorded", never as "the same".
 
 ## Where each target comes from
 

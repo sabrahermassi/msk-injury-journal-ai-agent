@@ -270,7 +270,7 @@ def calls_per_question(run: dict[str, Any]) -> float:
 
 # (label, key in the setup): what must be the same before and after, or the change is not the only thing measured
 SAME_SETUP = (("question set", "question_files"), ("models", "models"), ("model digests", "model_digests"),
-              ("hardware", "hardware"))
+              ("router", "agent_router"), ("hardware", "hardware"))
 NOT_RECORDED = "not recorded"
 
 
