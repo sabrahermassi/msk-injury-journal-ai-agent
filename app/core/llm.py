@@ -23,18 +23,20 @@ def log_if_empty(content: str, calls: object, written: int | None) -> None:
 
 def chat(messages: list[dict[str, str]], model: str | None = None, max_tokens: int | None = None) -> str:
     """One JSON answer. max_tokens stops a model that never closes its answer (a list it keeps adding to); None means no limit."""
+    model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
     options: dict[str, Any] = {"temperature": 0}
     if max_tokens is not None:
         options["num_predict"] = max_tokens
     response = model_call.call_model(
         lambda: client.chat(
-            model=model or require_env("LLM_MODEL"),
+            model=model,
             messages=messages,
             format="json",
             options=options,
         ),
         "language",
+        model,
     )
     query_log.add_tokens(response.prompt_eval_count, response.eval_count)
     return response.message.content or ""
@@ -48,15 +50,17 @@ def chat_with_tools(
     No format="json" here: it forces a JSON text reply, which stops the model from calling tools.
     tools=None means the model can only answer in text.
     """
+    model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
     response = model_call.call_model(
         lambda: client.chat(
-            model=model or require_env("LLM_MODEL"),
+            model=model,
             messages=messages,
             tools=tools,
             options={"temperature": 0},
         ),
         "language",
+        model,
     )
     query_log.add_tokens(response.prompt_eval_count, response.eval_count)
     log_if_empty(response.message.content or "", response.message.tool_calls, response.eval_count)
@@ -95,11 +99,12 @@ def chat_with_tools_stream(
     so ModelUnavailableError is raised instead of returning it.
     """
     ends_at = None if time_left is None else now() + time_left
+    model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
 
     def start() -> tuple[ChatResponse | None, Iterator[ChatResponse]]:
         stream = client.chat(
-            model=model or require_env("LLM_MODEL"),
+            model=model,
             messages=messages,
             tools=tools,
             options={"temperature": 0},
@@ -107,7 +112,7 @@ def chat_with_tools_stream(
         )
         return next(stream, None), stream  # next() makes the connection now, inside the retry
 
-    first, stream = model_call.call_model(start, "language")
+    first, stream = model_call.call_model(start, "language", model)
     parts: queue.Queue[ChatResponse | Exception | None] = queue.Queue()  # None: the stream ended
     stop = threading.Event()  # set when this function gave up: the worker stops reading
 
@@ -171,11 +176,12 @@ def chat_stream(messages: list[dict[str, str]], model: str | None = None) -> Gen
     Connecting (up to the first piece) gets the timeout and one retry. If the caller stops reading,
     closing this generator closes the HTTP stream, so Ollama stops generating.
     """
+    model = model or require_env("LLM_MODEL")
     client = Client(host=require_env("OLLAMA_URL"), timeout=model_call.TIMEOUT_SECONDS)
 
     def start() -> tuple[ChatResponse | None, Iterator[ChatResponse]]:
         stream = client.chat(
-            model=model or require_env("LLM_MODEL"),
+            model=model,
             messages=messages,
             format="json",
             options={"temperature": 0},
@@ -183,7 +189,7 @@ def chat_stream(messages: list[dict[str, str]], model: str | None = None) -> Gen
         )
         return next(stream, None), stream  # next() makes the connection now, inside the retry
 
-    first, stream = model_call.call_model(start, "language")
+    first, stream = model_call.call_model(start, "language", model)
     try:
         for part in itertools.chain([first] if first is not None else [], stream):
             if part.done:  # the last piece carries the token counts

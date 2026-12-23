@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.ask_notes.retrieve import RetrievedChunk
 from app.core.llm import chat
 from app.rag_evals.fusion import rrf
-from app.rag_evals.retrievers import Retriever
+from app.rag_evals.retriever import Retriever
 from app.semantic_search.search import SearchFilters
 
 logger = logging.getLogger(__name__)

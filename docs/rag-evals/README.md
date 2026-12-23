@@ -11,7 +11,7 @@ The numbers behind the chart, and every step's numbers, are in [results.md](resu
 ## Main files
 
 - `app/rag_evals/harness.py` and `compare.py`: run the golden set through one or more search modes and print the scores.
-- `app/rag_evals/retrievers.py`: every search mode behind one `Retriever` interface (`search(question, top_k, filters)`), so the harness never changes when a mode is added.
+- `app/rag_evals/retrievers.py`: every search mode behind one `Retriever` interface (`search(question, top_k, filters)`, in `retriever.py`), so the harness never changes when a mode is added.
 - `app/rag_evals/fusion.py`, `bm25.py`, `cross_encoder.py`: the parts of the chosen search. The app uses them through `app/ask_notes/best_search.py`.
 - `app/rag_evals/judge.py`: the LLM judge. `ui.py`: the comparison page. `chart.py`: the results chart.
 - `eval/rag_evals/golden.json`: the 80 golden questions. `eval/rag_evals/results/`: the saved runs (ids and numbers only).

@@ -120,7 +120,7 @@ class BM25Retriever:
 
     def search(self, question: str, top_k: int, filters: SearchFilters | None = None) -> list[RetrievedChunk]:
         params = filter_params(filters, self.user_id, self.embed_model, self.documents)
-        with connect(with_vectors=False) as conn:
+        with connect(with_vectors=False, read_limits=True) as conn:
             question_terms = [row[0] for row in conn.execute(QUESTION_TERMS, (question,)).fetchall()]
             rows = conn.execute(CHUNK_TERMS, params).fetchall()
 

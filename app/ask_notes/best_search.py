@@ -15,7 +15,8 @@ from functools import lru_cache
 
 from app.ask_notes.retrieve import RetrievedChunk
 from app.rag_evals.cross_encoder import MODELS, load_scorer
-from app.rag_evals.retrievers import Retriever, make_retriever
+from app.rag_evals.retriever import Retriever
+from app.rag_evals.retrievers import make_retriever
 from app.semantic_search.search import SearchFilters
 
 logger = logging.getLogger(__name__)

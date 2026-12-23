@@ -10,7 +10,7 @@ first in only one. A chunk missing from a list gets nothing from it.
 """
 
 from app.ask_notes.retrieve import RetrievedChunk
-from app.rag_evals.retrievers import Retriever
+from app.rag_evals.retriever import Retriever
 from app.semantic_search.search import SearchFilters
 
 RRF_K = 60

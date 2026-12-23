@@ -69,7 +69,7 @@ def claim(pending: PendingWrite, user_id: str, args_hash: str) -> str | None:
 
 def earlier_result(pending: PendingWrite, user_id: str, args_hash: str) -> WriteResult:
     """Another request owns the key: return what it stored, or say it is still running."""
-    with connect(with_vectors=False) as conn:
+    with connect(with_vectors=False, read_limits=True) as conn:
         row = conn.execute(
             "SELECT args_hash, status, result FROM write_requests WHERE user_id = %s AND idempotency_key = %s",
             (user_id, pending.key),

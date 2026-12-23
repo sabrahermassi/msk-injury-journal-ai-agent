@@ -70,6 +70,7 @@ from app.agent.memory import FACTS_HEADER
 from app.agent.tools import NOT_ANSWERED, ToolRegistry, UnknownToolError, collecting_citations, default_registry, keep_citations
 from app.core import llm, query_log
 from app.core.db import DATABASE_DOWN, is_database_down
+from app.core.model_call import ModelMissingError
 
 logger = logging.getLogger(__name__)
 
@@ -847,7 +848,8 @@ def run_agent(
 
     def run_tool(name: str, arguments: dict[str, Any]) -> tuple[str, StepStatus]:
         """Run one tool call, or give its earlier result. Errors and timeouts become results the model reads.
-        A database that can't be reached ends the run instead: the model can't fix it, the user can."""
+        A database that can't be reached, or a model that is not installed, ends the run instead: the model
+        can't fix it, the user can."""
         key = call_key(name, arguments)
         if key in earlier:
             return f"You already called {name} with these arguments. The result was: {earlier[key]}", "repeated"
@@ -856,7 +858,7 @@ def run_agent(
         except ToolTimeoutError:
             return f"The {name} tool timed out after {tool_timeout:g} seconds. No result.", "timed_out"
         except Exception as error:  # the model gets the error as the result; the loop goes on
-            if is_database_down(error):
+            if is_database_down(error) or isinstance(error, ModelMissingError):
                 raise
             logger.warning("tool %s returned an error to the model: %s", name, error_summary(error))
             return error_result(name, error), "error"
