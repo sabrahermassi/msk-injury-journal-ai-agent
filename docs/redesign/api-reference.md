@@ -131,7 +131,8 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid note.", "issues": [...]}` | The request fails the schema. |
-| `502` | `{"error": "Saving failed. Is the AI service running?"}` | Python failed, can't be reached, or Ollama is down. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached, or Ollama is down or too slow. |
+| `502` | `{"error": "Saving failed. Is the AI service running?"}` | Python failed or can't be reached. |
 
 ### `GET /api/notes/:id`
 
@@ -145,6 +146,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | --- | --- | --- |
 | `400` | `{"error": "Invalid note id."}` | The id is not a whole number of at least 1. |
 | `404` | `{"error": "Note not found."}` | No such note for this user. Another user's note also gives 404, not 403, so its existence is not revealed. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The notes service is not available."}` | Python failed or can't be reached. |
 
 ### `PUT /api/notes/:id/fields`
@@ -165,6 +167,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | --- | --- | --- |
 | `400` | `{"error": "Invalid note id or fields."}` | The id or the body fails the schema. |
 | `404` | `{"error": "Note not found."}` | No such note for this user. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The notes service is not available."}` | Python failed or can't be reached. |
 
 ### `POST /api/journal`
@@ -188,19 +191,20 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid filters.", "issues": [...]}` | The request fails the schema. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached, or Ollama is down or too slow (only when a text is typed). |
 | `502` | `{"error": "The journal service is not available."}` | Python failed or can't be reached, or its answer failed the schema. |
 
 ### `GET /api/journal/body-parts`
 
 **Success:** `200`, a list of strings: the body parts in this user's notes.
 
-**Errors:** `502`, `{"error": "The journal service is not available."}`.
+**Errors:** `503` with Python's message when the database can't be reached. `502`, `{"error": "The journal service is not available."}`, for any other failure.
 
 ### `GET /api/journal/timeline`
 
 **Success:** `200`, a list of points: `note_id`, `note_date` (`YYYY-MM-DD`), `body_part`, `severity` (1 to 10). Ids and fields only, never note text. Oldest first. Notes with no date, body part or severity are left out, and over the point limit only the newest are kept.
 
-**Errors:** `502`, `{"error": "The journal service is not available."}`.
+**Errors:** `503` with Python's message when the database can't be reached. `502`, `{"error": "The journal service is not available."}`, for any other failure.
 
 ### `GET /api/journal/summary`
 
@@ -211,6 +215,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid dates.", "issues": [...]}` | A bad date, or `date_from` after `date_to`. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The journal service is not available."}` | Python failed, or its answer failed the schema. |
 
 ### `POST /api/journal/summary/highlights`
@@ -224,7 +229,8 @@ This is the only journal route that calls a model. It makes one call, and a seco
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid injury or dates.", "issues": [...]}` | A missing `body_part`, a bad date, an unknown field, or `date_from` after `date_to`. |
-| `502` | `{"error": "The highlights could not be made right now. Try again."}` | Python failed, the model was unavailable or too slow, or Python's answer failed the schema. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached, or Ollama is down or too slow. |
+| `502` | `{"error": "The highlights could not be made right now. Try again."}` | Python failed, its answer failed the schema, or it took longer than the TS API's 90 s limit. |
 
 ## The AI service (what the TS API calls)
 
@@ -285,7 +291,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 
 - **Request:** none. One user and at most about 50 documents, so there are no filters and no paging.
 - **Success:** `200`, `{"documents": [...]}`, each a document as above. Newest `doc_date` first, documents with no date last, then newest upload first. The page opens the fix form from this list, so it needs no extra call.
-- **Errors:** `502` on the TS API, `{"error": "The documents service is not available."}`, when Python fails or can't be reached.
+- **Errors:** `503` with Python's message when the database can't be reached. `502` on the TS API, `{"error": "The documents service is not available."}`, when Python fails in another way or can't be reached.
 
 ### `PUT /api/documents/:id/fields` and `PUT /documents/{document_id}/fields`
 
@@ -299,6 +305,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 | --- | --- | --- |
 | `400` | `{"error": "Invalid document id or fields."}` | The id or the body fails the schema. |
 | `404` | `{"error": "Document not found."}` | No such document for this user. Another user's document also gives 404, not 403. |
+| `503` | `{"error": "..."}`, Python's message | The database can't be reached. |
 | `502` | `{"error": "The documents service is not available."}` | Python failed or can't be reached. |
 
 ### `GET /api/documents/:id/file` and `GET /documents/{document_id}/file`
@@ -306,7 +313,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 - **What "open a page" means:** the page has no saved text of its own (the data model keeps the chunks, the page number and the section title, not the page text). So the route returns the saved PDF, and the web page opens it at the cited page with `#page=N` after the URL, which the browser's PDF viewer understands. No page is rendered on the server, so no library is needed.
 - **Request:** `id` in the path, a whole number of at least 1.
 - **Success:** `200`, the file bytes, `Content-Type: application/pdf`, `Content-Disposition: inline; filename="document-<id>.pdf"` (never the original file name), and `X-Content-Type-Options: nosniff`. The file is only ever served as `application/pdf`, to be opened by the browser's own PDF viewer, which runs a PDF's scripts in its own sandbox. A `Content-Security-Policy: sandbox` header is not set, because it can stop some browsers' viewers from opening a PDF at all (not tested yet): the Medical PDFs step tests it in the browsers the owner uses, and if it works it is added; if not, the file is served as a download and the `#page=N` jump is lost.
-- **Errors:** `400` `{"error": "Invalid document id."}`. `404` `{"error": "Document not found."}` when there is no such document for this user, and `{"error": "The file is missing. Upload it again."}` when the row exists but the file does not (the next upload of the same file writes it again). `502` as above.
+- **Errors:** `400` `{"error": "Invalid document id."}`. `404` `{"error": "Document not found."}` when there is no such document for this user, and `{"error": "The file is missing. Upload it again."}` when the row exists but the file does not (the next upload of the same file writes it again). `503` and `502` as above.
 - **The path never comes from the request:** the file is found from the `documents` row, never from a name or path the client sends.
 
 ### Citations from a PDF (changes the `done` event's `citations`)
