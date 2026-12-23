@@ -40,7 +40,7 @@ def ingest_note(text: str, embed_model: str, user_id: str) -> IngestResult:
     note_hash = content_hash(text)
 
     # 1. Already saved with its chunks? Then skip the slow model calls entirely.
-    with connect() as conn:
+    with connect(read_limits=True) as conn:
         row = conn.execute(
             "SELECT n.id, count(c.id) FROM notes n LEFT JOIN chunks c ON c.note_id = n.id AND c.embed_model = %s"
             " WHERE n.user_id = %s AND n.content_hash = %s GROUP BY n.id",
@@ -95,7 +95,7 @@ class Note(BaseModel):
 
 def get_note(note_id: int, user_id: str) -> Note | None:
     """One saved note of this user, for showing a citation in its full note. None if it isn't theirs."""
-    with connect() as conn:
+    with connect(read_limits=True) as conn:
         row = conn.execute(
             "SELECT id, text, body_part, severity, note_date FROM notes WHERE id = %s AND user_id = %s",
             (note_id, user_id),

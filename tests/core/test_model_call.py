@@ -41,27 +41,27 @@ class FakeCall:
 
 def test_works_first_time_without_retry(no_pause: list[float]) -> None:
     call = FakeCall()
-    assert call_model(call, "language") == "ok"
+    assert call_model(call, "language", "a-model") == "ok"
     assert call.count == 1 and no_pause == []
 
 
 def test_one_timeout_then_success_retries_after_a_pause(no_pause: list[float]) -> None:
     call = FakeCall(httpx.ReadTimeout("slow"))
-    assert call_model(call, "language") == "ok"
+    assert call_model(call, "language", "a-model") == "ok"
     assert call.count == 2 and no_pause == [model_call.RETRY_PAUSE_SECONDS]
 
 
 def test_down_twice_gives_a_clear_error() -> None:
     call = FakeCall(ConnectionError("down"), ConnectionError("down"))
     with pytest.raises(ModelUnavailableError, match="embedding model is not responding"):
-        call_model(call, "embedding")
+        call_model(call, "embedding", "a-model")
     assert call.count == 2
 
 
 def test_our_own_mistake_is_not_retried() -> None:
-    call = FakeCall(ResponseError("model not found", 404))
+    call = FakeCall(ResponseError("invalid options", 400))
     with pytest.raises(ResponseError):
-        call_model(call, "language")
+        call_model(call, "language", "a-model")
     assert call.count == 1
 
 

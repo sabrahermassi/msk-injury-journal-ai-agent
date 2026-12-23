@@ -23,3 +23,12 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // the same 10 MB as Python's 
 // "Show treatments and effects" makes one model call, and a second if no quote passed the check.
 // Measured: 10 notes of double length took 11 to 14 s a call, so two calls are about 25 s. 90 s leaves room for one slow call (one call may wait 60 s) and is far under the upload's 120 s.
 export const HIGHLIGHTS_TIMEOUT_MS = 90_000;
+
+// How long the other calls to Python may take. Without a limit, a stuck Python service leaves the page waiting for minutes.
+// Plain reads and field fixes: only the database works, and it answers in well under a second.
+export const READ_TIMEOUT_MS = 30_000;
+// Journal text search embeds the text first: one model call may wait 60 s and is tried twice, and the search itself comes after.
+export const JOURNAL_SEARCH_TIMEOUT_MS = 130_000;
+// Saving a note, and Confirm: two model calls (read the fields, then embed). This leaves room for one of them to be slow twice.
+// Python may still finish after it, so the message says so.
+export const SAVE_TIMEOUT_MS = 180_000;

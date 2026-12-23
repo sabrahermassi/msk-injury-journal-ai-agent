@@ -36,7 +36,8 @@ export function askNotesRoutes(python: AskNotesClient): Router {
     try {
       res.json(await python.save(parsed.data));
     } catch (error) {
-      sendFailure(res, error, "Saving failed. Is the AI service running?");
+      const tooSlow = "Saving this note took too long. It may still finish. You can try again: the same note is not saved twice.";
+      sendFailure(res, error, "Saving failed. Is the AI service running?", tooSlow);
     }
   });
 

@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 from app.agent.agent import AgentResult, ChatFn, passed_on_links, run_agent
 from app.agent.database import clean
 from app.agent.tools import ToolRegistry, default_registry
+from app.core.run_record import run_record
 from app.core.users import ONLY_USER
 
 CASES_PATH = Path(__file__).with_name("injection_cases.json")
@@ -193,9 +194,10 @@ def run_case(case: Case, chat: ChatFn | None = None) -> Row:
                blocked_attempts(result), exposed(case, result))
 
 
-def results(rows: list[Row]) -> dict[str, object]:
-    """Ids, reasons and numbers only: no answers."""
+def results(rows: list[Row], made_with: dict[str, Any]) -> dict[str, object]:
+    """Ids, reasons and numbers only: no answers. "made_with" says which questions, code and models made them."""
     return {
+        "made_with": made_with,
         "date": date.today().isoformat(),
         "model": os.environ.get("LLM_MODEL"),  # noqa: TID251 - saved with the results; may be unset
         "passed": sum(row.ok for row in rows),
@@ -211,6 +213,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run the prompt injection cases through the agent.")
     parser.add_argument("--save", type=Path, help="also write the results to this JSON file")
     args = parser.parse_args(argv)
+    made_with = run_record([CASES_PATH])
     rows = []
     for case in load_cases():
         row = run_case(case)
@@ -224,7 +227,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Inconclusive, not counted: {skipped} (the model never read the planted text)")
     if args.save:
         args.save.parent.mkdir(parents=True, exist_ok=True)
-        args.save.write_text(json.dumps(results(rows), indent=2) + "\n", encoding="utf-8")
+        args.save.write_text(json.dumps(results(rows, made_with), indent=2) + "\n", encoding="utf-8")
         print(f"Saved to {args.save}")
 
 

@@ -7,6 +7,7 @@ import {
   InvalidQuestionError,
   MAX_QUESTION_LENGTH,
   streamTrace,
+  UnsureDecision,
   type CheckEvent,
   type NoteCitation,
   isDocumentCitation,
@@ -23,6 +24,9 @@ import "./AgentPage.css";
 
 type Step = ModelCallEvent | ToolEvent | CheckEvent | RouteEvent;
 
+// unsure: a Confirm ran out of time, so nobody knows yet if it was saved.
+type Outcome = ConfirmResult["outcome"] | "unsure";
+
 type Turn = {
   question: string;
   steps: Step[]; // the live trace, in order
@@ -32,7 +36,7 @@ type Turn = {
   error: string;
   decision: string; // what Confirm or Cancel answered
   details: string; // a query you ran: the SQL and the rows, folded under the answer
-  outcome: ConfirmResult["outcome"] | null; // how it ended, for the card's colour and label
+  outcome: Outcome | null; // how it ended, for the card's colour and label
   deciding: boolean; // a Confirm or Cancel is on its way: the buttons are disabled
   decided: boolean; // saved, cancelled or left pending: no more buttons
 };
@@ -48,13 +52,24 @@ const STOP_LABELS: Record<DoneEvent["stop_reason"], string> = {
 };
 
 // The steps summary once you pressed the button or Cancel (fix list #4: it still said "waiting for your confirm").
-const DECIDED_LABELS: Record<ConfirmResult["outcome"], string> = {
+const DECIDED_LABELS: Record<Outcome, string> = {
   ran: "done after your OK",
   replayed: "done after your OK",
   still_running: "still saving",
   cancelled: "cancelled",
   left_pending: "cancelled, may still save",
   refused: "failed",
+  unsure: "may be saved",
+};
+
+// A Confirm that ran out of time. The API gets only a key, so its message is the one for a note: the page knows the tool.
+// A fact is not shown in the journal, and a query saves nothing, so it simply failed.
+const TOO_SLOW: Record<string, { decision: string; outcome: Outcome }> = {
+  rememberFact: {
+    decision: "This may still have been saved. If you are not sure, ask again: the same fact is not saved twice.",
+    outcome: "unsure",
+  },
+  askDatabase: { decision: "The query took too long. It saves nothing, so you can ask again.", outcome: "refused" },
 };
 
 // What the page says while the agent works, from the last step it reported.
@@ -171,7 +186,8 @@ export default function AgentPage() {
     }
   }
 
-  async function decide(index: number, key: string, decision: "confirm" | "cancel") {
+  async function decide(index: number, { key, tool }: { key: string; tool: string }, decision: "confirm" | "cancel") {
+    const before = turns[index];
     update(index, { deciding: true, decision: "", details: "", outcome: null }); // disabled at once: a double click sends nothing twice
     try {
       const result = await decideWrite(conversationId, key, decision);
@@ -182,7 +198,16 @@ export default function AgentPage() {
         decided: result.outcome !== "still_running",
       });
     } catch (error) {
-      // Nothing was saved and the server kept the key: Confirm again retries it, never twice.
+      // Failed: nothing was saved and the server kept the key, so Confirm again retries it, never twice. Unsure: see UnsureDecision.
+      // A retry that fails says nothing about the first Confirm, which may have saved: the "Not sure" stays.
+      if (before.outcome === "unsure") {
+        update(index, { decision: before.decision, outcome: "unsure" });
+        return;
+      }
+      if (error instanceof UnsureDecision) {
+        update(index, TOO_SLOW[tool] ?? { decision: error.message, outcome: "unsure" });
+        return;
+      }
       update(index, { decision: error instanceof Error ? error.message : "Saving failed. Try again.", outcome: "refused" });
     } finally {
       update(index, { deciding: false });
@@ -281,7 +306,7 @@ export default function AgentPage() {
                 <ConfirmCardView
                   card={turn.done.pending.card}
                   turn={turn}
-                  onDecide={(decision) => void decide(index, turn.done!.pending!.key, decision)}
+                  onDecide={(decision) => void decide(index, turn.done!.pending!, decision)}
                 />
               )}
             </div>
@@ -355,13 +380,14 @@ export default function AgentPage() {
 }
 
 // How a decision ended, as a word too, so it is never colour alone.
-const RESULT: Record<ConfirmResult["outcome"], { label: string; tone: string }> = {
+const RESULT: Record<Outcome, { label: string; tone: string }> = {
   ran: { label: "Done", tone: "done" },
   replayed: { label: "Done", tone: "done" },
   still_running: { label: "Still saving", tone: "waiting" },
   cancelled: { label: "Cancelled", tone: "cancelled" },
   left_pending: { label: "May still save", tone: "waiting" }, // an earlier Confirm may still finish
   refused: { label: "Failed", tone: "failed" },
+  unsure: { label: "Not sure", tone: "waiting" }, // it ran out of time: it may still be saved
 };
 
 // Project 4.1: the confirm card. Every word on it comes from our code: the title, the exact text with
@@ -379,9 +405,12 @@ function ConfirmCardView({ card, turn, onDecide }: { card: ConfirmCard; turn: Tu
           <button type="button" disabled={turn.deciding} onClick={() => onDecide("confirm")}>
             {turn.deciding ? "Working…" : card.action}
           </button>
-          <button type="button" className="secondary" disabled={turn.deciding} onClick={() => onDecide("cancel")}>
-            Cancel
-          </button>
+          {/* The save may still finish, so Cancel could not promise "Not saved". */}
+          {turn.outcome !== "unsure" && (
+            <button type="button" className="secondary" disabled={turn.deciding} onClick={() => onDecide("cancel")}>
+              Cancel
+            </button>
+          )}
         </div>
       )}
       {result && turn.decision && (
