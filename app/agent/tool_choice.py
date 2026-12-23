@@ -1,11 +1,11 @@
 """The tool-choice test set: 41 questions, each labeled with the tools it needs.
 
-The 3 clarify cases (step 10) check askUser is used when the request is missing something.
-The 4 db cases (step 9) check askDatabase is used to count and rank.
-The 4 write cases (step 8) check the model proposes addNote or rememberFact only when asked.
+The 3 clarify cases check askUser is used when the request is missing something.
+The 4 db cases check askDatabase is used to count and rank.
+The 4 write cases check the model proposes addNote or rememberFact only when asked.
 A proposed write counts as a used tool; nothing is saved, the run stops at "needs_confirmation".
 
-Used three times in Project 4: here (step 4) to check the tools are chosen well, in the Trace UI
+Used three times in Project 4: here to check the tools are chosen well, in the Trace UI
 step for the baseline numbers, and in the Hybrid router step to compare against.
 
 A case is right when the agent used exactly the expected set of tools (order and repeats ignored)
@@ -19,11 +19,11 @@ hybrid.json are from before that rule, on other notes: don't compare a new run w
     uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid --save eval/agent/results/hybrid-eval-db.json \
         --compare eval/agent/results/baseline-eval-db.json
 
---hybrid (step 14) sends each case through the hybrid router first: a confident searchNotes or askNotes
+--hybrid sends each case through the hybrid router first: a confident searchNotes or askNotes
 match runs the tool directly with 0 model calls, everything else goes to the agent as before.
 --compare prints this run next to a saved one: right tools, seconds and model calls.
 
---save also writes the run to a JSON file (step 8, the baseline): ids, tools and numbers only, like
+--save also writes the run to a JSON file (the baseline): ids, tools and numbers only, like
 the printout, so later steps (the hybrid router) can be compared against it.
 """
 
@@ -40,7 +40,9 @@ from pydantic import BaseModel, TypeAdapter
 
 from app.agent.agent import AgentResult, run_agent
 from app.agent.hybrid import run_hybrid
+from app.agent.tools import default_registry
 from app.core.database_guard import require_eval_database
+from app.core.users import ONLY_USER
 
 CASES_PATH = Path(__file__).with_name("tool_choice_cases.json")
 
@@ -59,7 +61,7 @@ def tools_used(result: AgentResult) -> set[str]:
     """Every tool the model called, including a write it proposed and one refused for not being asked."""
     used = {step.tool for step in result.steps}
     if result.paused and not result.paused.by_code:
-        used.add("askUser")  # the model asked a clarifying question (step 10); a question our code asks is not its choice
+        used.add("askUser")  # the model asked a clarifying question; a question our code asks is not its choice
     return used | {result.pending.tool} if result.pending else used
 
 
@@ -82,18 +84,19 @@ class Row:
     seconds: float
     model_calls: int | None  # None when the run crashed: the count is unknown, not zero
     stop_reason: str
-    route: str = "agent"  # step 14: "searchNotes" or "askNotes" when the router answered without the agent
+    route: str = "agent"  # "searchNotes" or "askNotes" when the router answered without the agent
 
 
 def run_case(case: Case, hybrid: bool = False) -> Row:
     started = time.monotonic()
     route = "agent"
+    registry = default_registry(ONLY_USER)  # the synthetic notes are saved as this user (golden_run --load)
     try:
         if hybrid:
-            routed = run_hybrid(case.question)
+            routed = run_hybrid(case.question, None, registry)
             result, route = routed.result, routed.decision.route
         else:
-            result = run_agent(case.question)
+            result = run_agent(case.question, registry)
     except Exception as error:  # noqa: BLE001 - a crashed run counts as a wrong choice, and the eval goes on
         return Row(case, {f"error: {type(error).__name__}"}, False, time.monotonic() - started, None, "error")
     used = tools_used(result)
@@ -201,7 +204,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Saved to {args.save}")
     if args.compare:
         saved = json.loads(args.compare.read_text(encoding="utf-8"))
-        saved.setdefault("mode", "agent")  # the step 8 baseline was saved before modes existed
+        saved.setdefault("mode", "agent")  # the baseline was saved before modes existed
         print("\n" + "\n".join(comparison(saved, run)))
 
 

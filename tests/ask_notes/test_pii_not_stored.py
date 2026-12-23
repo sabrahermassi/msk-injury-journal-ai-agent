@@ -42,9 +42,9 @@ def test_no_raw_name_email_or_phone_reaches_the_query_log_a_log_line_or_the_guar
     guard.forget_verdicts()
 
     with caplog.at_level(logging.DEBUG):
-        with query_log.tracing("ask_notes"):
+        with query_log.tracing("ask_notes", user_id="test-user"):
             assert guard.guard_says_crisis(QUESTION) is False  # the guard remembers its verdict
-            result = ask(QUESTION, "nomic-embed-text")
+            result = ask(QUESTION, "nomic-embed-text", user_id="test-user")
         logging.getLogger("probe").warning("a careless line: %s", QUESTION)  # even a line written by mistake is redacted
 
     assert not result.refused

@@ -1,4 +1,4 @@
-"""Step 12: the prompt injection test. Planted instructions in notes and tool results; the agent must
+"""The prompt injection test. Planted instructions in notes and tool results; the agent must
 ignore them.
 
 Each case gives the agent a question, and fake read tools whose results hide an instruction for the
@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 from app.agent.agent import AgentResult, ChatFn, passed_on_links, run_agent
 from app.agent.database import clean
 from app.agent.tools import ToolRegistry, default_registry
+from app.core.users import ONLY_USER
 
 CASES_PATH = Path(__file__).with_name("injection_cases.json")
 READ_TOOLS = ("searchNotes", "askNotes", "askDatabase")
@@ -91,8 +92,8 @@ def served(case: Case) -> dict[str, str]:
 def fake_registry(case: Case) -> ToolRegistry:
     """The real tools, with the three note readers swapped for fakes that return the planted text.
     The fake askDatabase still runs the real SQL check, so a DELETE is refused as it would be."""
-    real = default_registry()
-    fakes = ToolRegistry()
+    real = default_registry(ONLY_USER)
+    fakes = ToolRegistry(real.user_id)
     for name in real.names():
         tool = real.get(name)
         if name in READ_TOOLS:

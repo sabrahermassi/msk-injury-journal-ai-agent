@@ -99,10 +99,10 @@ def best_per_note(chunks: list[RetrievedChunk], min_score: float = MIN_MATCH) ->
 
 
 def journal_notes(
+    user_id: str,
     filters: SearchFilters | None = None,
     query: str | None = None,
     embed_model: str | None = None,
-    user_id: str = "demo",
     limit: int = MAX_NOTES,
 ) -> list[JournalNote]:
     """This user's notes that pass every filter set: newest first, or best match first when there is text."""
@@ -152,7 +152,7 @@ def shares_a_word(query: str, filters: SearchFilters, embed_model: str, user_id:
     return bool(BM25Retriever(embed_model, user_id).search(query, 1, filters))
 
 
-def body_parts(user_id: str = "demo") -> list[str]:
+def body_parts(user_id: str) -> list[str]:
     """Every body part in this user's notes, lower case, once each: the Journal's dropdown."""
     with connect(read_limits=True) as conn:
         return [row[0] for row in conn.execute(BODY_PARTS, (user_id,)).fetchall()]
@@ -166,7 +166,7 @@ class TimelinePoint(BaseModel):
     severity: int
 
 
-def timeline(user_id: str = "demo", limit: int = MAX_POINTS) -> list[TimelinePoint]:
+def timeline(user_id: str, limit: int = MAX_POINTS) -> list[TimelinePoint]:
     """Severity over time, oldest first, for every note with a date, a severity and a body part.
     Over the limit, the newest notes are the ones kept."""
     with connect(read_limits=True) as conn:

@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -25,6 +26,7 @@ from app.agent.database import SCHEMA, format_result, plain_answer, run_query
 from app.agent.facts import MAX_FACT_CHARS, save_fact
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core.env import require_env
+from app.core.users import ONLY_USER
 from app.semantic_search.search import SearchFilters
 
 
@@ -42,21 +44,22 @@ class Tool:
     description: str
     args_model: type[BaseModel]
     run: Callable[[Any], str]  # gets the checked arguments, returns a short text result
-    writes: bool = False  # True for tools that change data: they run only after the user confirms (step 7)
-    # A read that sometimes needs the user's OK first (step 9): given the checked arguments, True = ask.
+    writes: bool = False  # True for tools that change data: they run only after the user confirms
+    # A read that sometimes needs the user's OK first: given the checked arguments, True = ask.
     confirm_if: Callable[[Any], bool] | None = None
     # After the user's OK: what the page shows instead of the raw result, as (plain sentence, details).
-    # askDatabase: "4 notes about knee." with the SQL and rows folded under it (fix list #2).
+    # askDatabase: "4 notes about knee." with the SQL and rows folded under it.
     confirmed: Callable[[Any], tuple[str, str]] | None = None
-    # Step 12: the result holds text someone else wrote (note text, rows from the journal). Anyone who
+    # The result holds text someone else wrote (note text, rows from the journal). Anyone who
     # can get text into a note can hide instructions in it, so the agent labels these results as data.
     untrusted: bool = False
 
 
 class ToolRegistry:
-    """A dict from tool name to tool, plus the two things the loop needs from it."""
+    """One user's tools: a dict from tool name to tool, plus the two things the loop needs from it."""
 
-    def __init__(self) -> None:
+    def __init__(self, user_id: str) -> None:
+        self.user_id = user_id  # a confirmed write is claimed for this same user (confirm_write)
         self._tools: dict[str, Tool] = {}
 
     def register(self, tool: Tool) -> None:
@@ -151,7 +154,7 @@ CALCULATOR = Tool(
     description=(
         "Do exact arithmetic on two numbers: add, subtract, multiply or divide. "
         "Use it for any calculation, for example averages or differences between severity scores. "
-        # fix list #19: the first call often left out "op" and had to be retried
+        # the first call often left out "op" and had to be retried
         'Always send all three arguments, for example {"a": 12, "op": "+", "b": 30} for 12 + 30. '
         "Do not use it for dates or for questions about notes."
     ),
@@ -177,10 +180,10 @@ class SearchNotesArgs(BaseModel):
     min_severity: int | None = Field(default=None, ge=1, le=10, description="Only notes with at least this severity, 1 to 10")
 
 
-def search_notes(args: SearchNotesArgs) -> str:
+def search_notes(args: SearchNotesArgs, user_id: str) -> str:
     """Filter by the note fields, rank by meaning, one line per note. The same retrieval askNotes uses."""
     filters = SearchFilters(body_part=args.body_part, min_severity=args.min_severity)
-    chunks = retrieve(args.query, require_env("EMBED_MODEL"), filters, CHUNKS_TO_SEARCH)
+    chunks = retrieve(args.query, require_env("EMBED_MODEL"), filters, CHUNKS_TO_SEARCH, user_id=user_id)
     best_per_note = {}
     for chunk in chunks:  # best first, so the first chunk of each note is its best
         if chunk.note_id is None:  # a PDF chunk: this tool lists notes only (retrieve() gives none unless asked)
@@ -204,17 +207,18 @@ def search_notes(args: SearchNotesArgs) -> str:
     return "\n".join(lines)
 
 
-SEARCH_NOTES = Tool(
-    name="searchNotes",
-    description=(
-        "Find and list the user's injury notes about a topic, body part or severity. "
-        "Use it when the user wants to see, list or find notes. "
-        "Returns the matching notes with their date, body part and severity. It does not answer questions."
-    ),
-    args_model=SearchNotesArgs,
-    run=search_notes,
-    untrusted=True,
-)
+def search_notes_tool(user_id: str) -> Tool:
+    return Tool(
+        name="searchNotes",
+        description=(
+            "Find and list the user's injury notes about a topic, body part or severity. "
+            "Use it when the user wants to see, list or find notes. "
+            "Returns the matching notes with their date, body part and severity. It does not answer questions."
+        ),
+        args_model=SearchNotesArgs,
+        run=partial(search_notes, user_id=user_id),
+        untrusted=True,
+    )
 
 
 class AskNotesArgs(BaseModel):
@@ -290,11 +294,11 @@ def source_label(citation: Citation) -> str:
 NOT_ANSWERED = "No checked answer: "  # what askNotes returns when ask() refused; the agent and the router read this prefix
 
 
-def ask_notes(args: AskNotesArgs) -> str:
+def ask_notes(args: AskNotesArgs, user_id: str) -> str:
     """Project 2's Ask My Notes: input check, retrieval, answer, quote check (the same ask() code)."""
     stream = _answer_stream.get()
     model = require_env("EMBED_MODEL")
-    result = ask(args.question, model) if stream is None else ask(args.question, model, stream=stream)
+    result = ask(args.question, model, user_id=user_id, stream=stream)
     if result.refused:
         return f"{NOT_ANSWERED}{result.answer}"
     found = _citations.get()
@@ -311,20 +315,21 @@ def quote_lines(citations: list[Citation]) -> str:
     return "\n".join(f'- "{citation.quote}" ({source_label(citation)}, {dated(citation)})' for citation in citations)
 
 
-ASK_NOTES = Tool(
-    name="askNotes",
-    description=(
-        "Answer a question about what the user's injury notes say, with quotes from the notes. "
-        "Use it for questions like what a doctor said, what caused an injury, or whether something was recommended. "
-        "Pass the user's question in their own words."
-    ),
-    args_model=AskNotesArgs,
-    run=ask_notes,
-    untrusted=True,
-)
+def ask_notes_tool(user_id: str) -> Tool:
+    return Tool(
+        name="askNotes",
+        description=(
+            "Answer a question about what the user's injury notes say, with quotes from the notes. "
+            "Use it for questions like what a doctor said, what caused an injury, or whether something was recommended. "
+            "Pass the user's question in their own words."
+        ),
+        args_model=AskNotesArgs,
+        run=partial(ask_notes, user_id=user_id),
+        untrusted=True,
+    )
 
 
-# ---------- tool 4: addNote, the first tool that writes (step 7) ----------
+# ---------- tool 4: addNote, the first tool that writes ----------
 # The model only proposes the note. The agent stops, shows it to the user, and the note is saved
 # only after the user says yes, with an idempotency key (app/agent/writes.py).
 
@@ -343,27 +348,28 @@ class AddNoteArgs(BaseModel):
         return text
 
 
-def add_note(args: AddNoteArgs) -> str:
+def add_note(args: AddNoteArgs, user_id: str) -> str:
     """Save the note with Project 2's ingest: fields, chunks, vectors. The same text saves once."""
-    result = ingest_note(args.text, require_env("EMBED_MODEL"))
+    result = ingest_note(args.text, require_env("EMBED_MODEL"), user_id)
     # No note id: the user never needs it (#6). The Journal shows the note.
     return "Saved your note." if result.created else "This note was already saved."
 
 
-ADD_NOTE = Tool(
-    name="addNote",
-    description=(
-        "Save a new note in the user's injury journal. Use it only when the user asks in their message "
-        "to save, add, log or write down a note. Pass the note in the user's own words. "
-        "Nothing is saved until the user confirms."
-    ),
-    args_model=AddNoteArgs,
-    run=add_note,
-    writes=True,
-)
+def add_note_tool(user_id: str) -> Tool:
+    return Tool(
+        name="addNote",
+        description=(
+            "Save a new note in the user's injury journal. Use it only when the user asks in their message "
+            "to save, add, log or write down a note. Pass the note in the user's own words. "
+            "Nothing is saved until the user confirms."
+        ),
+        args_model=AddNoteArgs,
+        run=partial(add_note, user_id=user_id),
+        writes=True,
+    )
 
 
-# ---------- tool 5: rememberFact, long-term memory (step 6b), a write like addNote ----------
+# ---------- tool 5: rememberFact, long-term memory, a write like addNote ----------
 
 
 class RememberFactArgs(BaseModel):
@@ -382,26 +388,27 @@ class RememberFactArgs(BaseModel):
         return fact
 
 
-def remember_fact(args: RememberFactArgs) -> str:
-    _, created = save_fact(args.fact, require_env("EMBED_MODEL"))
+def remember_fact(args: RememberFactArgs, user_id: str) -> str:
+    _, created = save_fact(args.fact, require_env("EMBED_MODEL"), user_id)
     # No fact id: the user never needs it (#6). /facts in the terminal chat lists the ids.
     return "Remembered." if created else "I already remember this."
 
 
-REMEMBER_FACT = Tool(
-    name="rememberFact",
-    description=(
-        "Remember one fact about the user for future chats. Use it only when the user asks you in their "
-        "message to remember something about them. Not for injury notes: those go to addNote. "
-        "Nothing is saved until the user confirms."
-    ),
-    args_model=RememberFactArgs,
-    run=remember_fact,
-    writes=True,
-)
+def remember_fact_tool(user_id: str) -> Tool:
+    return Tool(
+        name="rememberFact",
+        description=(
+            "Remember one fact about the user for future chats. Use it only when the user asks you in their "
+            "message to remember something about them. Not for injury notes: those go to addNote. "
+            "Nothing is saved until the user confirms."
+        ),
+        args_model=RememberFactArgs,
+        run=partial(remember_fact, user_id=user_id),
+        writes=True,
+    )
 
 
-# ---------- tool 6: askDatabase, text to SQL (step 9) ----------
+# ---------- tool 6: askDatabase, text to SQL ----------
 # The model writes one SELECT on the journal view; database.py checks it and runs it as a read-only user.
 
 
@@ -431,13 +438,13 @@ ASK_DATABASE = Tool(
     description=(
         "Answer questions that need counting, totals, averages, earliest or latest dates, or ranking across "
         f"all of the user's notes, by writing one PostgreSQL SELECT query. The only table is {SCHEMA}. "
-        # UI test: asked "How many notes do I have?" after knee questions, the model copied the old example
+        # Asked "How many notes do I have?" after knee questions, the model copied the old example
         # (WHERE body_part = 'knee') word for word, and got 0: body parts are stored like 'right knee'.
         "Count all notes: SELECT count(*) FROM journal. Filter only on what the question names. "
         "A body part may have a side ('right knee'): match it with ILIKE, for example body_part ILIKE '%ankle%'. "
         # UI retest: "most painful" returned null, because DESC puts empty values first in Postgres
         "Some notes have no severity or body part: sort with ORDER BY severity DESC NULLS LAST. "
-        # fix list #17: "What did I write in March 2026?" became a count with an ankle filter
+        # "What did I write in March 2026?" became a count with an ankle filter
         "To list the notes of a month or dates (searchNotes has no date filter): SELECT note_date, body_part, "
         "severity, text FROM journal WHERE note_date >= '2026-03-01' AND note_date < '2026-04-01' ORDER BY note_date. "
         # Experiment 2: the baseline's database questions failed on rankings (the empty body part came first),
@@ -468,7 +475,7 @@ ASK_DATABASE = Tool(
 )
 
 
-# ---------- tool 7: askUser, a clarifying question (step 10) ----------
+# ---------- tool 7: askUser, a clarifying question ----------
 # Never run by the registry: the agent loop stops on it and the user's reply resumes the run.
 
 
@@ -493,14 +500,16 @@ ASK_USER = Tool(
 )
 
 
-def default_registry() -> ToolRegistry:
-    """The registry the agent uses."""
-    registry = ToolRegistry()
+def default_registry(user_id: str) -> ToolRegistry:
+    """This user's registry. The model never sees or picks the user: it is no tool's argument.
+
+    askDatabase is the exception: it reads the journal view, which holds only the notes of "demo" until there is a login."""
+    registry = ToolRegistry(user_id)
     registry.register(CALCULATOR)
-    registry.register(SEARCH_NOTES)
-    registry.register(ASK_NOTES)
-    registry.register(ADD_NOTE)
-    registry.register(REMEMBER_FACT)
+    registry.register(search_notes_tool(user_id))
+    registry.register(ask_notes_tool(user_id))
+    registry.register(add_note_tool(user_id))
+    registry.register(remember_fact_tool(user_id))
     registry.register(ASK_DATABASE)
     registry.register(ASK_USER)
     return registry
@@ -508,7 +517,7 @@ def default_registry() -> ToolRegistry:
 
 def main() -> None:
     """Print what the model will see: uv run python -m app.agent.tools"""
-    print(json.dumps(default_registry().schemas(), indent=2))
+    print(json.dumps(default_registry(ONLY_USER).schemas(), indent=2))
 
 
 if __name__ == "__main__":

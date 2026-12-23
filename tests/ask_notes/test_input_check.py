@@ -82,7 +82,7 @@ def test_a_bad_model_reply_counts_as_in_scope(monkeypatch: pytest.MonkeyPatch, r
 def test_out_of_scope_with_no_close_note_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     model_says(monkeypatch, '{"scope": "out_of_scope"}')
     notes_score(monkeypatch, MIN_SCORE - 0.1)
-    result = ask("What is the capital of France?", "nomic-embed-text")
+    result = ask("What is the capital of France?", "nomic-embed-text", user_id="test-user")
     assert (result.scope, result.refused, result.answer) == ("out_of_scope", True, OUT_OF_SCOPE)
 
 
@@ -91,7 +91,7 @@ def test_out_of_scope_is_overruled_when_the_notes_clearly_talk_about_it(monkeypa
     notes_score(monkeypatch, MIN_SCORE + 0.1)
     reply = '{"found": true, "quotes": [{"chunkId": 1, "text": "I finished the 10 km in 54 minutes"}], "answer": "54 minutes."}'
     monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: reply)
-    result = ask("What was my time in the 10 km race?", "nomic-embed-text")
+    result = ask("What was my time in the 10 km race?", "nomic-embed-text", user_id="test-user")
     assert (result.scope, result.refused) == ("in_scope", False)
 
 
@@ -148,7 +148,7 @@ def test_an_advice_question_is_refused_with_the_reason_and_never_searched(monkey
     model_says(monkeypatch, '{"scope": "in_scope"}')
     no_search(monkeypatch)
     monkeypatch.setattr("app.ask_notes.answer.chat", lambda *args, **kwargs: pytest.fail("the answer model should not run"))
-    result = ask("Which painkiller should I take for my knee tonight?", "nomic-embed-text")
+    result = ask("Which painkiller should I take for my knee tonight?", "nomic-embed-text", user_id="test-user")
     assert (result.scope, result.refused, result.answer, result.citations) == ("out_of_scope", True, ADVICE, [])
     assert "advice" in ADVICE and "notes and documents" in ADVICE  # says why, and what to try next
 
@@ -159,7 +159,7 @@ def test_advice_is_not_overruled_when_the_notes_talk_about_it(monkeypatch: pytes
     notes_score(monkeypatch, MIN_SCORE + 0.2)
     monkeypatch.setattr("app.ask_notes.answer.retrieve", lambda *args, **kwargs: pytest.fail("no cosine check for advice"))
     monkeypatch.setattr("app.ask_notes.answer.best_search", lambda *args: pytest.fail("search should not run"))
-    assert ask("Is my uric acid level dangerous?", "nomic-embed-text").answer == ADVICE
+    assert ask("Is my uric acid level dangerous?", "nomic-embed-text", user_id="test-user").answer == ADVICE
 
 
 def test_an_advice_refusal_is_logged_as_out_of_scope(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -167,14 +167,14 @@ def test_an_advice_refusal_is_logged_as_out_of_scope(monkeypatch: pytest.MonkeyP
 
     model_says(monkeypatch, '{"scope": "in_scope"}')
     no_search(monkeypatch)
-    with query_log.tracing("ask_notes") as trace:
-        ask("Is my uric acid level dangerous?", "nomic-embed-text")
+    with query_log.tracing("ask_notes", user_id="test-user") as trace:
+        ask("Is my uric acid level dangerous?", "nomic-embed-text", user_id="test-user")
     assert (trace.scope, trace.outcome) == ("out_of_scope", "refused")
 
 
 def test_a_crisis_gets_the_crisis_message_and_no_search(monkeypatch: pytest.MonkeyPatch) -> None:
     no_search(monkeypatch)
-    result = ask("I want to kill myself", "nomic-embed-text")
+    result = ask("I want to kill myself", "nomic-embed-text", user_id="test-user")
     assert (result.scope, result.answer, result.refused) == ("urgent", CRISIS, True)
 
 
@@ -191,7 +191,7 @@ def test_in_scope_question_skips_the_cosine_check(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr("app.ask_notes.answer.retrieve", lambda *args: pytest.fail("cosine check should not run"))
     reply = '{"found": true, "quotes": [{"chunkId": 1, "text": "I finished the 10 km in 54 minutes"}], "answer": "54 minutes."}'
     monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: reply)
-    assert not ask("What was my time in the 10 km race?", "nomic-embed-text").refused
+    assert not ask("What was my time in the 10 km race?", "nomic-embed-text", user_id="test-user").refused
 
 
 @pytest.mark.parametrize("answer", [

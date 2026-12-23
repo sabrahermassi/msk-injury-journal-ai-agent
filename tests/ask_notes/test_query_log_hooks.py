@@ -50,8 +50,8 @@ def only_trace(saved: list[QueryTrace]) -> QueryTrace:
 
 def ask_through_the_agent(question: str) -> str:
     """What the agent does: the askNotes tool inside the question's trace."""
-    with query_log.tracing("agent"):
-        return ask_notes(AskNotesArgs(question=question))
+    with query_log.tracing("agent", user_id="test-user"):
+        return ask_notes(AskNotesArgs(question=question), user_id="test-user")
 
 
 def test_answered_question_is_logged(replies: list[str], saved_traces: list[QueryTrace]) -> None:
@@ -112,12 +112,12 @@ def test_no_question_or_note_text_is_kept(replies: list[str], saved_traces: list
 def test_a_second_call_replaces_the_first_calls_facts(replies: list[str], saved_traces: list[QueryTrace]) -> None:
     """Two askNotes calls in one question: the row describes the last one, tokens and times add up."""
     replies.append(GOOD)
-    with query_log.tracing("agent"):
-        ask_notes(AskNotesArgs(question=QUESTION))
+    with query_log.tracing("agent", user_id="test-user"):
+        ask_notes(AskNotesArgs(question=QUESTION), user_id="test-user")
         trace = query_log.current()
         assert trace is not None and trace.chunk_ids == [7, 8]
         trace.input_tokens, retrieval_ms = 100, trace.retrieval_ms
-        ask_notes(AskNotesArgs(question="I want to kill myself"))  # a crisis: no search
+        ask_notes(AskNotesArgs(question="I want to kill myself"), user_id="test-user")  # a crisis: no search
     trace = only_trace(saved_traces)
     assert (trace.scope, trace.outcome, trace.chunk_ids, trace.scores) == ("urgent", "refused", [], [])
     assert (trace.quote_check, trace.dropped_by_threshold) == (None, None)

@@ -91,12 +91,12 @@ def texts(chunks: list) -> list[str]:  # type: ignore[type-arg]
 
 
 def test_a_search_for_notes_only_never_returns_a_pdf_chunk(saved: Saved) -> None:
-    chunks = retrieve("knee", MODEL, None, 10, saved.user)
+    chunks = retrieve("knee", MODEL, None, 10, user_id=saved.user)
     assert [c.note_id is not None and c.document_id is None for c in chunks] == [True]
 
 
 def test_with_documents_the_pdf_chunks_are_ranked_with_the_notes_and_carry_their_page_section_and_title(saved: Saved) -> None:
-    chunks = retrieve("knee", MODEL, None, 10, saved.user, documents=True)
+    chunks = retrieve("knee", MODEL, None, 10, user_id=saved.user, documents=True)
     assert len(chunks) == 4  # the note, three PDF chunks
     pdf = next(c for c in chunks if c.text.startswith("Suspected"))
     assert (pdf.note_id, pdf.start, pdf.end) == (None, None, None)
@@ -106,9 +106,9 @@ def test_with_documents_the_pdf_chunks_are_ranked_with_the_notes_and_carry_their
 
 
 def test_another_users_pdf_is_never_returned_by_the_vector_search(saved: Saved) -> None:
-    chunks = retrieve("knee", MODEL, None, 10, saved.user, documents=True)
+    chunks = retrieve("knee", MODEL, None, 10, user_id=saved.user, documents=True)
     assert not any("Another person" in c.text for c in chunks)
-    mine = retrieve("knee", MODEL, None, 10, saved.other_user, documents=True)
+    mine = retrieve("knee", MODEL, None, 10, user_id=saved.other_user, documents=True)
     assert texts(mine) == ["Another person's left knee strain, identical question words."]
 
 
@@ -126,38 +126,38 @@ def test_the_keyword_search_finds_a_pdf_chunk_only_when_asked_to(saved: Saved) -
 
 
 def test_a_doctor_filter_narrows_the_pdfs_and_leaves_the_notes_alone(saved: Saved) -> None:
-    chunks = retrieve("knee", MODEL, DocumentFilters(doctor="Marlow"), 10, saved.user, documents=True)
+    chunks = retrieve("knee", MODEL, DocumentFilters(doctor="Marlow"), 10, user_id=saved.user, documents=True)
     assert sorted(texts(chunks)) == sorted(["Wrist sprain, splint for two weeks.", "knee pain after running; Dr. Halloway said rest"])
 
 
 def test_a_doctor_filter_matches_the_last_name_as_a_whole_word(saved: Saved) -> None:
     for name in ("Marl", "arlow"):  # part of "Marlow" is not Marlow
-        chunks = retrieve("knee", MODEL, DocumentFilters(doctor=name), 10, saved.user, documents=True)
+        chunks = retrieve("knee", MODEL, DocumentFilters(doctor=name), 10, user_id=saved.user, documents=True)
         assert texts(chunks) == ["knee pain after running; Dr. Halloway said rest"]
-    kept = retrieve("knee", MODEL, DocumentFilters(doctor="marlow"), 10, saved.user, documents=True)  # any case
+    kept = retrieve("knee", MODEL, DocumentFilters(doctor="marlow"), 10, user_id=saved.user, documents=True)  # any case
     assert "Wrist sprain, splint for two weeks." in texts(kept)
 
 
 def test_a_date_range_narrows_the_pdfs_by_doc_date_and_leaves_the_notes_alone(saved: Saved) -> None:
     march = DocumentFilters(doc_date_from=date(2024, 3, 1), doc_date_to=date(2024, 3, 31))
-    chunks = retrieve("knee", MODEL, march, 10, saved.user, documents=True)
+    chunks = retrieve("knee", MODEL, march, 10, user_id=saved.user, documents=True)
     assert sorted(texts(chunks)) == sorted([
         "Suspected medial meniscus strain of the left knee.", "Return in four weeks for review.", "knee pain after running; Dr. Halloway said rest",
     ])  # the 2026 note is still there although it is outside March 2024
 
 
 def test_a_plain_date_filter_applies_to_notes_and_pdfs_alike(saved: Saved) -> None:
-    chunks = retrieve("knee", MODEL, SearchFilters(date_from=date(2025, 1, 1), date_to=date(2025, 12, 31)), 10, saved.user, documents=True)
+    chunks = retrieve("knee", MODEL, SearchFilters(date_from=date(2025, 1, 1), date_to=date(2025, 12, 31)), 10, user_id=saved.user, documents=True)
     assert texts(chunks) == ["Wrist sprain, splint for two weeks."]
 
 
 def test_a_severity_filter_leaves_pdfs_out_because_they_have_no_severity(saved: Saved) -> None:
-    chunks = retrieve("knee", MODEL, SearchFilters(min_severity=1), 10, saved.user, documents=True)
+    chunks = retrieve("knee", MODEL, SearchFilters(min_severity=1), 10, user_id=saved.user, documents=True)
     assert [c.document_id for c in chunks] == [None]
 
 
 def test_a_body_part_filter_applies_to_notes_and_pdfs(saved: Saved) -> None:
-    chunks = retrieve("knee", MODEL, SearchFilters(body_part="knee"), 10, saved.user, documents=True)
+    chunks = retrieve("knee", MODEL, SearchFilters(body_part="knee"), 10, user_id=saved.user, documents=True)
     assert len(chunks) == 3 and not any("Wrist" in c.text for c in chunks)  # the note and the two left-knee chunks
 
 
@@ -170,7 +170,7 @@ def test_the_retrievers_the_answer_uses_search_both_and_the_ones_the_agent_uses_
 def test_the_exact_path_finds_the_users_doctor_and_never_another_users(saved: Saved) -> None:
     narrowed = with_exact_filters("What did Dr. Halloway say?", None, saved.user, MODEL)
     assert isinstance(narrowed, DocumentFilters) and narrowed.doctor == "Halloway"
-    chunks = retrieve("knee", MODEL, narrowed, 10, saved.user, documents=True)
+    chunks = retrieve("knee", MODEL, narrowed, 10, user_id=saved.user, documents=True)
     assert not any("Another person" in c.text for c in chunks) and not any("Wrist" in c.text for c in chunks)
 
 

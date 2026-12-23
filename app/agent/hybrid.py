@@ -1,4 +1,4 @@
-"""Project 4 step 14: the hybrid router, in front of the agent. No LLM decides the route.
+"""Project 4: the hybrid router, in front of the agent. No LLM decides the route.
 
 The agent spends at least 2 model calls on every question: one to choose a tool, one to write the
 answer. Many questions don't need that: "Show my knee notes" is always searchNotes, "What did the
@@ -20,12 +20,12 @@ askDatabase is not a direct route: it needs SQL, and only a model can write it. 
 there so that "How many knee notes..." is not mistaken for searchNotes; it goes to the agent.
 
 A direct route runs the tool with the agent's timeout and returns its result as the answer. The model
-never reads it, so nothing in a note can steer it (step 12), and nothing can be made up (step 11):
+never reads it, so nothing in a note can steer it, and nothing can be made up:
 the answer is the tool's own output. If the tool fails, the question goes to the agent, except when the
 database can't be reached: then the run ends and the user is told.
 
 Conversation memory gets a stand-in for that answer, never its text (remembered()): memory goes back
-to the model as history, outside the step 12 data label, so note text stored there could steer a later
+to the model as history, outside the data label (DATA_LABEL), so note text stored there could steer a later
 answer.
 
     uv run --env-file .env python -m app.agent.hybrid --calibrate    pick MIN_SCORE and MIN_MARGIN
@@ -59,7 +59,6 @@ from app.agent.tools import (
     QUOTES_HEADER,
     ToolRegistry,
     collecting_citations,
-    default_registry,
     keep_citations,
     quote_lines,
     streaming_answer,
@@ -270,7 +269,7 @@ class HybridResult:
 
     def remembered(self) -> str:
         """What conversation memory keeps for this answer. The agent's answer was written by the model
-        and checked (step 11), so it is kept as is. A direct answer is the tool's raw output, note text
+        and checked, so it is kept as is. A direct answer is the tool's raw output, note text
         included: memory gets which tool ran and which notes it showed, never the text."""
         if not self.direct:
             return for_memory(self.result.answer, self.result.stop_reason)
@@ -280,7 +279,7 @@ class HybridResult:
         return f"(Shown to the user directly from {self.decision.route}: {shown}. The note text is not kept here.)"
 
 
-# Fix list #15: a direct route showed the tool's raw text ("Answer: ... Quotes from the notes: ...",
+# A direct route's raw text is not an answer ("Answer: ... Quotes from the notes: ...",
 # "No checked answer: ...", "1. note 7422, date ..."). The page shows the answer; the quotes are under Sources.
 ANSWER_PREFIX = "Answer: "
 FOUND_LINE = re.compile(r"^(\d+)\. note \d+, date (\S+), body part (.+?), severity (\S+): ", re.MULTILINE)
@@ -289,7 +288,7 @@ FOUND_LINE = re.compile(r"^(\d+)\. note \d+, date (\S+), body part (.+?), severi
 def shown_answer(tool: str, text: str, citations: list[Citation] | None = None) -> str:
     """What the user sees when the router runs a tool directly. The trace keeps the raw text.
     askNotes: the answer only. Its quotes block is rebuilt from the call's citations and cut from the end,
-    so an answer that itself says "Quotes from the notes:" is never cut short (review). The answer was
+    so an answer that itself says "Quotes from the notes:" is never cut short. The answer was
     written by the model, so its note ids go; searchNotes shows note text as written, ids untouched."""
     if tool == "askNotes":
         if text.startswith(NOT_ANSWERED):
@@ -347,24 +346,23 @@ class Draft:
 
 def run_hybrid(
     question: str,
-    router: Router | None = None,
-    registry: ToolRegistry | None = None,
+    router: Router | None,
+    registry: ToolRegistry,
     agent: Callable[..., AgentResult] = run_agent,
     *,
     on_event: EventFn | None = None,
     tool_timeout: float = TOOL_TIMEOUT_SECONDS,
     **agent_options: Any,
 ) -> HybridResult:
-    """Answer directly when the router is sure, otherwise run the agent exactly as before."""
+    """Answer directly when the router is sure, otherwise run the agent exactly as before. No router: the default one."""
     emit = on_event or (lambda event: None)
     replied = code_reply(question)  # about the agent itself, or a statement: code answers, before the router
     if replied is not None:
-        # review: the page and the log show this turn's route too
+        # the page and the log show this turn's route too
         emit({"type": "route", "route": "code", "reason": "answered by code", "seconds": 0.0})
         logger.info("route=code reason=answered by code seconds=0.00")
         return HybridResult(replied, Decision("agent", "answered by code"))
     router = router or default_router()
-    registry = registry or default_registry()
     started = time.monotonic()
     try:
         decision = router.decide(question)

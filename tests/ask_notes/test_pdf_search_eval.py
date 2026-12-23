@@ -94,10 +94,10 @@ def test_the_loader_saves_a_pdf_as_a_document_with_its_fields_and_chunks_without
         counts = load_documents(user, embed, only=["01-knee-consultation.pdf"])
         assert list(counts) == ["01-knee-consultation.pdf"] and counts["01-knee-consultation.pdf"] >= 1
         assert all(text.startswith("Report 2024-03-12 | Dr. Nora Halloway") for text in seen[0])  # the header is in what is embedded
-        found = retrieve("knee", pdf_search.MODEL, None, 50, user, documents=True)
+        found = retrieve("knee", pdf_search.MODEL, None, 50, user_id=user, documents=True)
         assert len(found) == counts["01-knee-consultation.pdf"]
         assert not any(c.text.startswith("Report 2024-03-12") for c in found)  # and not in what is saved
         assert {(c.title, c.note_date) for c in found} == {("01-knee-consultation.pdf", date(2024, 3, 12))}
     finally:
         delete_documents(user)
-    assert retrieve("knee", pdf_search.MODEL, None, 50, user, documents=True) == []
+    assert retrieve("knee", pdf_search.MODEL, None, 50, user_id=user, documents=True) == []

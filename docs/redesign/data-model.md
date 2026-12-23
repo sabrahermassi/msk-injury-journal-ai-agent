@@ -132,7 +132,8 @@ FROM notes WHERE user_id = 'demo';
 - **Present on:** `notes`, `documents`, `query_log`, `memory_facts` and `write_requests`. `chunks` reach it through `notes` or `documents`.
 - **Why:** login (Project 4.2) then needs no new column: it exists and every query already filters on it.
 - **Not enough for the SQL tool:** the `journal` view filters on the fixed value `'demo'`, not on the signed-in user. Project 4.2 must change the view to filter on the signed-in user before `askDatabase` can answer for anyone else.
-- **Today:** there is no login, so the value is `'demo'`. The agent reads only that user, and the `journal` view says so.
+- **Today:** there is no login, so the value is `'demo'`. The code sets it once (`ONLY_USER` in `app/core/users.py`), and only where a request enters the app: the routers, the terminal programs and the MCP server. Every other function must be given the user, and `tests/test_user_id.py` refuses a default. The agent's tools are made for one user, and the model never sees or picks it.
+- **Still fixed in the database:** the `journal` view, and the default on `notes.user_id`. Both change with login.
 
 ## Vectors
 

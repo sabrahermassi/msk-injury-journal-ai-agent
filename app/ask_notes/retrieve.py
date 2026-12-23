@@ -55,8 +55,8 @@ def doctor_pattern(last_name: str) -> str:
     return rf"\m{re.escape(last_name)}\M"
 
 
-# Step 1 (eligible) keeps only this user's chunks that pass the filters. MATERIALIZED makes Postgres
-# finish that step first, so step 2 ranks every eligible chunk exactly. Without it, Postgres can use the
+# The first part (eligible) keeps only this user's chunks that pass the filters. MATERIALIZED makes Postgres
+# finish that part first, so the last SELECT ranks every eligible chunk exactly. Without it, Postgres can use the
 # HNSW index, which looks at only ~40 nearest chunks and filters afterwards: if those belong to other users
 # or fail the filters, you get fewer than top_k results, or none.
 # The first arm is the user's notes. The second is the user's PDFs (documents.user_id), and it is off unless %(documents)s is
@@ -121,7 +121,8 @@ def retrieve(
     embed_model: str,
     filters: SearchFilters | None = None,
     top_k: int = 5,
-    user_id: str = "demo",
+    *,
+    user_id: str,
     documents: bool = False,
 ) -> list[RetrievedChunk]:
     """Question in, the top_k closest chunks out, best first. Filters are applied inside the same SQL query.

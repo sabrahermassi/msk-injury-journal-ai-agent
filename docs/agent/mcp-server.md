@@ -79,7 +79,7 @@ injury-journal tools: how many notes do I have?"
   only SQL, so the check never sees the user's words for that tool.
 - **Local only (stdio).** The client starts the server as a program on your machine; nothing on the
   network can reach it.
-- **One user.** The tools use the default user `demo` and never take a user id as an argument.
+- **One user.** The server sets the user `demo` when it starts, and the tools never take a user id as an argument.
 - **Logs** go to stderr (stdout carries the protocol) and hold the tool name, status and seconds,
   never the arguments or results.
 - **What leaves your machine:** tool results go to the client's model. With Claude Desktop, quotes

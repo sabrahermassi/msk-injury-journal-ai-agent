@@ -115,7 +115,7 @@ def test_main_measures_the_chosen_user(
 ) -> None:
     asked: list[str] = []
 
-    def fake_load(user_id: str = "demo") -> measure_data.Profile:
+    def fake_load(user_id: str) -> measure_data.Profile:
         asked.append(user_id)
         return profile([], chunks=0)
 

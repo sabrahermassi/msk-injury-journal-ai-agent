@@ -141,7 +141,7 @@ def read_rows(user_id: str, date_from: date | None, date_to: date | None) -> tup
     return notes, documents
 
 
-def summary(user_id: str = "demo", date_from: date | None = None, date_to: date | None = None) -> Summary:
+def summary(user_id: str, date_from: date | None = None, date_to: date | None = None) -> Summary:
     note_rows, document_rows = read_rows(user_id, date_from, date_to)
     notes: dict[str | None, list[SummaryNote]] = defaultdict(list)
     documents: dict[str | None, list[SummaryDocument]] = defaultdict(list)

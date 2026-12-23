@@ -33,7 +33,7 @@ def test_the_cutoff_is_minilm_s_not_a_cosine() -> None:
 
 
 def test_the_log_gets_the_kept_chunks_and_how_many_the_cutoff_removed(monkeypatch: pytest.MonkeyPatch) -> None:
-    with query_log.tracing("ask_notes") as trace:
+    with query_log.tracing("ask_notes", user_id="test-user") as trace:
         search_with(monkeypatch, [chunk(1, 1.0), chunk(2, -11.0), chunk(3, -13.0)])
     assert (trace.chunk_ids, trace.scores, trace.dropped_by_threshold) == ([1], [1.0], 2)
 
@@ -57,6 +57,6 @@ def test_a_named_doctor_or_date_skips_the_cutoff_and_is_logged_as_nothing_droppe
     found = [chunk(1, 2.0, document=True), chunk(2, -10.9, document=True), chunk(3, -13.0, document=True)]
     monkeypatch.setattr(answer, "with_exact_filters", lambda question, filters, user_id, embed_model: DocumentFilters(doctor="Marlow"))
     monkeypatch.setattr(answer, "best_search", lambda q, m, f, k, u: found)
-    with query_log.tracing("ask_notes") as trace:
+    with query_log.tracing("ask_notes", user_id="test-user") as trace:
         kept = answer.search_chunks("What did Dr. Marlow say?", "nomic-embed-text", None, 5, "u1")
     assert [c.chunk_id for c in kept] == [1, 2, 3] and trace.dropped_by_threshold == 0

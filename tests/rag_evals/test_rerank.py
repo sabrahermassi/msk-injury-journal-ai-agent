@@ -107,6 +107,6 @@ def test_rerank_tokens_go_into_the_query_log(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("OLLAMA_URL", "http://ollama")
     monkeypatch.setenv("LLM_MODEL", "qwen2.5:3b")
     monkeypatch.setattr("app.core.llm.Client", FakeClient)
-    with query_log.tracing("eval") as trace:
+    with query_log.tracing("eval", user_id="test-user") as trace:
         rerank("q", CHUNKS)
     assert (trace.input_tokens, trace.output_tokens) == (1200, 40)

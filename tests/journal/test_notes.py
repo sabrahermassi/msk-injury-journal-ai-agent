@@ -59,7 +59,7 @@ def user(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
 
 
 def texts(user: str, filters: SearchFilters | None = None, query: str | None = None) -> list[str]:
-    return [n.text for n in journal_notes(filters, query, MODEL if query else None, user_id=user)]
+    return [n.text for n in journal_notes(user, filters, query, MODEL if query else None)]
 
 
 def test_without_text_the_newest_come_first_and_undated_last(user: str) -> None:
@@ -99,7 +99,7 @@ def fake_search(monkeypatch: pytest.MonkeyPatch, user: str, scores: dict[str, fl
 def test_with_text_the_best_match_comes_first_and_unrelated_notes_go(user: str, monkeypatch: pytest.MonkeyPatch) -> None:
     calls = fake_search(monkeypatch, user, {
         "knee pain after running": 8.5, "knee swollen after the hike": 6.0, "lower back hurts when bending": -11.9})
-    ranked = journal_notes(SearchFilters(body_part="knee"), "knee", MODEL, user_id=user)
+    ranked = journal_notes(user, SearchFilters(body_part="knee"), "knee", MODEL)
     assert [(n.text, n.score) for n in ranked] == [("knee pain after running", 8.5), ("knee swollen after the hike", 6.0)]
     assert calls == [("knee", MODEL, SearchFilters(body_part="knee"), 50, user)]  # the filters go to the search
 
@@ -111,7 +111,7 @@ def test_nonsense_text_lists_nothing(user: str, monkeypatch: pytest.MonkeyPatch)
 
 def test_another_users_note_ids_are_never_shown(user: str, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_search(monkeypatch, user, {"knee pain after running": 8.5})
-    assert journal_notes(None, "knee", MODEL, user_id=f"test-{uuid.uuid4()}") == []
+    assert journal_notes(f"test-{uuid.uuid4()}", None, "knee", MODEL) == []
 
 
 def test_percent_sign_in_a_filter_is_not_a_wildcard(user: str) -> None:

@@ -186,7 +186,7 @@ def ask_model(messages: list[dict[str, str]], chunks: list[RetrievedChunk]) -> A
     return check(picks, chunks)
 
 
-def highlights(user_id: str = "demo", body_part: str | None = None, date_from: date | None = None,
+def highlights(user_id: str, body_part: str | None = None, date_from: date | None = None,
                date_to: date | None = None) -> Highlights:
     """Treatments, effects and limits of one injury (the body part as layer 1 groups it; None = no body part named)."""
     key = body_part_key(body_part)[0]

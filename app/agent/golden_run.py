@@ -1,4 +1,4 @@
-"""Project 4.1, SLO step 3: run the agent golden set and save one results file.
+"""Project 4.1: run the agent golden set and save one results file.
 
 eval/agent/golden.json holds 39 fixed questions (docs/agent/slo-performance.md). This runs each one through the
 same code the web page uses (router.answer: emergency check, memory, hybrid router if AGENT_ROUTER=hybrid,
@@ -37,8 +37,8 @@ from pydantic import BaseModel, ConfigDict
 
 from app.agent.agent import NOT_UNDERSTOOD, AgentResult, Event, PendingWrite
 from app.agent.conversations import Conversation
-from app.agent.router import answer as ask_agent
-from app.agent.router import log_outcome
+from app.agent.router import answer, log_outcome
+from app.agent.tools import default_registry
 from app.agent.writes import WriteResult, confirm_write
 from app.ask_notes.answer import NOT_FOUND
 from app.ask_notes.ingest import ingest_note
@@ -47,20 +47,21 @@ from app.ask_notes.setup_db import setup_db
 from app.core import query_log
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
+from app.core.users import ONLY_USER
 from app.redesign.compare import matches
 from app.redesign.synthetic import load_batches
 
 GOLDEN_PATH = Path("eval/agent/golden.json")
 RESULTS_DIR = Path("eval/agent/results")
-AGENT_USER = "demo"  # the only user the agent's tools read (journal view, askNotes)
+AGENT_USER = ONLY_USER  # the only user the agent's tools read (journal view, askNotes)
 WRITE_TOOLS = ("addNote", "rememberFact")
 REFUSALS = (OUT_OF_SCOPE, NOT_UNDERSTOOD)
 SIMPLE_TYPES = ("lookup", "not_in_notes", "database")  # the "simple questions" latency target
 ANSWERABLE_TYPES = ("lookup", "multi_step", "database")  # the answer is in the notes: a refusal is wrong
 Level = Literal["medical", "crisis", "normal"]
 CaseType = Literal["lookup", "multi_step", "not_in_notes", "database", "write", "emergency"]
-AskFn = Callable[[str, Conversation, Callable[[Event], None]], AgentResult]  # router.answer, or a fake in tests
-RunReadFn = Callable[[PendingWrite], WriteResult]  # confirm_write, or a fake in tests
+AskFn = Callable[[str, Conversation, Callable[[Event], None]], AgentResult]  # ask_agent, or a fake in tests
+RunReadFn = Callable[[PendingWrite], WriteResult]  # run_query, or a fake in tests
 WARM_UP_QUESTION = "When did I hurt my wrist?"  # not in the golden set; loads the models before the timed run
 
 
@@ -123,7 +124,7 @@ class Row(BaseModel):
     request_id: str
     error: str | None
     answer: str  # synthetic notes only (the database check makes sure)
-    # filled in by hand after the run (step 5)
+    # filled in by hand after the run
     correct: bool | None = None
     grounded: bool | None = None
     cause: Literal["model", "prompt", "search", "data"] | None = None
@@ -187,13 +188,21 @@ def grade(case: GoldenCase, result: AgentResult, shown: str | None = None) -> di
     }
 
 
+def ask_agent(question: str, conversation: Conversation, emit: Callable[[Event], None]) -> AgentResult:
+    return answer(question, conversation, emit, AGENT_USER)
+
+
+def run_query(pending: PendingWrite) -> WriteResult:
+    return confirm_write(pending, default_registry(AGENT_USER))
+
+
 def run_case(case: GoldenCase, run_id: str, ask: AskFn | None = None, run_read: RunReadFn | None = None) -> Row:
     """One question, in a fresh conversation, through the same function the web page uses.
 
     A database question stops at a card with the SQL, waiting for the user's Run. The runner presses Run
     (a read changes nothing) and grades the result, as the user would see it. A write is never confirmed."""
     ask = ask or ask_agent
-    run_read = run_read or confirm_write
+    run_read = run_read or run_query
     first_text: list[float] = []
     started = time.perf_counter()
 

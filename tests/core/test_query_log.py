@@ -27,7 +27,7 @@ def test_helpers_do_nothing_without_a_trace() -> None:
 
 
 def test_tracing_collects_tokens_and_time_then_saves(saved_traces: list[QueryTrace]) -> None:
-    with query_log.tracing("ask_notes") as trace:
+    with query_log.tracing("ask_notes", user_id="test-user") as trace:
         assert query_log.current() is trace
         query_log.add_tokens(100, 20)
         query_log.add_tokens(50, None)  # Ollama may leave a count out
@@ -41,7 +41,7 @@ def test_tracing_collects_tokens_and_time_then_saves(saved_traces: list[QueryTra
 
 
 def test_a_failure_is_saved_as_error_and_raised_again(saved_traces: list[QueryTrace]) -> None:
-    with pytest.raises(ValueError), query_log.tracing("ask_notes"):
+    with pytest.raises(ValueError), query_log.tracing("ask_notes", user_id="test-user"):
         raise ValueError("boom")
     assert saved_traces[0].outcome == "error"
 
@@ -70,7 +70,7 @@ def test_a_row_holds_ids_and_numbers_only() -> None:
     """
     text_fields = {name for name, hint in get_type_hints(QueryTrace).items() if can_hold_text(hint)}
     assert text_fields == {"user_id", "run_id", "case_id", "search_mode"}  # ids and labels, never health text
-    row = query_log.as_row(QueryTrace(feature="ask_notes"))
+    row = query_log.as_row(QueryTrace(feature="ask_notes", user_id="test-user"))
     assert set(QueryTrace.__dataclass_fields__) - {"started"} == set(row)  # every field is saved
 
 

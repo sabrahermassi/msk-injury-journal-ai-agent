@@ -31,7 +31,7 @@ class VectorRetriever:
         self.documents = documents  # also search the user's PDF chunks (off: notes only)
 
     def search(self, question: str, top_k: int, filters: SearchFilters | None = None) -> list[RetrievedChunk]:
-        return retrieve(question, self.embed_model, filters, top_k, self.user_id, self.documents)
+        return retrieve(question, self.embed_model, filters, top_k, user_id=self.user_id, documents=self.documents)
 
 
 MODES = [
@@ -59,7 +59,7 @@ def make_retriever(mode: str, embed_model: str, user_id: str = EVAL_USER, docume
         return MultiQueryRetriever(HybridRetriever([bm25, vector]))
     if mode == "hybrid+hyde":
         return HydeRetriever(HybridRetriever([bm25, vector]))
-    # Step 9 on the chosen pipeline: change the question, search with weighted 0.7, then MiniLM reranks
+    # On the chosen pipeline: change the question, search with weighted 0.7, then MiniLM reranks
     # the 20 candidates against the ORIGINAL question (the rewrite is only used for searching).
     if mode == "weighted-0.7+rewrite+minilm":
         return CrossEncoderRetriever(RewriteRetriever(WeightedRetriever(bm25, vector, 0.7)), "minilm")
@@ -67,7 +67,7 @@ def make_retriever(mode: str, embed_model: str, user_id: str = EVAL_USER, docume
         return CrossEncoderRetriever(MultiQueryRetriever(WeightedRetriever(bm25, vector, 0.7)), "minilm")
     if mode == "weighted-0.7+hyde+minilm":
         return CrossEncoderRetriever(HydeRetriever(WeightedRetriever(bm25, vector, 0.7)), "minilm")
-    if mode == "weighted-0.7+rerank":  # reranking on top of the fusion chosen in step 7
+    if mode == "weighted-0.7+rerank":  # reranking on top of the chosen fusion
         return RerankRetriever(WeightedRetriever(bm25, vector, 0.7))
     if mode in ("weighted-0.7+minilm", "weighted-0.7+bge"):  # cross-encoder on top of weighted 0.7
         return CrossEncoderRetriever(WeightedRetriever(bm25, vector, 0.7), mode.removeprefix("weighted-0.7+"))

@@ -1,4 +1,4 @@
-"""Project 4.1 step 1: answer the same golden questions six ways and compare them.
+"""Project 4.1: answer the same golden questions six ways and compare them.
 
 - rag: the 5 closest chunks above the 0.65 cutoff (today's search), then one answer call
 - rag-best: Project 3's chosen search (weighted 0.7 + MiniLM), top 5, no cutoff, then one answer call
@@ -238,7 +238,7 @@ def run_summary(question: str, notes: list[str], summary: str, call: Call, outco
 
 def run_rag(question: str, call: Call, user_id: str = SYNTHETIC_USER, outcome: Outcome | None = None) -> Outcome:
     outcome = outcome or Outcome()
-    chunks = [c for c in retrieve(question, require_env("EMBED_MODEL"), None, TOP_K, user_id) if c.score >= MIN_SCORE]
+    chunks = [c for c in retrieve(question, require_env("EMBED_MODEL"), None, TOP_K, user_id=user_id) if c.score >= MIN_SCORE]
     if not chunks:
         outcome.answer = "I could not find that in your notes."  # no model call, like the app
         return outcome
@@ -261,7 +261,7 @@ def run_rag_best(question: str, call: Call, search: Search, outcome: Outcome | N
     return answer_with("passages", context, question, call, outcome)
 
 
-# Written from the step 1 results (rag-best won count, trend and none; cag won advice and value),
+# Written from the first results (rag-best won count, trend and none; cag won advice and value),
 # so the combination's score is optimistic: the router was tuned on the same questions.
 ROUTE = """Pick how to answer a question about the user's injury journal. Reply with one word only.
 search: finds the 5 passages closest to the question. Use it for when something happened, how many times,
