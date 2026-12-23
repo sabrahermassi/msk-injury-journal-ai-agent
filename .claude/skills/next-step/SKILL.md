@@ -22,7 +22,7 @@ Typing /next-step means: I am about to start a hub step. Read it, check it, and 
 
 ## 3. Read what the step touches
 
-- Read the doc map in `.claude/skills/docs-check/SKILL.md` (step 2) and pick the docs that match what the step changes. Read only the matching section of each (grep first), and each doc at most once. The map has no row for the project README, so for anything it does not cover use `docs/<project>/README.md`.
+- Read the doc map in `.claude/skills/docs-check/SKILL.md` (step 2) and pick the docs that match what the step changes. Read only the matching section of each (grep first), and each doc at most once. For anything it does not cover, use `docs/<project>/README.md`.
 - Grep the code for each file, function or table the step names. Confirm it exists, and whether the step is already done.
 - Use `CLAUDE.md` for the rules. Code beats docs: if they disagree, believe the code.
 
