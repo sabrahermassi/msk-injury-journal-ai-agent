@@ -10,7 +10,7 @@ from app.core.db import connect
 
 # These tests need a real Postgres (docker compose up -d). Without DATABASE_URL they are skipped.
 # They run in a transaction that is rolled back, but setup_db changes the schema: use a database ending in _eval.
-needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 
 
 def vector(*first: float) -> list[float]:

@@ -88,7 +88,7 @@ def test_a_data_error_gives_a_fixed_reason_never_the_value() -> None:
 
 needs_db = pytest.mark.skipif(
     not (os.environ.get("DATABASE_URL") and os.environ.get("READER_DATABASE_URL")),
-    reason="needs DATABASE_URL and READER_DATABASE_URL (docker compose up -d)",
+    reason="needs DATABASE_URL and READER_DATABASE_URL (use --env-file .env.test, see README.md)",
 )
 
 

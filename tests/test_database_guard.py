@@ -1,4 +1,4 @@
-"""The check in tests/conftest.py that keeps the tests off every database but a *_test one."""
+"""The check in tests/conftest.py that keeps the tests off every database but a *_test one, and off the app's own users."""
 
 import os
 import subprocess
@@ -6,10 +6,11 @@ import sys
 
 import pytest
 
-from tests.conftest import DATABASE_URLS, wrong_databases
+from tests.conftest import DATABASE_URLS, unsafe_urls
 
-TEST = "postgresql://u:secret@localhost/injury_test"
+TEST = "postgresql://u_test:secret@localhost/injury_test"
 REAL = "postgresql://u:secret@localhost/injury_ai"
+OWNER = "postgresql://injury:secret@localhost/injury_test"
 
 
 @pytest.mark.parametrize("env", [
@@ -18,9 +19,11 @@ REAL = "postgresql://u:secret@localhost/injury_ai"
     {"DATABASE_URL": TEST},
     {"DATABASE_URL": TEST, "READER_DATABASE_URL": TEST, "ADMIN_DATABASE_URL": TEST},
     {"DATABASE_URL": f"{REAL}?dbname=injury_test"},
+    {"DATABASE_URL": OWNER, "READER_DATABASE_URL": TEST},  # without an admin URL, the owner's password is never set
+    {"DATABASE_URL": TEST, "ADMIN_DATABASE_URL": OWNER},
 ])
 def test_no_database_or_a_test_database_is_allowed(env: dict[str, str]) -> None:
-    assert wrong_databases(env) == []
+    assert unsafe_urls(env) == []
 
 
 @pytest.mark.parametrize("url", [
@@ -33,8 +36,17 @@ def test_no_database_or_a_test_database_is_allowed(env: dict[str, str]) -> None:
 ])
 @pytest.mark.parametrize("key", DATABASE_URLS)
 def test_any_other_database_is_refused_without_showing_the_password(key: str, url: str) -> None:
-    wrong = wrong_databases({"DATABASE_URL": TEST, "READER_DATABASE_URL": TEST, "ADMIN_DATABASE_URL": TEST, key: url})
+    wrong = unsafe_urls({"DATABASE_URL": TEST, "READER_DATABASE_URL": TEST, "ADMIN_DATABASE_URL": TEST, key: url})
     assert len(wrong) == 1 and wrong[0].startswith(key) and "secret" not in wrong[0]
+
+
+@pytest.mark.parametrize(("env", "key"), [
+    ({"DATABASE_URL": OWNER, "READER_DATABASE_URL": "postgresql://injury_reader:secret@localhost/injury_test"}, "READER_DATABASE_URL"),
+    ({"DATABASE_URL": OWNER, "READER_DATABASE_URL": f"{TEST}?user=injury_reader"}, "READER_DATABASE_URL"),
+    ({"DATABASE_URL": "postgresql://injury_writer:secret@localhost/injury_test", "ADMIN_DATABASE_URL": OWNER}, "DATABASE_URL"),
+])
+def test_a_user_whose_password_the_tests_would_change_must_be_a_test_user(env: dict[str, str], key: str) -> None:
+    assert unsafe_urls(env) == [f"{key} needs its own user, with a name that ends in _test"]
 
 
 def test_a_run_on_another_database_stops_before_the_first_test() -> None:

@@ -42,7 +42,7 @@ def eval_user(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     The question embedding is faked the same way. Deleted afterwards. Needs Postgres.
     """
     if not os.environ.get("DATABASE_URL"):
-        pytest.skip("needs DATABASE_URL (docker compose up -d)")
+        pytest.skip("needs DATABASE_URL (use --env-file .env.test, see README.md)")
     monkeypatch.setattr("app.ask_notes.retrieve.embed_query", lambda text, model: fake_embedding(text))
     setup_db()
     user_id = f"test-{uuid.uuid4()}"

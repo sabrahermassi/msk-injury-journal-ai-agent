@@ -12,30 +12,36 @@ from app.core import query_log
 DATABASE_URLS = ("DATABASE_URL", "READER_DATABASE_URL", "ADMIN_DATABASE_URL")
 
 
-def wrong_databases(env: Mapping[str, str]) -> list[str]:
-    """The database URLs that are set but do not name a *_test database. Never shows a URL: it holds a password."""
+def unsafe_urls(env: Mapping[str, str]) -> list[str]:
+    """What is wrong with the database URLs that are set: each must name a *_test database, and a user whose password
+    setup_db sets must be a *_test user, because users are shared by all databases on a server.
+    Never shows a URL: it holds a password."""
+    sets_password = {"READER_DATABASE_URL"} | ({"DATABASE_URL"} if env.get("ADMIN_DATABASE_URL") else set())
     wrong = []
     for key in DATABASE_URLS:
         if not env.get(key):
             continue
         try:
-            name = str(conninfo_to_dict(env[key]).get("dbname") or "")  # the name psycopg connects to, ?dbname= included
+            info = conninfo_to_dict(env[key])  # read the way psycopg connects, ?dbname= and ?user= included
         except psycopg.ProgrammingError:
             wrong.append(f"{key} is not a valid database URL")
             continue
+        name = str(info.get("dbname") or "")
         if not re.fullmatch(r"[\w-]+", name):  # empty, or a "/" in the password moved part of it into the name
             wrong.append(f"{key} has no plain database name")
         elif not name.endswith("_test"):
             wrong.append(f"{key} names the database {name!r}")
+        elif key in sets_password and not str(info.get("user") or "").endswith("_test"):
+            wrong.append(f"{key} needs its own user, with a name that ends in _test")
     return wrong
 
 
 def pytest_sessionstart() -> None:
     """Stop before the first test: the tests write and delete rows. Once per run, because some tests set fake URLs."""
-    wrong = wrong_databases(os.environ)
+    wrong = unsafe_urls(os.environ)
     if wrong:
         pytest.exit(
-            f"The tests run only on a database whose name ends in _test. {'; '.join(wrong)}.\n"
+            f"The tests run only on a test database, whose name ends in _test. {'; '.join(wrong)}.\n"
             "Create one with: docker compose exec db createdb -U injury injury_test\n"
             "Then run: uv run --env-file .env.test pytest -q -rs   (README.md, \"Test database\", says what goes in .env.test)",
             returncode=2,

@@ -301,7 +301,7 @@ def test_the_file_route_says_not_found_or_file_missing_and_rejects_a_bad_id(monk
 
 # ---------- with Postgres ----------
 
-needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 
 
 def new_user() -> Iterator[str]:

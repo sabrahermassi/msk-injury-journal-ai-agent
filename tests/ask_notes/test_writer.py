@@ -12,14 +12,14 @@ from app.ask_notes.setup_db import setup_db, setup_writer
 from app.core.db import connect
 
 # These tests need a real Postgres (docker compose up -d). Without DATABASE_URL they are skipped.
-needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 
 WRITER = "injury_writer_test"  # not injury_writer, so a test never changes the real writer
 LEAKY_ROLE = "leaky_writer_test_role"
 
 
 def admin_url() -> str:
-    """The user that may make roles: ADMIN_DATABASE_URL when .env has one, else DATABASE_URL."""
+    """The user that may make roles: ADMIN_DATABASE_URL when it is set, else DATABASE_URL."""
     return os.environ.get("ADMIN_DATABASE_URL") or os.environ["DATABASE_URL"]
 
 

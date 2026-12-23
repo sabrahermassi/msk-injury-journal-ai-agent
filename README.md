@@ -186,7 +186,7 @@ DATABASE_URL=postgresql://injury:injury@localhost:5432/injury_test
 READER_DATABASE_URL=postgresql://injury_reader_test:reader-test@localhost:5432/injury_test
 ```
 
-Keep the name `injury_reader_test`: Postgres users are shared by all databases on the server, and the tests set this user's password. With the app's own reader, they would break the app's database questions.
+Keep the name `injury_reader_test`: Postgres users are shared by all databases on the server, and the tests set this user's password. With the app's own reader, they would break the app's database questions, so they refuse a reader whose name does not end in `_test`.
 
 **Start**, each in its own terminal:
 

@@ -464,7 +464,7 @@ def test_run_select_copies_one_user_and_switches_role_before_the_model_sql(monke
     assert copy < role < model
 
 
-@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (docker compose up -d)")
+@pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 def test_run_select_cannot_read_other_users_however_notes_is_spelled() -> None:
     from app.ask_notes.setup_db import setup_db
     from app.core.db import connect
