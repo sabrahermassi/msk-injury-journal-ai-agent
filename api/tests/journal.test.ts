@@ -151,11 +151,14 @@ describe("Journal API", () => {
     expect(python.highlightRequests).toEqual([body]);
     expect((await request(app(python)).post("/api/journal/summary/highlights").send({ body_part: null })).status).toBe(200);
     expect((await request(app(python)).post("/api/journal/summary/highlights").send({ body_part: "k".repeat(200) })).status).toBe(200);
+    expect((await request(app(python)).post("/api/journal/summary/highlights").send({ body_part: "knee", skip: 10 })).status).toBe(200);
+    expect(python.highlightRequests.at(-1)).toEqual({ body_part: "knee", skip: 10 });
   });
 
   it.each([
     {},
     { body_part: "knee", extra: 1 },
+    { body_part: "knee", skip: -1 },
     { body_part: "k".repeat(201) },
     { body_part: "knee\u0000" },
     { body_part: "knee", date_from: "15/10/2026" },

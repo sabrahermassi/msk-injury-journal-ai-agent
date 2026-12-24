@@ -1,157 +1,168 @@
-/* The doctor summary page, in the same cards as Search. Only variables from index.css. */
-.summary-filters {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); /* grows with the text size */
-  align-items: end;
-}
-
-.summary-filters input {
-  width: 100%;
-  min-width: 0;
-}
-
-.sum-hint {
-  color: var(--muted);
-  font-size: var(--text-secondary);
-  margin: 8px 0 0;
-}
-
-.sum-card {
-  margin: 18px 0;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  padding: 20px 22px;
-}
-
-.sum-card h2 {
-  margin: 0 0 4px;
-  font-family: var(--serif);
-}
-
-.sum-facts {
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: var(--text-secondary);
-}
-
-.sum-trend {
-  margin: 0 0 14px;
-  padding: 8px 12px;
-  background: var(--sage);
-  color: var(--sage-text);
-  border-radius: var(--radius-control);
-  font-size: var(--text-secondary);
-}
-
-.sum-entries {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* The doctor summary: a centred start like Ask, then a sheet with its sources. Only variables from index.css. */
+.sum-toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 22px;
 }
 
-.sum-entries li {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+.start .sum-toolbar {
+  justify-content: center;
 }
 
-.sum-date {
-  color: var(--muted);
-  font-size: var(--text-secondary);
+.sum-toolbar .sum-print {
+  margin-left: auto;
 }
 
-.sum-line,
-.sum-field {
-  margin: 0 0 4px;
-  font-size: var(--text-secondary);
+.start .sum-toolbar .sum-print {
+  margin-left: 0;
 }
 
-.sum-field span {
-  color: var(--muted);
+.sum-picker {
+  position: relative;
+  width: min(100%, 340px);
 }
 
-.sum-link {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--sage-text);
-  font-size: var(--text-secondary);
-  text-decoration: underline;
+.sum-picker > button {
+  width: 100%;
+  justify-content: space-between;
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+
+.sum-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-control);
+}
+
+.sum-menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
   cursor: pointer;
 }
 
-.sum-note {
-  margin: 8px 0 0;
-  padding: 8px 12px;
-  border-left: 3px solid var(--chart);
-  color: var(--text);
-  white-space: pre-wrap;
-  font-size: var(--text-secondary);
-}
-
-.sum-highlights {
-  margin: 10px 0 14px;
-}
-
-.sum-highlights-button:disabled {
+.sum-hint {
+  margin: 0 0 8px;
   color: var(--muted);
-  cursor: default;
-}
-
-.sum-picks {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
   font-size: var(--text-secondary);
 }
 
-.sum-picks li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  padding: 6px 0;
+.start .sum-left-out {
+  text-align: center;
+}
+
+.sum-outline {
+  max-width: 640px;
+  margin: 0 auto;
+  opacity: 0.75;
+}
+
+.sum-outline > p,
+.sum-outline div p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-secondary);
+}
+
+.sum-outline div {
+  padding: 14px 0;
   border-top: 1px solid var(--border);
 }
 
-.sum-picks q {
-  flex: 1 1 260px;
+.sum-outline > p {
+  margin-bottom: 10px;
 }
 
-.sum-picks a {
-  color: var(--sage-text);
-  font-size: var(--text-secondary);
+.sum-outline h2 {
+  margin: 0;
+  font-size: 1.125rem;
 }
 
-.sum-tag {
-  padding: 1px 10px;
+.sum-outline span {
+  display: block;
+  width: 90%;
+  height: 9px;
+  margin-top: 8px;
+  border-radius: var(--radius-tag);
+  background: var(--sage);
+}
+
+.sum-outline span:last-child {
+  width: 65%;
+}
+
+.sum-sheet h2 {
+  margin: 0 0 4px;
+  font-size: 1.75rem;
+}
+
+.sum-part h3 {
+  margin: 22px 0 4px;
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+  font-weight: 500;
+}
+
+.sum-part p {
+  margin: 0;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+button.sum-mark {
+  min-width: 22px;
+  min-height: 0;
+  margin-left: 3px;
+  padding: 0 4px;
+  border: 0;
   border-radius: var(--radius-tag);
   background: var(--sage);
   color: var(--sage-text);
   font-size: var(--text-small);
   font-weight: 600;
+  vertical-align: super;
+  line-height: 1.5;
 }
 
-@media (max-width: 600px) {
-  .sum-entries li {
-    grid-template-columns: 1fr;
-  }
+button.sum-remove {
+  min-width: 24px;
+  min-height: 24px;
+  margin-left: 8px; /* apart from the source number, so one is not tapped for the other */
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 400;
 }
 
-/* Print: only the summary, no sidebar, no buttons, so the browser's "Save as PDF" gives a clean page. */
+.sum-undo {
+  margin-bottom: 10px;
+}
+
+/* Print: the sheet and its sources, so the browser's "Save as PDF" gives a clean page. */
 @media print {
   .sidebar,
   .topbar,
-  .summary-filters,
-  .sum-link {
+  .summary .page-head,
+  .summary .note,
+  .summary .loading,
+  .sum-toolbar,
+  .sum-hint.sum-left-out,
+  .sum-blank,
+  .sum-undo,
+  .sum-remove {
     display: none !important;
   }
 
@@ -159,8 +170,13 @@
     display: block;
   }
 
-  .sum-card {
+  .sum-part {
     break-inside: avoid;
-    border-color: var(--input);
+  }
+
+  .summary .side {
+    position: static;
+    max-height: none;
+    margin-top: 16px;
   }
 }

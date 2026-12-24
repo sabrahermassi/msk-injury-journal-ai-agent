@@ -18,8 +18,8 @@ export const ALLOWED_ORIGINS = fromSetting(process.env.ALLOWED_ORIGINS, ["http:/
 export const DOCUMENT_UPLOAD_TIMEOUT_MS = 120_000;
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // the same 10 MB as Python's check
 
-// "Show treatments and effects" makes one model call, and a second if no quote passed the check.
-// 10 notes of double length took 11 to 14 s a call. 90 s leaves room for one slow call (up to 60 s), under the upload's 120 s.
+// Each batch of summary quotes is one model call, and a second if no quote passed the check.
+// A call reads 3 notes and takes a few seconds. 90 s leaves room for one slow call (up to 60 s), under the upload's 120 s.
 export const HIGHLIGHTS_TIMEOUT_MS = 90_000;
 
 // How long the other calls to Python may take. Without a limit, a stuck Python service leaves the page waiting for minutes.

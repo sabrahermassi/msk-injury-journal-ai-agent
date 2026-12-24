@@ -14,7 +14,7 @@ async function answerEverything(page: Page) {
   await answerToday(page);
 }
 
-test("the app opens on Today, with the newest notes and the counts", async ({ page }) => {
+test("the app opens on Your progress, with the newest notes and the counts", async ({ page }) => {
   await answerEverything(page);
   const notes = [6, 5, 4, 3, 2, 1].map((id) => note(id, `March ${id}, 2024. Made-up note ${id}.`));
   await page.route("**/api/journal", (route) => route.fulfill({ json: notes }));
@@ -108,7 +108,7 @@ test("half-typed PDF corrections and a draft note are still there after another 
   await page.getByLabel("Doctor").fill("Dr. Made-up");
 
   await page.getByRole("button", { name: "Write a note" }).click();
-  await page.getByRole("navigation").getByRole("button", { name: "Today" }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Your progress" }).click();
   await page.getByRole("button", { name: "New entry" }).click();
   await expect(page.getByLabel("New note")).toHaveValue("Made-up draft.");
   await page.getByRole("button", { name: "Upload a PDF" }).click();
@@ -129,14 +129,14 @@ test("an upload started on New entry goes on while another page is shown", async
   await page.getByRole("button", { name: "Upload a PDF" }).click();
   await page.locator(".file-input").setInputFiles({ name: "made-up.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
 
-  await page.getByRole("navigation").getByRole("button", { name: "Today" }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Your progress" }).click();
   answer();
   await page.getByRole("button", { name: "New entry" }).click();
   await page.getByRole("button", { name: "Upload a PDF" }).click();
   await expect(page.locator(".upload-status")).toContainText("Made-up refusal.");
 });
 
-test("Today says what failed, and Try again loads it", async ({ page }) => {
+test("Your progress says what failed, and Try again loads it", async ({ page }) => {
   await answerEverything(page);
   let working = false;
   await page.route("**/api/journal", (route) =>

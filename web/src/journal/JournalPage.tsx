@@ -172,7 +172,7 @@ export default function JournalPage({
 
   return (
     <PageLayout
-      title="Search"
+      title="Search your journal"
       intro="Words search your notes. A body part or dates alone also show PDFs. Body part also finds longer names, so knee finds right knee."
       rail={
         <>

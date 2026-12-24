@@ -39,7 +39,7 @@ flowchart LR
 | `GET /api/journal/body-parts` | The body parts in the notes, for the dropdown | `GET /journal/body-parts` |
 | `GET /api/journal/timeline` | Pain over time per body part | `GET /journal/timeline` |
 | `GET /api/journal/summary` | The doctor summary: each injury's notes and PDFs, by plain code | `GET /journal/summary` |
-| `POST /api/journal/summary/highlights` | One injury's treatments, effects and limits, quoted from its notes by the model, on demand | `POST /journal/summary/highlights` |
+| `POST /api/journal/summary/highlights` | Sentences of one injury by topic, quoted from 3 of its notes by the model, on demand | `POST /journal/summary/highlights` |
 | `POST /api/documents` | Upload a PDF; it is read, and the fields come back or the PDF is refused | `POST /documents` |
 | `GET /api/documents` | List the saved documents with their fields | `GET /documents` |
 | `PUT /api/documents/:id/fields` | Correct a document's extracted fields | `PUT /documents/{document_id}/fields` |
@@ -260,9 +260,9 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 
 ### `POST /api/journal/summary/highlights`
 
-**Body:** `{body_part, date_from?, date_to?}`. `body_part` is required: the injury as the summary names it, or `null` for the group with no body part. Unknown fields are refused. Max 200 characters, no NUL.
+**Body:** `{body_part, date_from?, date_to?, skip?}`. `skip` (0 to 2000, default 0) passes over the newest notes, so the next 10 are read. `body_part` is required: the injury as the summary names it, or `null` for the group with no body part. Unknown fields are refused. Max 200 characters, no NUL.
 
-**Success:** `200`, `{status, highlights, notes_read, notes_in_range, dropped}`. `status` is `ok`, `none_found` (the model found nothing, or the injury has no notes) or `could_not_check` (no quote passed the check, even after one retry). Each highlight is `{note_id, note_date, category, quote}`, with `category` one of `treatment`, `effect` or `limit`. The model only picks sentences: Python keeps a quote only if it is word for word in the note it names, so the page never shows words the model wrote. At most the newest 10 notes of the injury in the range go to the model; `notes_in_range` says how many there were. `dropped` counts items that failed the check.
+**Success:** `200`, `{status, highlights, notes_read, notes_in_range, dropped}`. `status` is `ok`, `none_found` (the model found nothing, or the injury has no notes) or `could_not_check` (no quote passed the check, even after one retry). Each highlight is `{note_id, note_date, category, quote}`, with `category` one of `where`, `treatment`, `helped`, `not_helped`, `effect` or `limit`. The model only picks sentences: Python keeps a quote only if it is word for word in one of the notes read and is not about another body part, so the page never shows words the model wrote. One call reads at most 3 notes of the injury in the range, newest first after `skip`; `notes_read` says how many, and `notes_in_range` how many the injury has. `dropped` counts items that failed the check.
 
 This is the only journal route that calls a model. It makes one call, and a second if no quote passed. The TS API waits up to 90 s (`HIGHLIGHTS_TIMEOUT_MS`).
 
@@ -291,7 +291,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `GET /journal/body-parts` | none | `200`, the list | TS API |
 | `GET /journal/timeline` | none | `200`, the list | TS API |
 | `GET /journal/summary` | optional `date_from`, `date_to`; `422` if backwards | `200`, `{injuries: [...]}` | TS API |
-| `POST /journal/summary/highlights` | `{body_part, date_from?, date_to?}`; `422` if invalid | `200`, `{status, highlights, ...}` | TS API |
+| `POST /journal/summary/highlights` | `{body_part, date_from?, date_to?, skip?}`; `422` if invalid | `200`, `{status, highlights, ...}` | TS API |
 | `POST /documents` | multipart, one PDF in `file` | `200`, `{document, created, chunks, blank_pages}` | TS API |
 | `GET /documents` | none | `200`, `{documents: [...]}` | TS API |
 | `PUT /documents/{document_id}/fields` | as `/api/documents/:id/fields` | `200`, the document | TS API |

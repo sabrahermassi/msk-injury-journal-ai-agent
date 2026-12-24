@@ -10,8 +10,8 @@ import Icon from "./Icon";
 type Page = "today" | "agent" | "new" | "journal" | "summary";
 
 const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] = [
-  { id: "today", label: "Today", icon: <GridIcon /> },
-  { id: "journal", label: "Search", icon: <SearchIcon /> },
+  { id: "today", label: "Your progress", icon: <GridIcon /> },
+  { id: "journal", label: "Search your journal", icon: <SearchIcon /> },
   { id: "agent", label: "Ask your journal", tag: "AI agent", icon: <ChatIcon /> },
   { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
 ];

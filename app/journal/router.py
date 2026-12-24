@@ -4,7 +4,7 @@ POST /journal              this user's notes, filtered exactly; optional text fi
 GET  /journal/body-parts   the body parts in this user's notes, for the dropdown
 GET  /journal/timeline     severity over time per body part, from the saved fields (no note text)
 GET  /journal/summary      the doctor summary, layer 1: each injury's notes and PDFs, by plain code (no note text, no model)
-POST /journal/summary/highlights  layer 2: treatments, effects and limits of one injury, quoted from its notes (one model call, checked)
+POST /journal/summary/highlights  layer 2: sentences by topic for one injury, quoted from 3 of its notes (one model call, checked)
 
 They replace Project 1's /search and /body-parts, which read the old JSON file, not the Postgres notes
 the agent uses. Note text goes to the user's own page only, never to the logs.
@@ -27,7 +27,7 @@ from app.journal.notes import (
     timeline,
 )
 from app.journal.highlights import Highlights, highlights
-from app.journal.summary import Summary, summary
+from app.journal.summary import MAX_NOTES, Summary, summary
 from app.core.search_filters import SearchFilters
 
 router = APIRouter(tags=["journal"])
@@ -37,6 +37,7 @@ class HighlightsRequest(StrictRequest):
     body_part: str | None = Field(max_length=200)  # the injury as the summary shows it; null = the group with no body part
     date_from: date | None = None
     date_to: date | None = None
+    skip: int = Field(default=0, ge=0, le=MAX_NOTES)  # how many of the newest notes were already read
 
     @field_validator("body_part")
     @classmethod
@@ -98,4 +99,5 @@ def summary_endpoint(date_from: date | None = None, date_to: date | None = None)
 
 @router.post("/journal/summary/highlights")
 def highlights_endpoint(request: HighlightsRequest) -> Highlights:
-    return highlights(ONLY_USER, body_part=request.body_part, date_from=request.date_from, date_to=request.date_to)
+    return highlights(ONLY_USER, body_part=request.body_part, date_from=request.date_from, date_to=request.date_to,
+                      skip=request.skip)

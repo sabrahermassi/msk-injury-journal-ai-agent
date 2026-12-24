@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-// The app opens on Today: these answer its calls. Register after a catch-all route; a test's own routes, added later, win.
+// The app opens on Your progress: these answer its calls. Register after a catch-all route; later routes win.
 export async function answerToday(page: Page) {
   await page.route("**/api/journal/timeline", (route) => route.fulfill({ json: [] }));
   await page.route(/\/api\/journal\/summary(\?|$)/, (route) => route.fulfill({ json: { injuries: [] } }));

@@ -1,4 +1,4 @@
-"""Eval of the doctor summary highlights on made-up notes (eval/journal/highlights.json). Calls the real model.
+"""Eval of the doctor summary highlights on made-up notes (eval/journal/highlights.json and summary.json). Calls the real model.
 
 For each injury it saves its notes for a test user, asks for the highlights, and compares them with the sentences
 a person marked by hand. It reports: items shown, items dropped by the check, recall of the labelled sentences, how
@@ -25,6 +25,7 @@ from app.core.run_record import run_record
 from app.journal.highlights import Highlight, highlights
 
 DATA = Path(__file__).parents[2] / "eval" / "journal" / "highlights.json"
+MORE = DATA.with_name("summary.json")  # where it hurts, what helped and what did not
 RESULTS = Path(__file__).parents[2] / "eval" / "journal" / "results"
 EVAL_USER = "highlights-eval"
 
@@ -35,9 +36,9 @@ def matches(label: str, shown: Highlight, note_id: int) -> bool:
     return shown.note_id == note_id and (wanted in said or said in wanted)
 
 
-def run() -> dict[str, Any]:
-    made_with = run_record([DATA])
-    cases = json.loads(DATA.read_text(encoding="utf-8"))["injuries"]
+def run(data: Path = DATA) -> dict[str, Any]:
+    made_with = run_record([data])
+    cases = json.loads(data.read_text(encoding="utf-8"))["injuries"]
     per_injury = []
     with connect() as conn:
         conn.execute("DELETE FROM notes WHERE user_id = %s", (EVAL_USER,))
@@ -85,12 +86,13 @@ def run() -> dict[str, Any]:
 def main() -> None:
     require_eval_database()
     setup_db()
-    summary = run()
     RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"highlights-{datetime.now():%Y%m%d-%H%M}.json"
-    path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    print({k: v for k, v in summary.items() if k not in ("per_injury", "made_with")})
-    print("saved", path)
+    for data in (DATA, MORE):
+        summary = run(data)
+        path = RESULTS / f"{data.stem}-{datetime.now():%Y%m%d-%H%M}.json"
+        path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        print({k: v for k, v in summary.items() if k not in ("per_injury", "made_with")})
+        print("saved", path)
 
 
 if __name__ == "__main__":

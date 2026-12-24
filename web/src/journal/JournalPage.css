@@ -155,12 +155,6 @@ button.show-more {
   gap: 6px;
 }
 
-.score {
-  color: var(--muted);
-  font-size: var(--text-small);
-  font-variant-numeric: tabular-nums;
-}
-
 /* The timeline card. */
 .timeline-top {
   display: flex;
@@ -301,7 +295,7 @@ a.open-pdf {
   font-weight: 600;
 }
 
-/* Today: one line per note, not clickable. */
+/* Your progress: one line per note, not clickable. */
 .results.recent li {
   display: block;
   padding: 0;

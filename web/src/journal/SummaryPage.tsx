@@ -1,257 +1,285 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchNote } from "../ask-notes/api";
-import { messageFor } from "../server-message";
+import { fetchNote, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
-import PageLayout from "../PageLayout";
-import BodyPartsCard from "./BodyPartsCard";
-import RecordCard from "./RecordCard";
+import { messageFor } from "../server-message";
 import Failed from "./Failed";
-import { fetchHighlights, fetchSummary, type Highlights, type InjurySummary, type SummaryDocument, type SummaryNote } from "./api";
+import { fetchHighlights, fetchSummary, type InjurySummary } from "./api";
+import { buildSheet, SECTIONS, type Area, type Pick, type SectionId, type Source } from "./sheet";
 import { sentenceCase } from "./words";
 import "./SummaryPage.css";
 
-const NOT_RECORDED = "not recorded";
+// The sheet being written, or written. areas are the facts it was made from.
+type Written = { areas: Area[]; picks: Pick[]; read: number; writing: boolean; unchecked: boolean; error: string };
 
-type Entry = { key: string; date: string | null; note?: SummaryNote; document?: SummaryDocument };
+const NEWEST_NOTES = 10; // of each area: only these can say how things are now
 
-// Notes and PDFs of one injury in one list, oldest first, the ones without a date last. Python sends each list in that order.
-function entriesOf(injury: InjurySummary): Entry[] {
-  const all: Entry[] = [
-    ...injury.notes.map((note) => ({ key: `n${note.note_id}`, date: note.note_date, note })),
-    ...injury.documents.map((document) => ({ key: `d${document.document_id}`, date: document.doc_date, document })),
-  ];
-  return all.sort((a, b) => (a.date === null ? 1 : 0) - (b.date === null ? 1 : 0) || (a.date ?? "").localeCompare(b.date ?? ""));
+const named = (injuries: InjurySummary[]) => injuries.filter((injury): injury is Area => injury.body_part !== null);
+
+function title(areas: Area[]): string {
+  const names = areas.map((area) => area.body_part);
+  const last = names.pop() ?? "";
+  return sentenceCase(names.length ? `${names.join(", ")} and ${last}` : last);
 }
 
-function title(bodyPart: string | null): string {
-  return bodyPart === null ? "Body part not recorded" : sentenceCase(bodyPart);
+function dateRange(areas: Area[]): string {
+  const dates = areas.flatMap((area) => [area.first_date, area.last_date]).flatMap((date) => date ?? []).sort();
+  if (!dates.length) return "No dates recorded";
+  const [first, last] = [dates[0], dates[dates.length - 1]];
+  return first === last ? shortDate(first) : `${shortDate(first)} to ${shortDate(last)}`;
 }
 
-function Field({ label, value }: { label: string; value: string | null }) {
-  return (
-    <p className="sum-field">
-      <span>{label}</span> {value ?? <em>{NOT_RECORDED}</em>}
-    </p>
-  );
-}
-
-function NoteEntry({ note }: { note: SummaryNote }) {
-  const [text, setText] = useState<string | null>(null);
-  const [error, setError] = useState("");
+function AreaPicker({ areas, chosen, onToggle }: { areas: Area[]; chosen: string[]; onToggle: (area: string) => void }) {
   const [open, setOpen] = useState(false);
-  const latest = useRef(0); // the newest request for this note: an older answer arriving late is ignored
+  const box = useRef<HTMLDivElement>(null);
 
-  function toggle() {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    setOpen(true);
-    if (text !== null) return;
-    const mine = ++latest.current;
-    fetchNote(note.note_id)
-      .then((found) => {
-        if (mine !== latest.current) return;
-        setText(found.text);
-        setError("");
-      })
-      .catch((failure: unknown) => {
-        if (mine === latest.current) setError(messageFor(failure, "Could not load this note."));
-      });
-  }
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => !box.current?.contains(event.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
 
   return (
-    <>
-      <p className="sum-line">
-        <strong>Note</strong>
-        {" · "}pain {note.severity ?? <em>{NOT_RECORDED}</em>}
-        {note.side && ` · ${note.side} side`}
-        {" · cause: "}
-        {note.cause ?? <em>{NOT_RECORDED}</em>}
-      </p>
-      <button type="button" className="sum-link" onClick={toggle} aria-expanded={open}>
-        {open ? "Hide note" : "Show note"}
+    <div
+      className="sum-picker"
+      ref={box}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        setOpen(false);
+        box.current?.querySelector("button")?.focus();
+      }}
+      onBlur={(event) => event.relatedTarget && !box.current?.contains(event.relatedTarget) && setOpen(false)}
+    >
+      <button type="button" className="secondary" aria-expanded={open} onClick={() => setOpen(!open)} disabled={!areas.length}>
+        <span>{chosen.length ? chosen.map(sentenceCase).join(", ") : "Choose your pain area"}</span>
+        <span aria-hidden="true">▾</span>
       </button>
-      {open && error && <p className="error">{error}</p>}
-      {open && !error && <blockquote className="sum-note">{text ?? "Loading…"}</blockquote>}
-    </>
-  );
-}
-
-function DocumentEntry({ document }: { document: SummaryDocument }) {
-  return (
-    <>
-      <p className="sum-line">
-        <strong>PDF</strong>
-        {" · "}
-        {document.title}
-        {document.side && ` · ${document.side} side`}
-      </p>
-      <Field label="Doctor" value={document.doctor} />
-      <Field label="Diagnosis" value={document.diagnosis} />
-      <Field label="Medications" value={document.medications} />
-      <Field label="Follow-ups" value={document.follow_ups} />
-      <a className="sum-link" href={documentFileUrl(document.document_id)} target="_blank" rel="noopener noreferrer">
-        Open PDF
-      </a>
-    </>
-  );
-}
-
-const CATEGORY_WORDS = { treatment: "Treatment", effect: "Effect", limit: "Limit" };
-
-// Layer 2, on demand: sentences the AI picked from this injury's notes. The page shows the sentence itself, word for word:
-// Python has already checked that each one is in the note it names. The AI writes nothing here.
-function HighlightsSection({
-  injury,
-  dateFrom,
-  dateTo,
-  loadedAt,
-  busy,
-  setBusy,
-}: {
-  injury: InjurySummary;
-  dateFrom: string;
-  dateTo: string;
-  loadedAt: number; // goes up each time the summary loads: the notes may have changed since a result was picked
-  busy: boolean; // some card is asking the model: one request at a time, because the one local model is slow
-  setBusy: (busy: boolean) => void;
-}) {
-  // What a result belongs to: the date range and the load of the summary it was asked after. When either changes (a note
-  // moved, a date corrected), the result on screen is no longer shown and a request still running is ignored.
-  const range = `${dateFrom}|${dateTo}|${loadedAt}`;
-  const [loadingFor, setLoadingFor] = useState<string | null>(null);
-  const [found, setFound] = useState<{ range: string; result: Highlights } | null>(null);
-  const [failed, setFailed] = useState<{ range: string; message: string } | null>(null);
-  const latest = useRef(0); // the newest request of this card: an older answer arriving late is ignored
-  const loading = loadingFor === range;
-  const result = found?.range === range ? found.result : null; // a result for another range or other notes is not shown
-  const error = failed?.range === range ? failed.message : "";
-
-  function load() {
-    const mine = ++latest.current;
-    setLoadingFor(range);
-    setFailed(null);
-    setBusy(true);
-    fetchHighlights(injury.body_part, dateFrom, dateTo)
-      .then((answer) => mine === latest.current && setFound({ range, result: answer }))
-      .catch((failure: Error) => mine === latest.current && setFailed({ range, message: failure.message }))
-      .finally(() => {
-        setBusy(false);
-        if (mine === latest.current) setLoadingFor(null);
-      });
-  }
-
-  return (
-    <div className="sum-highlights">
-      <button type="button" className="sum-link sum-highlights-button" onClick={load} disabled={busy || injury.note_count === 0}>
-        {result ? "Pick again" : "Show treatments and effects"}
-      </button>
-      {loading && <p className="loading">Reading the notes… this can take up to half a minute.</p>}
-      {error && <p className="error">{error}</p>}
-      {result && !loading && (
-        <>
-          <p className="sum-hint">Picked by AI, quoted from your notes.</p>
-          {result.status === "could_not_check" && (
-            <p className="empty">No highlights could be shown. The AI's answer could not be checked against your notes, so nothing from it is shown. Try picking highlights again.</p>
-          )}
-          {result.status === "none_found" && <p className="empty">The AI found no treatments, effects or limits in these notes.</p>}
-          {result.highlights.length > 0 && (
-            <ul className="sum-picks">
-              {result.highlights.map((pick) => (
-                <li key={`${pick.note_id}-${pick.quote}`}>
-                  <span className="sum-tag">{CATEGORY_WORDS[pick.category]}</span>
-                  <span className="sum-date">{pick.note_date ? shortDate(pick.note_date) : "No date"}</span>
-                  <q>{pick.quote}</q> <a href={`#entry-n${pick.note_id}`}>Go to note</a>
-                </li>
-              ))}
-            </ul>
-          )}
-          {result.notes_in_range > result.notes_read && (
-            <p className="sum-hint">Read the newest {result.notes_read} of {result.notes_in_range} notes.</p>
-          )}
-        </>
+      {open && (
+        <fieldset className="sum-menu">
+          <legend className="visually-hidden">Pain area</legend>
+          {areas.map((area) => (
+            <label key={area.body_part}>
+              <input type="checkbox" checked={chosen.includes(area.body_part)} onChange={() => onToggle(area.body_part)} />
+              {sentenceCase(area.body_part)}
+            </label>
+          ))}
+        </fieldset>
       )}
     </div>
   );
 }
 
-function InjuryCard({
-  injury,
-  dateFrom,
-  dateTo,
-  loadedAt,
-  busy,
-  setBusy,
-}: {
-  injury: InjurySummary;
-  dateFrom: string;
-  dateTo: string;
-  loadedAt: number;
-  busy: boolean;
-  setBusy: (busy: boolean) => void;
-}) {
-  const range =
-    injury.first_date && injury.last_date
-      ? injury.first_date === injury.last_date
-        ? shortDate(injury.first_date)
-        : `${shortDate(injury.first_date)} to ${shortDate(injury.last_date)}`
-      : null;
+// Before there is a summary: what it will hold.
+function Outline() {
+  const parts: [string, string, number][] = [
+    ["When it started", "The date, and what you were doing", 2],
+    ["Where it hurts", "In your own words", 1],
+    ["What I tried", "Treatments, medicines, exercises", 2],
+    ["What helped, and what did not", "With the note each line came from", 2],
+    ["Where I am now", "Latest pain and what you can't do yet", 1],
+  ];
   return (
-    <section className="sum-card">
-      <h2>{title(injury.body_part)}</h2>
-      <p className="sum-facts">
-        {range ?? <em>No dates recorded</em>}
-        {" · "}
-        {injury.note_count} {injury.note_count === 1 ? "note" : "notes"}
-        {" · "}
-        {injury.documents.length} {injury.documents.length === 1 ? "PDF" : "PDFs"}
-        {" · highest pain "}
-        {injury.highest_severity ?? <em>{NOT_RECORDED}</em>}
-        {" · latest pain "}
-        {injury.latest_severity ?? <em>{NOT_RECORDED}</em>}
-      </p>
-      {injury.pain_change && <p className="sum-trend">{injury.pain_change.text}</p>}
-      <HighlightsSection injury={injury} dateFrom={dateFrom} dateTo={dateTo} loadedAt={loadedAt} busy={busy} setBusy={setBusy} />
-      <ol className="sum-entries">
-        {entriesOf(injury).map((entry) => (
-          <li key={entry.key} id={`entry-${entry.key}`}>
-            <span className="sum-date">{entry.date ? shortDate(entry.date) : "No date"}</span>
-            <div>
-              {entry.note && <NoteEntry note={entry.note} />}
-              {entry.document && <DocumentEntry document={entry.document} />}
-            </div>
-          </li>
-        ))}
-      </ol>
+    <section className="card sum-outline">
+      <p>What your summary will look like</p>
+      {parts.map(([heading, hint, bars]) => (
+        <div key={heading}>
+          <h2>{heading}</h2>
+          <p>{hint}</p>
+          {Array.from({ length: bars }, (_, i) => (
+            <span key={i} aria-hidden="true" />
+          ))}
+        </div>
+      ))}
     </section>
   );
 }
 
-// The numbers come from plain code. Only the "Show treatments and effects" button uses a language model, and says so.
-// `visit` goes up each time the page is shown: the summary reloads.
+// The note a source points to, with the quoted words marked. Line breaks in the note do not break the match.
+function OpenedNote({ note, quote, onClose }: { note: Note; quote?: string; onClose: () => void }) {
+  const box = useRef<HTMLElement>(null);
+  const mark = useRef<HTMLElement>(null);
+  const words = quote?.split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const found = words ? new RegExp(words.join("\\s+")).exec(note.text) : null;
+  useEffect(() => {
+    (mark.current ?? box.current)?.scrollIntoView({ block: "nearest" });
+  }, [note, quote]);
+  return (
+    <section className="note" ref={box}>
+      <h3>
+        Note {note.note_date ? shortDate(note.note_date) : ""} {note.body_part ? `· ${sentenceCase(note.body_part)}` : ""}
+      </h3>
+      <p>
+        {found ? (
+          <>
+            {note.text.slice(0, found.index)}
+            <mark ref={mark}>{found[0]}</mark>
+            {note.text.slice(found.index + found[0].length)}
+          </>
+        ) : (
+          note.text
+        )}
+      </p>
+      <button type="button" className="secondary" onClick={onClose}>
+        Close
+      </button>
+    </section>
+  );
+}
+
+// The PDF sections come from code, so "none" is certain there. The others depend on what the AI picked, and it misses things.
+function emptyWords(section: SectionId, writing: boolean): string {
+  if (writing) return "Nothing yet.";
+  return section === "tests" || section === "medicines" ? "Nothing in your PDFs." : "The AI found nothing here. Check your notes.";
+}
+
+function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) {
+  const [removed, setRemoved] = useState<string[]>([]); // the last one is undone first
+  const [current, setCurrent] = useState(""); // the source chosen last
+  const [opened, setOpened] = useState<{ note: Note; quote?: string } | null>(null);
+  const [problem, setProblem] = useState("");
+  const latest = useRef(0); // the newest note asked for: an older answer arriving late is ignored
+
+  const built = buildSheet(written.areas, written.picks);
+  const sheet = SECTIONS.map(([id, heading]) => ({
+    id,
+    heading,
+    lines: built[id].filter((line) => !removed.includes(line.key)),
+  }));
+  // Numbered in the order the sheet first uses them.
+  const sources = new Map<string, Source>();
+  for (const { lines } of sheet) for (const line of lines) for (const source of line.sources) sources.set(source.key, source);
+  const numbers = new Map([...sources.keys()].map((key, index) => [key, index + 1]));
+
+  function show(source: Source) {
+    setCurrent(source.key);
+    const mine = ++latest.current;
+    setProblem("");
+    setOpened(null);
+    if (source.kind !== "note") return;
+    fetchNote(source.noteId)
+      .then((note) => mine === latest.current && setOpened({ note, quote: source.quote }))
+      .catch((failure: unknown) => mine === latest.current && setProblem(messageFor(failure, "Could not load this note.")));
+  }
+
+  const total = written.areas.reduce((sum, area) => sum + area.note_count, 0);
+
+  return (
+    <div className="columns">
+      <div className="column">
+        {written.writing && (
+          <p className="loading" role="status">
+            Reading your notes: {written.read} of {total}.
+          </p>
+        )}
+        {written.error && <Failed message={written.error} onRetry={onRetry} />}
+        {written.unchecked && <p className="sum-hint">Some of the AI's picks could not be checked against your notes, so they are not shown.</p>}
+        {removed.length > 0 && (
+          <button type="button" className="secondary sum-undo" onClick={() => setRemoved((all) => all.slice(0, -1))}>
+            Undo remove
+          </button>
+        )}
+        <article className="card sum-sheet">
+          <h2>{title(written.areas)}</h2>
+          <p className="sum-hint">{dateRange(written.areas)}</p>
+          {sheet.map(({ id, heading, lines }) => (
+            <section key={id} className={lines.length ? "sum-part" : "sum-part sum-blank"}>
+              <h3>{heading}</h3>
+              {lines.length ? (
+                <p>
+                  {lines.map((line) => (
+                    <span key={line.key} className="sum-line">
+                      {line.text}
+                      {line.sources.map((source) => (
+                        <button type="button" key={source.key} className="sum-mark" aria-label={`Source ${numbers.get(source.key)}`} onClick={() => show(source)}>
+                          {numbers.get(source.key)}
+                        </button>
+                      ))}
+                      <button type="button" className="sum-remove" aria-label={`Remove: ${line.text}`} onClick={() => setRemoved((all) => [...all, line.key])}>
+                        ×
+                      </button>{" "}
+                    </span>
+                  ))}
+                </p>
+              ) : (
+                <p className="sum-hint">{emptyWords(id, written.writing)}</p>
+              )}
+            </section>
+          ))}
+        </article>
+      </div>
+      <aside className="side card" aria-label="Sources">
+        <h2>Sources</h2>
+        <ol className="sources">
+          {[...sources.values()].map((source) => {
+            const body = (
+              <>
+                <span className="source-number">{numbers.get(source.key)}</span>
+                <span>
+                  {source.kind === "note" && source.quote && <q>{source.quote}</q>}
+                  <span className="cite-source">
+                    {source.kind === "note" ? "Note" : `${source.title} · Open PDF`}, {source.date ? shortDate(source.date) : "no date"}
+                  </span>
+                </span>
+              </>
+            );
+            return (
+              <li key={source.key}>
+                {source.kind === "pdf" ? (
+                  <a className="cite" href={documentFileUrl(source.documentId)} target="_blank" rel="noopener noreferrer" aria-current={current === source.key} onClick={() => show(source)}>
+                    {body}
+                  </a>
+                ) : (
+                  <button type="button" className="cite" aria-current={current === source.key} onClick={() => show(source)}>
+                    {body}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {problem && <p className="error">{problem}</p>}
+        {opened && (
+          <OpenedNote
+            note={opened.note}
+            quote={opened.quote}
+            onClose={() => {
+              setOpened(null);
+              setCurrent("");
+            }}
+          />
+        )}
+      </aside>
+    </div>
+  );
+}
+
+// You choose pain areas; the facts come from plain code, and the AI only picks which of your sentences go under which topic.
+// `visit` goes up each time the page is shown: the facts reload.
 export default function SummaryPage({ visit }: { visit: number }) {
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
   const [injuries, setInjuries] = useState<InjurySummary[] | null>(null);
   const [error, setError] = useState("");
-  const [shownFor, setShownFor] = useState(""); // the range the cards on screen were loaded for
-  const [loadedAt, setLoadedAt] = useState(0); // how many times the summary has loaded: a card's highlights are tied to it
   const [attempt, setAttempt] = useState(0); // "Try again" adds one
-  const [highlightsBusy, setHighlightsBusy] = useState(false); // one "Show treatments and effects" request at a time
-  const backwards = dateFrom !== "" && dateTo !== "" && dateFrom > dateTo;
-  const loaded = injuries !== null && shownFor === `${dateFrom}|${dateTo}`; // the cards on screen are for the range chosen
+  const [picked, setPicked] = useState<string[]>([]);
+  const [written, setWritten] = useState<Written | null>(null);
+  const [sheetNumber, setSheetNumber] = useState(0); // a new sheet starts with no removed lines
+  const run = useRef(0); // the writing now wanted: an older one stops
+  const usedFacts = useRef<Area[]>([]); // the facts the sheet was made from
 
   useEffect(() => {
-    if (visit === 0 || backwards) return; // not shown yet, or a range that can't be read
-    let current = true; // false once a newer request started: a late, older answer is ignored
-    fetchSummary(dateFrom, dateTo)
+    if (visit === 0) return; // not shown yet
+    let current = true;
+    fetchSummary()
       .then((found) => {
         if (!current) return;
         setInjuries(found);
-        setShownFor(`${dateFrom}|${dateTo}`);
-        setLoadedAt((n) => n + 1);
         setError("");
+        // A note moved, a date fixed or an entry deleted: the sheet no longer matches the journal.
+        const same = (area: Area) => JSON.stringify(named(found).find((other) => other.body_part === area.body_part)) === JSON.stringify(area);
+        if (!usedFacts.current.every(same)) {
+          usedFacts.current = [];
+          run.current++;
+          setWritten(null);
+        }
       })
       .catch((failure: Error) => {
         if (current) setError(failure.message);
@@ -259,45 +287,78 @@ export default function SummaryPage({ visit }: { visit: number }) {
     return () => {
       current = false;
     };
-  }, [visit, dateFrom, dateTo, backwards, attempt]);
+  }, [visit, attempt]);
 
-  return (
-    <PageLayout
-      title="Doctor summary"
-      intro={`To show at a visit, from your notes and PDFs. AI only helps with "Show treatments and effects".`}
-      rail={
-        !backwards && loaded && (
-          <>
-            <RecordCard injuries={injuries} />
-            <BodyPartsCard title="Injuries here" injuries={injuries} />
-          </>
-        )
+  const areas = named(injuries ?? []);
+  const chosen = areas.filter((area) => picked.includes(area.body_part));
+  const unnamed = injuries?.find((injury) => injury.body_part === null)?.note_count ?? 0;
+  const writing = written?.writing ?? false;
+
+  async function write() {
+    const mine = ++run.current;
+    usedFacts.current = chosen;
+    setSheetNumber((n) => n + 1);
+    let sheet: Written = { areas: chosen, picks: [], read: 0, writing: true, unchecked: false, error: "" };
+    setWritten(sheet);
+    try {
+      for (const area of chosen) {
+        // A few notes at a time, newest first, one request at a time: the one local model is slow.
+        for (let skip = 0; skip < area.note_count; ) {
+          const result = await fetchHighlights(area.body_part, skip);
+          if (mine !== run.current) return;
+          if (result.notes_read === 0) break;
+          sheet = {
+            ...sheet,
+            picks: [...sheet.picks, ...result.highlights.map((pick) => ({ ...pick, latest: skip < NEWEST_NOTES }))],
+            read: sheet.read + result.notes_read,
+            unchecked: sheet.unchecked || result.status === "could_not_check",
+          };
+          skip += result.notes_read;
+          setWritten(sheet);
+        }
       }
-    >
+      setWritten({ ...sheet, writing: false });
+    } catch (failure) {
+      if (mine === run.current) setWritten({ ...sheet, writing: false, error: (failure as Error).message });
+    }
+  }
 
-      <div className="filters summary-filters">
-        <label>
-          From
-          <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
-        </label>
-        <label>
-          To
-          <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
-        </label>
-        <button type="button" className="summary-print" onClick={() => window.print()}>
+  const toolbar = (
+    <div className="sum-toolbar">
+      <AreaPicker areas={areas} chosen={chosen.map((area) => area.body_part)} onToggle={(name) => setPicked((all) => (all.includes(name) ? all.filter((other) => other !== name) : [...all, name]))} />
+      <button type="button" onClick={write} disabled={!chosen.length || writing}>
+        {writing ? "Writing…" : "Write my summary"}
+      </button>
+      {written && (
+        <button type="button" className="secondary sum-print" onClick={() => window.print()} disabled={writing}>
           Print
         </button>
-      </div>
-      {(dateFrom || dateTo) && <p className="sum-hint">Notes and PDFs without a date are left out when you pick dates.</p>}
-
-      {injuries !== null && !error && !backwards && !loaded && <p className="loading">Updating…</p>}
-      {backwards && <p className="error">"From" is after "To". Change one of the dates.</p>}
-      {error && <Failed message={error} onRetry={() => setAttempt((n) => n + 1)} />}
-      {!error && !backwards && injuries === null && visit > 0 && <p className="loading">Loading your summary…</p>}
-      {!error && !backwards && loaded && injuries.length === 0 && (
-        <p className="empty">No notes or PDFs {dateFrom || dateTo ? "in this range" : "yet"}.</p>
       )}
-      {!backwards && loaded && injuries.map((injury) => <InjuryCard key={injury.body_part ?? "__unnamed"} injury={injury} dateFrom={dateFrom} dateTo={dateTo} loadedAt={loadedAt} busy={highlightsBusy} setBusy={setHighlightsBusy} />)}
-    </PageLayout>
+    </div>
+  );
+
+  return (
+    <main className="summary">
+      <div className={written ? undefined : "start"}>
+        <header className={written ? "page-head" : "page-head start-head"}>
+          <h1>Doctor summary</h1>
+          <p>{written ? "Your own sentences, sorted by AI. Every line has its source on the side." : "Choose where it hurts, and get one story to show your doctor."}</p>
+        </header>
+        {toolbar}
+        {error && <Failed message={error} onRetry={() => setAttempt((n) => n + 1)} />}
+        {!error && injuries === null && visit > 0 && <p className="loading">Loading your journal…</p>}
+        {injuries !== null && !areas.length && <p className="empty">No notes or PDFs name a body part yet. Add one with New entry.</p>}
+        {unnamed > 0 && (
+          <p className="sum-hint sum-left-out">
+            {unnamed === 1 ? "1 note names no body part, so it is" : `${unnamed} notes name no body part, so they are`} not in any summary.
+          </p>
+        )}
+        {written ? (
+          <Sheet key={sheetNumber} written={written} onRetry={write} />
+        ) : (
+          <Outline />
+        )}
+      </div>
+    </main>
   );
 }
