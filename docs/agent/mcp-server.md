@@ -79,6 +79,7 @@ injury-journal tools: how many notes do I have?"
   medical warning gets the refusal and the tool does not run. It sees a tool's arguments, not the whole
   question, and askDatabase is not checked
   ([limits](../redesign/pdf-ingestion-spec.md#advice-questions-measured)).
+- **Advice in an answer:** askNotes checks its own answer, as on the web page. searchNotes and askDatabase return saved data.
 - **Local only (stdio).** The client starts the server as a program on your machine; nothing on the
   network can reach it.
 - **One user.** The server sets the user `demo` when it starts, and the tools never take a user id as an argument.
