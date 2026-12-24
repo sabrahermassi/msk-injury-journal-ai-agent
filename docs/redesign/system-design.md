@@ -143,7 +143,7 @@ With 24 GB, keeping all four models loaded (the guard is optional) costs under 1
 
 | Part | Where | Job |
 | --- | --- | --- |
-| Web (React + Vite, :5173) | Browser | Five pages: Ask your journal, Journal, Documents, Doctor summary and New entry. Shows text, never HTML. |
+| Web (React + Vite, :5173) | Browser | Six pages: Today, Ask your journal, Journal, Documents, Doctor summary and New entry. Shows text, never HTML. |
 | TS API (Express + Zod, :3000) | Node | The only entry the web uses. Validates every request and every Python reply. Streams the agent. It has no login, so it listens on 127.0.0.1 only (`api/src/config.ts`; `API_HOST` can open it on purpose). |
 | AI service (FastAPI, :8000) | Python | Emergency check, agent loop, optional router, tools, best search, ingest, extraction, summary. MiniLM runs inside it. Pending confirms, conversation memory and paused questions live in this process only. |
 | MCP server (stdio, `app/agent/mcp_server.py`) | Python, started by Claude Desktop, Claude Code or Cursor | Lets a connected client search and question the journal with the three read tools (searchNotes, askNotes, askDatabase), through the same registry and checks as the web. The emergency check covers askNotes and searchNotes; askDatabase takes only SQL, so the check does not see the user's words for that tool. No write tools: a test fails if one is exposed. Runs on the user's machine; nothing on the network reaches it. |

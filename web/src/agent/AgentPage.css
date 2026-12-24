@@ -391,3 +391,24 @@ a.cite {
   font-family: var(--sans);
   font-size: 12px;
 }
+
+/* Example questions, before the first one is asked. */
+.examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.examples button {
+  width: 100%;
+  height: 100%;
+  justify-content: flex-start;
+  padding: 16px 22px;
+  border-color: var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  text-align: left;
+}

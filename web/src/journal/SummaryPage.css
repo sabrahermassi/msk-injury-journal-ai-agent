@@ -149,6 +149,10 @@
     display: none !important;
   }
 
+  .app {
+    display: block;
+  }
+
   .sum-card {
     break-inside: avoid;
     border-color: var(--input);

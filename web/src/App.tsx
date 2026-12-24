@@ -1,22 +1,30 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import AgentPage from "./agent/AgentPage";
 import JournalPage from "./journal/JournalPage";
 import NewEntryPage from "./journal/NewEntryPage";
 import UploadPage from "./documents/UploadPage";
 import SummaryPage from "./journal/SummaryPage";
+import TodayPage from "./journal/TodayPage";
 
-type Page = "agent" | "new" | "journal" | "documents" | "summary";
+type Page = "today" | "agent" | "new" | "journal" | "documents" | "summary";
 
-const PAGES: { id: Page; label: string; icon: React.ReactNode }[] = [
-  { id: "agent", label: "Ask your journal", icon: <ChatIcon /> },
-  { id: "journal", label: "Journal", icon: <BookIcon /> },
-  { id: "documents", label: "Documents", icon: <FileIcon /> },
-  { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
+const GROUPS: { name: string; pages: { id: Page; label: string; icon: React.ReactNode }[] }[] = [
+  {
+    name: "Tracking",
+    pages: [
+      { id: "today", label: "Today", icon: <GridIcon /> },
+      { id: "journal", label: "Journal", icon: <BookIcon /> },
+      { id: "documents", label: "Documents", icon: <FileIcon /> },
+      { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
+    ],
+  },
+  { name: "Tools", pages: [{ id: "agent", label: "Ask your journal", icon: <ChatIcon /> }] },
 ];
 
 function App() {
-  const [page, setPage] = useState<Page>("agent");
+  const [page, setPage] = useState<Page>("today");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
+  const [agentVisit, setAgentVisit] = useState(0); // goes up each time Ask is opened: its counts reload
   const [journalVisit, setJournalVisit] = useState(0); // goes up each time the Journal is opened: it reloads
   const [documentsVisit, setDocumentsVisit] = useState(0); // the same for the Documents page
   const [summaryVisit, setSummaryVisit] = useState(0); // and for the Doctor summary
@@ -29,6 +37,7 @@ function App() {
   }
 
   function go(to: Page) {
+    if (to === "agent" && page !== "agent") setAgentVisit((n) => n + 1);
     if (to === "journal" && page !== "journal") setJournalVisit((n) => n + 1);
     if (to === "documents" && page !== "documents") setDocumentsVisit((n) => n + 1);
     if (to === "summary" && page !== "summary") setSummaryVisit((n) => n + 1);
@@ -72,17 +81,22 @@ function App() {
         </button>
 
         <nav aria-label="Pages">
-          {PAGES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="nav-item"
-              aria-current={page === item.id ? "page" : undefined}
-              onClick={() => go(item.id)}
-            >
-              {item.icon}
-              {item.label}
-            </button>
+          {GROUPS.map((group) => (
+            <Fragment key={group.name}>
+              <p className="nav-group">{group.name}</p>
+              {group.pages.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="nav-item"
+                  aria-current={page === item.id ? "page" : undefined}
+                  onClick={() => go(item.id)}
+                >
+                  {item.icon}
+                  {item.label}
+                </button>
+              ))}
+            </Fragment>
           ))}
         </nav>
 
@@ -93,8 +107,13 @@ function App() {
       {/* The Agent, the Journal and the Documents stay mounted and are only hidden: switching tabs keeps the
           conversation (and an answer still being written), and the chart is already drawn when you come back. */}
       <div className="content">
+        {page === "today" && (
+          <div className="page">
+            <TodayPage />
+          </div>
+        )}
         <div className="page" hidden={page !== "agent"}>
-          <AgentPage />
+          <AgentPage visit={agentVisit} />
         </div>
         {page === "new" && (
           <div className="page">
@@ -123,6 +142,10 @@ function Icon({ children }: { children: React.ReactNode }) {
       {children}
     </svg>
   );
+}
+
+function GridIcon() {
+  return <Icon><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" /></Icon>;
 }
 
 function ChatIcon() {

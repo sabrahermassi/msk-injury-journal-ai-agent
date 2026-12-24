@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answerToday, openAsk } from "./first-page.ts";
 
 // The API is answered here with made-up data: no Python, no database, no model.
 const note = (id: number) => ({ id, text: `Made-up note ${id}.`, body_part: "knee", severity: 3, note_date: `2024-03-0${id}`, score: null });
@@ -11,7 +12,7 @@ async function answerEverything(page: Page) {
   await page.route("**/api/**", (route) => route.abort());
   await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [] } }));
   await page.route("**/api/journal/body-parts", (route) => route.fulfill({ json: ["knee"] }));
-  await page.route("**/api/journal/timeline", (route) => route.fulfill({ json: [] }));
+  await answerToday(page);
 }
 
 test("a PDF is deleted only after the second click, and stays when the delete fails", async ({ page }) => {
@@ -106,7 +107,7 @@ test("the remembered facts load when opened, again after a new one is confirmed,
     facts = [{ id: 4, text: "I am left-handed." }];
     return route.fulfill({ json: { message: "Remembered.", outcome: "ran" } });
   });
-  await page.goto("/");
+  await openAsk(page);
   expect(loads).toBe(0);
   await page.getByText("What the agent remembers").click();
   await expect(page.getByText("Nothing yet.")).toBeVisible();
@@ -129,7 +130,7 @@ test("opening a quote of a deleted note says it was not found", async ({ page })
   };
   await page.route("**/api/agent/stream", (route) => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(done)}\n\n` }));
   await page.route("**/api/notes/3", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } }));
-  await page.goto("/");
+  await openAsk(page);
   await page.getByPlaceholder(/Ask about/).fill("How was my knee?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await page.locator("button.cite").click();

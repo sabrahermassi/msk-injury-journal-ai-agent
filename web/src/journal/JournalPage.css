@@ -63,11 +63,19 @@
 /* Search and filters. */
 form.search {
   margin-bottom: 18px;
+  container-type: inline-size;
+}
+
+/* Too narrow for four filters: two and two, never one left alone. */
+@container (max-width: 559px) {
+  form.search .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 12px;
   margin-top: 12px;
 }
@@ -289,4 +297,37 @@ a.open-pdf {
   color: var(--sage-text);
   font-size: 13px;
   font-weight: 600;
+}
+
+/* Today: one line per note, not clickable. */
+.results.recent li {
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+}
+
+.recent .note-text {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .results.recent li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .recent .note-text {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .recent .part {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .recent .when {
+    grid-row: 1;
+    grid-column: 2;
+  }
 }

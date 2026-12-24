@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { answerToday } from "./first-page.ts";
 
 // The API is answered here with made-up data: no Python, no database, no model.
 const pdf = (id: number, body_part: string | null) => ({
@@ -24,15 +25,17 @@ test("the body part filter finds PDFs with a longer name, as it does for notes",
     unexpected.push(route.request().url());
     return route.abort();
   });
+  await answerToday(page);
   await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: DOCUMENTS } }));
   await page.route("**/api/journal/body-parts", (route) => route.fulfill({ json: ["right knee"] }));
-  await page.route("**/api/journal/timeline", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/journal", (route) => {
     searched.push(route.request().postDataJSON());
     return route.fulfill({ json: [NOTE] });
   });
 
   await page.goto("/");
+  await expect(page.locator(".recent li")).toHaveCount(1);
+  searched.length = 0; // Today, the first page, lists the notes too
   await page.getByRole("button", { name: "Journal", exact: true }).click();
   await expect(page.getByText("Body part also finds longer names, so knee finds right knee.")).toBeVisible();
 
