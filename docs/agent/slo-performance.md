@@ -758,8 +758,8 @@ Measured on 2026-12-24, apart from the baseline: one run before and one after a 
 
 ## Targets for the live app (planned)
 
-**Planned: proposed in the Project 4.2 system design, for the owner to approve. Nothing here is measured on a server
-yet.** The targets above do not change; this says what they mean for going live.
+**Planned: from the Project 4.2 system design, approved by the owner on 2026-12-24. Nothing here is measured on a
+server yet.** The targets above do not change; this says what they mean for going live.
 
 | Target | For the live app |
 | --- | --- |
