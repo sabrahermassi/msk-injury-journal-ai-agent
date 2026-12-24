@@ -13,6 +13,7 @@ from app.ask_notes.input_check import (
     NO_ADVICE,
     OUT_OF_SCOPE,
     after_medical_warning,
+    asks_for_advice,
     gives_advice,
 )
 from app.ask_notes.retrieve import RetrievedChunk
@@ -58,9 +59,20 @@ def test_a_report_a_question_and_our_own_messages_pass(answer: str) -> None:
     assert not gives_advice(answer)
 
 
+def test_a_question_with_a_comma_is_still_refused_as_advice() -> None:
+    assert asks_for_advice("My knee hurts, should I take ibuprofen?")
+    assert not asks_for_advice("According to my physio, should I rest?")
+
+
 def test_the_notes_own_words_pass_and_a_changed_word_does_not() -> None:
     assert not gives_advice("Take the splint off at night.", NOTE)
     assert gives_advice("Take the splint off at noon.", NOTE)
+
+
+def test_a_whole_copied_sentence_with_a_but_passes() -> None:
+    sentence = "Take the brace off, but wear the splint at night."
+    assert not gives_advice(sentence, sentence)
+    assert gives_advice("Take the brace off.", sentence)
 
 
 def test_a_copy_that_drops_the_not_is_caught() -> None:

@@ -232,7 +232,7 @@ SAID_LAST = re.compile(rf"(?:,? according to [^,]+|, (?:your |the )?{SPEAKER}(?:
                        re.IGNORECASE)
 # All that may stand between a speaker's verb and the advice or list: "your notes mention pain, you should rest" is new advice.
 LEADS_IN = re.compile(r"(?:[\s:,]+(?:that|to|you|me|the following|these|this|exercises|steps|stop|avoid|when|if))*[\s:,]*", re.IGNORECASE)
-ACCORDING_TO = re.compile(r"\s+[^,:]{1,40}[,:]\s*")  # the name after "according to"
+NAME_AFTER = re.compile(r"\s+[^,:]{1,40}[,:]\s*")  # the name after "according to"
 GET_HELP = re.compile(r"\b(?:112|911|emergency|ambulance|hospital|medical|help|doctor)\b", re.IGNORECASE)
 # The whole part must be made of these words, so "call 112 only if it gets worse" and "rather than the hospital" are not help.
 HELP_WORDS = frozenset(
@@ -241,7 +241,8 @@ HELP_WORDS = frozenset(
     "now immediately right straight away urgently today".split())
 # "Dr. Okafor said" is one sentence. "so" and "but" start a part of their own: "she said rest, so you should stop running".
 NOT_A_TITLE = r"(?<!\bdr)(?<!\bmr)(?<!\bms)(?<!\bmrs)"
-PARTS = re.compile(rf"{NOT_A_TITLE}[.!?;]+\s+|,?\s+(?=(?:so|but|however|therefore)\b,? )", re.IGNORECASE)
+ANSWER_SENTENCES = re.compile(rf"{NOT_A_TITLE}[.!?;]+\s+", re.IGNORECASE)
+PARTS = re.compile(rf"{ANSWER_SENTENCES.pattern}|,?\s+(?=(?:so|but|however|therefore)\b,? )", re.IGNORECASE)
 # Whole sentences of a source. Not cut at a line end or after a colon: "do not" can be in the line above. "Answer: " starts
 # askNotes' result, which was checked already.
 SENTENCES = re.compile(rf"{NOT_A_TITLE}[.!?;]+(?:\s+|$)|(?<!:)\n\s*\n|^Answer: ", re.IGNORECASE | re.MULTILINE)
@@ -270,7 +271,7 @@ def introduces(sentence: str, start: int, end: int) -> bool:
             break
         gap = sentence[speaker.end():start]
         if (speaker.end() > start or LEADS_IN.fullmatch(gap)
-                or (speaker[0].lower() == "according to" and ACCORDING_TO.fullmatch(gap))):
+                or (speaker[0].lower() == "according to" and NAME_AFTER.fullmatch(gap))):
             return True
     return False
 
@@ -286,7 +287,9 @@ def gives_advice(answer: str, sources: str = "", warned: bool = False) -> bool:
     for line in straight_quotes(answer).splitlines():
         listed = bool(LIST_START.match(line))
         list_said_by = list_said_by and (listed or not line.strip())
-        for part in PARTS.split(LIST_START.sub("", line)):
+        # a whole copied sentence is taken out before it is cut into parts at "but" and "so"
+        own = [sentence for sentence in ANSWER_SENTENCES.split(LIST_START.sub("", line)) if plain_words(sentence) not in given]
+        for part in (part for sentence in own for part in PARTS.split(sentence)):
             part = re.sub(r"^\s*(?:so|but|however|therefore)\b,?\s*", "", part, flags=re.IGNORECASE).strip()
             advice = list(GIVES_ADVICE.finditer(part))
             if not advice or list_said_by or plain_words(part) in given or (warned and sends_to_help(part)) or SAID_LAST.search(part):

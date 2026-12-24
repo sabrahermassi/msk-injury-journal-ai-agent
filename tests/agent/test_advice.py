@@ -9,7 +9,7 @@ import pytest
 from ollama import Message  # noqa: TID251 - the type of a message
 
 from app.agent import chat, hybrid, mcp_server, router
-from app.agent.agent import AgentResult, code_reply, run_agent, run_with_timeout
+from app.agent.agent import AgentResult, check_answer, code_reply, run_agent, run_with_timeout
 from app.agent.conversations import Conversation
 from app.agent.memory import Memory
 from app.agent.tools import default_registry
@@ -236,3 +236,8 @@ def test_a_clarifying_question_with_advice_is_never_asked() -> None:
 def test_get_help_passes_under_a_medical_warning() -> None:
     chat_fn, _ = fake_model(said("You should call 112 now."))
     assert run_agent("Chest pain right now, what is this?", default_registry("test-user"), chat=chat_fn).answer == "You should call 112 now."
+
+
+def test_the_warnings_numbers_ground_only_a_call_for_help() -> None:
+    assert check_answer("You should call 112 now.", "", warned=True) == []
+    assert any("112" in problem for problem in check_answer("You ran 112 km.", "", warned=True))

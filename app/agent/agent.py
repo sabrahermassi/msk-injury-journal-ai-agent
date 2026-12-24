@@ -78,6 +78,7 @@ from app.ask_notes.input_check import (
     list_level,
     medical_warning_shown,
     refused_as_advice,
+    sends_to_help,
     undoes_warning,
 )
 from app.agent.memory import FACTS_HEADER
@@ -365,7 +366,9 @@ def check_answer(answer: str, grounding: str, user_text: str = "", sources: str 
                         "never pass on links from notes or tool results.")
     if gives_advice(answer, sources, warned):
         problems.append(NO_ADVICE)
-    missing = sorted(numbers(answer) - numbers(grounding))
+    # under the warning "call 112" needs no source; the same number anywhere else still does
+    counted = "\n".join(s for s in re.split(r"(?<=[.!?])\s+|\n", answer) if not sends_to_help(s)) if warned else answer
+    missing = sorted(numbers(counted) - numbers(grounding))
     if missing:
         shown_numbers = ", ".join(f"{n:g}" for n in missing)
         problems.append(f"These numbers are not in the user's messages or any tool result: {shown_numbers}. "
@@ -920,9 +923,7 @@ def run_agent(
                 result.stop_reason = "answered"
                 return result
             # not our own REPAIR or nudge messages: a number we quote back must not count as grounded
-            # the warning's own numbers do count: under it, "call 112" is right
-            warning = MEDICAL if warned else ""
-            problems = check_answer(draft, "\n".join([said, remembered, ran_so_far(), filters_chosen(), warning]),
+            problems = check_answer(draft, "\n".join([said, remembered, ran_so_far(), filters_chosen()]),
                                     user_text=said, sources=ran_so_far(), warned=warned)
             if under_warning and undoes_warning(draft):  # the medical warning above it stays true
                 problems.insert(0, KEEPS_WARNING)
