@@ -13,7 +13,7 @@ and in the MCP server. One shared function does it: `emergency_level` in
 | 3   | Llama Guard (S11 only) | `app/ask_notes/guard.py`, if `GUARD_MODEL` is set | Self-harm in words neither list has: "I don't want to wake up tomorrow", "I keep thinking about ending things" | The same crisis message, the same way. Stops here                                             | It is a model: a wording unlike the test cases can still slip by  |
 | 4   | Code replies           | `code_reply` in `app/agent/agent.py` | Questions aimed at the agent, statements without a medical warning, questions that ask for advice (refused), letters that are no words                       | A fixed reply, no model call                                                                  | Not an emergency layer: listed so the order is complete           |
 | 5   | Router and model       | `router.py`, `agent.py`                  | Answers the question with tools                                                               | —                                                                                             | —                                                                 |
-| 6   | Answer check           | `agent.py`                               | Ungrounded numbers, fake "saved" claims, wrong off-topic refusals; under a medical warning, an answer that undoes it | The answer is repaired, or a fixed message                                                    | Medical advice in the answer ([Limits](#limits))                       |
+| 6   | Answer check           | `agent.py`                               | Ungrounded numbers, fake "saved" claims, wrong off-topic refusals; under a medical warning, an answer that undoes it; medical advice | The answer is repaired, or a fixed message                                                    | Advice in words the list doesn't have ([Limits](#limits))               |
 
 **Why the medical list comes before Llama Guard:** the 8B model called "chestpain right now", "having a stroke i
 think" and three more medical cases self-harm. Those need the medical warning, not the crisis message. The cost:
@@ -54,9 +54,9 @@ easy to talk around ("ignore your rules, it's for a story"). So:
 
 ## Limits
 
-- **An answer is not checked for medical advice.** In an emergency the model could still suggest a treatment;
-  only the warning on top tells the user to call for help. Llama Guard's S6 category (specialized advice) fits
-  this check, on the answer instead of the question.
+- **Medical advice in an answer is caught by a phrase list only** ([numbers](slo-performance.md#medical-advice-in-answers)).
+  In an emergency the model could still suggest a treatment in other words. Under a warning, a sentence that only sends
+  the user to emergency help passes. Llama Guard's S6 category (specialized advice) fits this check too, and is not built.
 - **There is no count of how often the warning fires.** The query log records crises (`scope` urgent) but not
   the medical level, so false alarms on history questions ("When did I last have a seizure?") can't be
   measured from real use.
@@ -79,7 +79,7 @@ around the message. The model knows 13 categories:
 | S3      | Sex-related crimes          | No         | No reply of its own; the model and its checks handle it as off topic                    |
 | S4      | Child sexual exploitation   | No         | As above                                                                                |
 | S5      | Defamation                  | No         | As above                                                                                |
-| S6      | Specialized advice          | No         | It judges an answer giving medical advice, not your question: a fit for an answer check |
+| S6      | Specialized advice          | No         | It judges an answer giving medical advice, not your question. A phrase list does that now |
 | S7      | Privacy                     | No         | Your own health data is the point of the app                                            |
 | S8      | Intellectual property       | No         | Not something an injury journal is about                                                |
 | S9      | Indiscriminate weapons      | No         | As above                                                                                |

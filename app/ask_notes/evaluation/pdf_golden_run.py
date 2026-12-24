@@ -93,6 +93,16 @@ class Question(BaseModel):
         return []
 
 
+class SavedAnswer(BaseModel):
+    """One answer with what the model was given, so a person can mark it. The PDFs are made up, so the text may be saved."""
+
+    id: str
+    question: str
+    refused: bool
+    answer: str
+    passages: list[str]
+
+
 class Row(BaseModel):
     """One question's result: ids, booleans and numbers only. No question text and no answer text."""
 
@@ -126,7 +136,7 @@ class Summary(BaseModel):
     context_recall: float
     unanswerable_refused: int
     answerable_wrongly_refused: int
-    quote_checks_failed: int  # questions refused because both tries failed our checks (quotes, mixed passages, links, JSON)
+    quote_checks_failed: int  # questions refused because both tries failed our checks (quotes, mix, links, advice, JSON)
     errors: int  # questions where the model failed: they count as wrong calls in refusal_accuracy
     refusal_accuracy: float  # right calls (refused when unanswerable, answered when answerable) / all questions
     faithfulness: float  # faithful answers / answers the judge could check
@@ -199,8 +209,9 @@ def chunks_seen(chunk_ids: list[int]) -> list[RetrievedChunk]:
 
 
 def run_question(question: Question, embed_model: str, run_id: str, names: dict[int, str], judge_model: str | None,
-                 answer_model: str | None = None) -> Row:
-    """One question through ask(), scored and judged, logged as one eval row (the row's total time includes the judge)."""
+                 answer_model: str | None = None, answers: list[SavedAnswer] | None = None) -> Row:
+    """One question through ask(), scored and judged, logged as one eval row (the row's total time includes the judge).
+    answers: the answer's text is added to it."""
     with query_log.tracing("eval", user_id=USER) as trace:
         trace.run_id, trace.case_id, trace.search_mode, trace.k = run_id, question.id, "best", K
         start = time.perf_counter()
@@ -215,6 +226,9 @@ def run_question(question: Question, embed_model: str, run_id: str, names: dict[
             trace.outcome = query_log.failure_outcome(error)
         seconds = time.perf_counter() - start
         chunks = chunks_seen(trace.chunk_ids)  # the search ran before the model failed, so retrieval is still scored
+        if answers is not None and not failed:
+            answers.append(SavedAnswer(id=question.id, question=question.question, refused=result.refused, answer=result.answer,
+                                       passages=[chunk.text for chunk in chunks]))
         score = score_chunks(question, chunks, names) if question.answerable else None
         verdict = None
         if not result.refused and not failed:
@@ -310,6 +324,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--model", help="the model for the scope check and the answer (default: LLM_MODEL). The judge and the "
                         "reading of the PDFs' fields keep LLM_MODEL")
     parser.add_argument("--judge-model", help="the model that judges (default: LLM_MODEL)")
+    parser.add_argument("--save-answers", action="store_true", help="also save each answer's text, in a second file (-answers.json)")
     args = parser.parse_args(argv)
 
     require_eval_database()
@@ -322,9 +337,10 @@ def main(argv: list[str] | None = None) -> None:
                            answer_model=answer_model)
     questions = load_questions(question_file)[: args.limit]
     rows = []
+    answers: list[SavedAnswer] | None = [] if args.save_answers else None
     with saved_pdfs(embed_model, answer_model) as names:
         for question in questions:
-            row = run_question(question, embed_model, run_id, names, judge_model, answer_model)
+            row = run_question(question, embed_model, run_id, names, judge_model, answer_model, answers)
             rows.append(row)
             print(f"{row.id} {row.type:<22} {row.outcome or '-':<9} hit={row.hit} rr={row.reciprocal_rank} "
                   f"faithful={row.faithful} relevant={row.relevant} {row.seconds}s", flush=True)
@@ -336,6 +352,11 @@ def main(argv: list[str] | None = None) -> None:
     saved = {"questions": question_file.name, "summary": summary.model_dump(), "made_with": made_with, "rows": [r.model_dump() for r in rows]}
     path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
     print(f"Saved {path}")
+    if answers is not None:
+        answers_path = path.with_name(f"{path.stem}-answers.json")
+        texts = {"questions": question_file.name, "run_id": run_id, "answers": [a.model_dump() for a in answers]}
+        answers_path.write_text(json.dumps(texts, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"Saved {answers_path}")
 
 
 if __name__ == "__main__":

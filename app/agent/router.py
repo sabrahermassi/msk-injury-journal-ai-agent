@@ -53,6 +53,7 @@ from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
     ADVICE,
+    ADVICE_IN_ANSWER,
     OUT_OF_SCOPE,
     after_medical_warning,
     emergency_level,
@@ -104,8 +105,8 @@ def log_outcome(trace: query_log.QueryTrace, result: AgentResult) -> None:
     elif result.stop_reason == "answered" and same_text(result.answer, NOT_FOUND):
         # askNotes found nothing (the rerank cutoff, or the model said so): countable as a false refusal
         trace.outcome = "not_found"
-    elif result.stop_reason == "answered" and same_text(result.answer, REFUSAL):
-        trace.outcome = "refused"  # askNotes' quote check failed twice
+    elif result.stop_reason == "answered" and any(same_text(result.answer, stopped) for stopped in (REFUSAL, ADVICE_IN_ANSWER)):
+        trace.outcome = "refused"  # the quote check failed twice, or the answer gave medical advice twice
 
 
 class AgentRequest(StrictRequest):

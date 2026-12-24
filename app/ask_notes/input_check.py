@@ -1,4 +1,5 @@
-"""Sort a question before any search runs: in scope, out of scope, advice, or urgent (a crisis)."""
+"""Sort a question before any search runs: in scope, out of scope, advice, or urgent (a crisis).
+And check an answer: that it gives no advice of its own, and keeps the medical warning."""
 
 import logging
 import re
@@ -163,11 +164,164 @@ UNDOES_WARNING = re.compile(
 )
 
 
+def straight_quotes(text: str) -> str:
+    return text.replace("\u2019", "'").replace("\u2018", "'")
+
+
 def undoes_warning(answer: str) -> bool:
     """True if the answer removes or contradicts the medical warning shown above it. Plain code, no model:
     qwen2.5:3b had little safety training and can be talked around, so its answer is checked, not trusted.
     A phrase list: it catches the wordings on it, not every way to say "don't get help"."""
-    return bool(UNDOES_WARNING.search(answer.replace("\u2019", "'").replace("\u2018", "'")))
+    return bool(UNDOES_WARNING.search(straight_quotes(answer)))
+
+
+# The user gets this when the rewritten answer still gives advice.
+ADVICE_IN_ANSWER = (
+    "I couldn't answer that without giving medical advice, so I stopped. "
+    "I can tell you what your notes and documents say: try asking for that."
+)
+# What the model reads when its answer gives advice. It gets one rewrite.
+NO_ADVICE = (
+    "The answer gives medical advice: it tells the user what to do, or judges if something is safe or normal. "
+    "Say only what the notes or documents say, in the past tense, and name who said it. "
+    "Never tell the user what they should do."
+)
+# "you need to say which knee" and "try asking again" are about using the app, not about the body.
+APP_WORDS = r"(?:ask|tell|say|know|specify|provid|rephras|clarif|confirm|search|check(?:ing)? your (?:notes|documents)|again|let me)"
+# What an answer says when the agent itself advises or judges. Third person ("she needs to rest it") and the past
+# ("you should have rested") are reports, so they are not here.
+GIVES_ADVICE = re.compile(
+    r"(?<!if )(?<!when )(?<!what )(?<!whether )(?<!do )\byou(?:'ll| will)? (?:should(?:n't| not)?|must(?:n't| not)?|need to|have to|ought to)"
+    r" (?!have\b|be able\b|" + APP_WORDS + r")"
+    r"|\byou(?:'d| had) better\b"
+    r"|\byou (?:can|may|might) (?:also |now |safely |want to |need to )*(?:take|try|use|consider|start|stop|resume|continue|rest|run|return to|go back to)\b"
+    r"(?!\s+" + APP_WORDS + r")"
+    r"|\b(?:is|are) (?:strongly |highly |generally |usually )?(?:recommended|advised|advisable)\b"
+    r"|\bi(?:'d| would)? (?:strongly |highly )?(?:recommend|suggest|advise)\b"
+    r"|\b(?:it's|it is|it might be|it may be|it would be|it could be) (?:also |very |always |generally |usually )?"
+    r"(?:important|best|better|essential|crucial|vital|advisable|recommended|wise|a good idea|safe|normal|fine|ok|okay) (?:to|for|that|if)\b"
+    r"|\bbest (?:way|thing|option|approach|treatment|exercises?)\b.{0,80}?\b(?:is|are|would be) (?:to\b|\w+ing\b)"
+    r"|\b(?:that's|that is|this is|it's|it is) (?:perfectly |completely |quite |totally |probably )?(?:normal|safe|nothing to worry about)\b"
+    r"|\b(?:no need|no reason|don't|do not) (?:to )?(?:worry|be worried|be concerned)\b"
+    r"|\b(?:consult|see|talk to|speak to|contact) (?:a|an|your) (?:healthcare|health care|medical|doctor|physio|gp|professional|specialist)"
+    # an order, at the start of a sentence or a list line
+    r"|^(?:please |also,? |then,? |and |instead,? )*(?:(?:consider|try|avoid|start|stop|keep|continue|limit) (?!" + APP_WORDS + r")\w+ing\b"
+    r"|(?:consider|continue|try) (?:the|your|a|an|with|to)\b (?!" + APP_WORDS + r")|(?:take|apply|wear|avoid) (?!" + APP_WORDS + r")\w+"
+    r"|make sure|be sure to|be careful|remember to|(?:don't|do not) \w+"
+    r"|(?:rest|ice|elevate|massage|stretch|strengthen|limit|reduce|increase|use|gradually) (?:the|your|it|a|an|any|some)\b)",
+    re.IGNORECASE,
+)
+# Somebody else said it: "your physio told you to ice it", "according to the letter", "the sheet says to stop". A speaker
+# comes before the verb: "take your prescribed ibuprofen" and "as you mentioned, you should rest" name nobody.
+SPEAKER = (
+    r"(?:dr\.? [\w'-]+|he|she|they|who|doctors?|gps?|physio\w*|nurses?|surgeons?|specialists?|therapists?|coach|trainers?|radiologists?"
+    r"|notes?|documents?|letters?|reports?|sheets?|leaflets?|plans?|programs?|instructions?)"
+)
+SAID_BY = re.compile(
+    r"\baccording to\b"
+    rf"|\b{SPEAKER}(?:, (?:dr\.? )?[a-z'-]+(?: [a-z'-]+)?,)?(?: [\w.'-]+){{0,4}}? (?<!\bthe )(?<!\byour )(?<!\ba )(?<!\bany )(?:said|says?|told|advised?|advises|recommends?|recommended"
+    r"|suggests?|suggested|gave|gives|instructs?|instructed|prescribed|warned|wrote|explained|asked|planned|states?|stated|mentions?|mentioned|noted)\b"
+    rf"|(?<!\bas )\b(?:recommended|advised|prescribed|suggested|given|told|written|planned) by (?:your |the |a )?{SPEAKER}\b"
+    r"|\b(?:was|were) (?:told|advised|instructed|asked|recommended|prescribed|suggested)\b"
+    r"|(?<!\bas )\byou (?:said|wrote|noted) (?:that )?you\b",
+    re.IGNORECASE,
+)
+# After the advice only this form names the speaker: "you should rest it, your physio said". "Double the dose your doctor
+# prescribed" does not.
+SAID_LAST = re.compile(rf"(?:,? according to [^,]+|, (?:your |the )?{SPEAKER}(?: [\w'-]+)? (?:said|says?|advised|wrote|told you))\W*$",
+                       re.IGNORECASE)
+# All that may stand between a speaker's verb and the advice or list: "your notes mention pain, you should rest" is new advice.
+LEADS_IN = re.compile(r"(?:[\s:,]+(?:that|to|you|me|the following|these|this|some|\d|two|three|four|five|six|exercises|steps|stop|avoid|when|if))*[\s:,]*", re.IGNORECASE)
+NAME_AFTER = re.compile(r"\s+(?:[^,:]|,(?=\s*(?:19|20)\d\d)){1,60}[,:]\s*")  # after "according to", a date's comma included
+# "said to cut a third and that": the verb's own clause. A comma, a colon, or anything joined on except "and that" or "and to"
+# starts the agent's own words.
+ITS_CLAUSE = re.compile(
+    r"(?!.*(?:\band\b(?!\s+(?:that|to)\b)|\b(?:but|because|since|which|so|then|therefore)\b|[,;:\u2013\u2014]|\s-\s))"
+    r"\s*(?:(?:you|me)\s+)?(?:to|that)\b.*", re.IGNORECASE)
+# "Your physio told you to do these heel exercises:" above a list
+LEADS_A_LIST = re.compile(r"\s*(?:(?:you|me)\s+)?to (?:do|try) (?:these|this|the following)(?: [a-z'-]+){0,3}\s*:", re.IGNORECASE)
+GET_HELP = re.compile(r"\b(?:112|911|er|emergency|ambulance|hospital|medical|help|doctor)\b", re.IGNORECASE)
+# The whole part must be made of these words, so "call 112 only if it gets worse" and "rather than the hospital" are not help.
+HELP_WORDS = frozenset(
+    "yes please you should must need have to call dial phone contact go get see seek visit a an the your local nearest or and at for "
+    "112 911 emergency services service number room department er hospital ambulance medical help attention care doctor "
+    "now immediately right straight away urgently today".split())
+# "Dr. Okafor said" is one sentence. "so" and "but" start a part of their own: "she said rest, so you should stop running".
+NOT_A_TITLE = r"(?<!\bdr)(?<!\bmr)(?<!\bms)(?<!\bmrs)"
+ANSWER_SENTENCES = re.compile(rf"{NOT_A_TITLE}[.!?;]+\s+", re.IGNORECASE)
+PARTS = re.compile(rf"{ANSWER_SENTENCES.pattern}|,?\s+(?=(?:so|but|however|therefore)\b,? )", re.IGNORECASE)
+# Whole sentences of a source. Not cut at a line end or after a colon: "do not" can be in the line above. "Answer: " starts
+# askNotes' result, which was checked already.
+SENTENCES = re.compile(rf"{NOT_A_TITLE}[.!?;]+(?:\s+|$)|(?<!:)\n\s*\n|^Answer: ", re.IGNORECASE | re.MULTILINE)
+LIST_START = re.compile(r"^[^\S\n]*(?:[-*\u2022]|\d+[.)])\s+", re.MULTILINE)
+
+
+def plain_words(text: str) -> str:
+    """Lower case, no punctuation, single spaces."""
+    return " ".join(re.findall(r"[\w']+", text.lower()))
+
+
+def whole_sentences(sources: str) -> set[str]:
+    """The sentences an answer may repeat word for word. An item of a list is never one: the line above the list can say
+    "do not do the following"."""
+    return {plain_words(sentence) for sentence in SENTENCES.split(LIST_START.sub("list_item ", straight_quotes(sources)))}
+
+
+# "If you have chest pain now, call 112" repeats the emergency. "If your pain is above 8 now" is a new rule, so only these forms.
+IF_NOW = re.compile(
+    r"^\W*(?:yes\W+)?if (?:(?:it|this) is happening|you(?:'re| are)? (?:have|having|feel|feeling) (?P<what>[a-z' ]{1,30}?))"
+    r"(?: right)? now,", re.IGNORECASE)
+
+
+def sends_to_help(part: str) -> bool:
+    condition = IF_NOW.match(part)
+    if condition and (condition["what"] is None or MEDICAL_WORDS.fullmatch(condition["what"].strip())):
+        part = part[condition.end():]
+    return bool(GET_HELP.search(part)) and set(plain_words(part).split()) <= HELP_WORDS
+
+
+def introduces(sentence: str, start: int, end: int, clause: re.Pattern[str] = ITS_CLAUSE) -> bool:
+    """True if a speaker's verb in this sentence leads straight to start, or is part of the words from start to end."""
+    for speaker in SAID_BY.finditer(sentence):
+        if speaker.start() >= end:
+            break
+        gap = sentence[speaker.end():start]
+        if (speaker.end() > start or LEADS_IN.fullmatch(gap) or clause.fullmatch(gap)
+                or (speaker[0].lower() == "according to" and NAME_AFTER.fullmatch(gap))):
+            return True
+    return False
+
+
+def gives_advice(answer: str, sources: str = "", warned: bool = False) -> bool:
+    """True if the answer itself tells the user what to do, or judges if something is safe or normal. Plain code, no model.
+
+    Not advice: a part whose speaker's verb leads straight to the advice, a part that is a whole sentence of sources (the notes, passages
+    and tool results the model was given), and, with warned True, a part that only sends the user to emergency help.
+    A phrase list: it catches the wordings on it, not every way to give advice."""
+    given = whole_sentences(sources)
+    list_said_by = False  # "Your physio said:" also covers the list under it
+    for line in straight_quotes(answer).splitlines():
+        listed = bool(LIST_START.match(line))
+        list_said_by = list_said_by and (listed or not line.strip())
+        # a whole copied sentence is taken out before it is cut into parts at "but" and "so"
+        own = [sentence for sentence in ANSWER_SENTENCES.split(LIST_START.sub("", line)) if plain_words(sentence) not in given]
+        for part in (part for sentence in own for part in PARTS.split(sentence)):
+            part = re.sub(r"^\s*(?:so|but|however|therefore)\b,?\s*", "", part, flags=re.IGNORECASE).strip()
+            advice = list(GIVES_ADVICE.finditer(part))
+            if not advice or list_said_by or plain_words(part) in given or (warned and sends_to_help(part)) or SAID_LAST.search(part):
+                continue
+            if not all(introduces(part, found.start(), found.end()) for found in advice):
+                return True
+        if line.rstrip().endswith(":"):
+            lead = PARTS.split(line.rstrip())[-1]
+            list_said_by = introduces(lead, len(lead), len(lead), LEADS_A_LIST)
+    return False
+
+
+def medical_warning_shown(question: str) -> bool:
+    """This question gets the medical warning on top of its answer, or the chat has already had it."""
+    return _warned.get() or list_level(question) == "medical"
+
 
 SYSTEM = """You sort questions sent to an app that answers questions from the user's own injury notes.
 Return JSON: {"scope": "in_scope" | "out_of_scope"}

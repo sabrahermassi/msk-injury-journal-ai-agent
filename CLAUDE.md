@@ -7,7 +7,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
 ## Priorities
 
 - Grounded answers: a claim in an answer comes from the user's saved notes, with the note's id, or from a saved PDF, with its document, page and quote. When the notes and documents don't say, the agent answers "I could not find that in your notes." (`NOT_FOUND` in `app/ask_notes/answer.py`), never a plausible guess.
-- Safety before cleverness: the emergency check runs before any model. The agent never judges a lab value, diagnoses or gives medical advice. That is a prompt rule; no code checks the answer for it yet (see `docs/redesign/threat-model.md`).
+- Safety before cleverness: the emergency check runs before any model. The agent never judges a lab value, diagnoses or gives medical advice. That is a prompt rule, and a phrase list checks the answer for advice; it misses some wordings (see `docs/redesign/threat-model.md`).
 - Measured, not judged by eye: a change to search, the agent or a prompt is checked on the golden set (`eval/agent/golden.json`) or the retrieval evals, and the numbers go in the project's docs.
 
 ## Tech stack
