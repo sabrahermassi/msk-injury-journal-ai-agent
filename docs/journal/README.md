@@ -1,10 +1,10 @@
 # Journal (Project 4.1)
 
-The web app has six pages: Today, Ask your journal, New entry, Journal, Documents and Doctor summary. This doc covers four of them,
-**Today**, **New entry**, **Journal** and **Doctor summary**, all reading your saved data from Postgres. The app opens on Today: the
+The web app has five pages: Today, Ask your journal, New entry, Search and Doctor summary. This doc covers four of them,
+**Today**, **New entry**, **Search** and **Doctor summary**, all reading your saved data from Postgres. The app opens on Today: the
 pain chart and the five latest notes. New entry is where you write a note and
-check its fields; the Journal shows the pain timeline and searches your notes with filters in plain SQL; the
-Doctor summary lays out each injury's notes and PDFs by date, to show at a visit. New entry and Journal replace
+check its fields, or upload a PDF; Search (called Journal in the code) searches your notes with filters in plain SQL; the
+Doctor summary lays out each injury's notes and PDFs by date, to show at a visit. New entry and Search replace
 Project 1's Search page, which read the old JSON file (`data/semantic_search/notes.json`) instead of the notes the
 agent uses.
 
@@ -15,7 +15,7 @@ agent uses.
 | `app/journal/notes.py`          | The queries: notes (newest first, or matching the text), body parts, timeline |
 | `app/journal/router.py`         | `POST /journal`, `GET /journal/body-parts`, `GET /journal/timeline`, `GET /journal/summary`, `POST /journal/summary/highlights` |
 | `api/src/journal/`              | TS API: the same five under `/api/journal`, Zod schemas                     |
-| `web/src/journal/`              | `TodayPage.tsx` (the first page); `NewEntryPage.tsx` with `AddNote.tsx` (write a note) and `CheckFields.tsx` (fix its fields); `JournalPage.tsx` with `Timeline.tsx` (the chart) and the search; `SummaryPage.tsx` (the doctor summary); `NoteList.tsx` lists notes a few rows at a time |
+| `web/src/journal/`              | `TodayPage.tsx` (the first page); `NewEntryPage.tsx` with `AddNote.tsx` (write a note) and `CheckFields.tsx` (fix its fields); `JournalPage.tsx` (the search); `Timeline.tsx` (the chart on Today); `SummaryPage.tsx` (the doctor summary); `NoteList.tsx` lists notes a few rows at a time |
 | `tests/journal/`                | Its tests (`test_notes.py` needs Postgres running)                          |
 
 ## How it works
@@ -25,8 +25,8 @@ agent uses.
   language model guesses them, unlike the agent's searchNotes, which has no date filter and reads the
   filters from your words. A note without a date never matches a date filter. The page filters your PDFs
   itself, with the same body part and date rules.
-- **No notes show until your first search.** The page first opens with the chart and the filters; press
-  Search. The results then stay, also when you leave the Journal and come back, until your next search.
+- **No notes show until your first search.** The page first opens with the filters; press
+  Search. The results then stay, also when you leave Search and come back, until your next search.
 - **No text and no filter**: nothing is sent; the page says "Type something to search for, or pick a
   filter." Your newest notes are on the New entry page.
 - **No text, with filters**: the newest notes that pass them first, notes without a date last.
@@ -64,7 +64,9 @@ agent uses.
   a real date; all three keys sent, no others. A note that isn't yours is a 404. The fix is an `UPDATE` with
   parameters, on `id` and `user_id`, and the log keeps the note id only.
 - Below the box, **Latest notes** lists your newest notes, 5 rows at first. After saving or fixing, it
-  reloads. The Journal's chart and body part dropdown reload each time you open the Journal.
+  reloads. The Search page's body part dropdown reloads each time you open it.
+- A draft note and half-typed PDF corrections stay when you switch pages, and the lists and counts reload on
+  each visit.
 
 ## Deleting a note
 
@@ -84,7 +86,7 @@ agent uses.
   fields only, never note text. Body parts are in lower case, like the dropdown.
 - A note without a date, a severity or a body part can't be placed, so it isn't on the chart. Fixing its
   fields puts it there. Up to 1,000 points.
-- Drawn in plain SVG: no chart library, so no new dependency. It is on Today and the Journal, and reloads each time you open either, and after a note is deleted on the Journal.
+- Drawn in plain SVG: no chart library, so no new dependency. It is on Today, and reloads each time you open it.
 
 ## Doctor summary
 
@@ -118,7 +120,7 @@ agent uses.
   button that started it is disabled, so a double click sends nothing twice.
 - A failed load says what probably went wrong and has a **Try again** button that sends the same request.
   Notes, body parts, the timeline and the counts on the right fail separately: one failing never hides the others.
-- Empty is not an error: "No notes or documents match this search." on the Journal, and "No notes yet. Write your
+- Empty is not an error: "No notes or documents match this search." on the Search page, and "No notes yet. Write your
   first one above." on New entry.
 - If the body part list fails to refresh after it loaded once, the old list stays and the page says it may
   be out of date; only a failed first load leaves the dropdown with just "Any".

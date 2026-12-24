@@ -25,7 +25,8 @@ test("a PDF is deleted only after the second click, and stays when the delete fa
     return calls === 1 ? route.fulfill({ status: 503, json: { error: refusal } }) : route.fulfill({ status: 204 });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Documents", exact: true }).click();
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("button", { name: "Upload a PDF" }).click();
 
   await page.getByRole("button", { name: "Delete this PDF" }).first().dblclick(); // a double click never confirms
   await expect(page.getByText("Delete this PDF? You can't undo this.")).toBeVisible();
@@ -39,26 +40,26 @@ test("a PDF is deleted only after the second click, and stays when the delete fa
   await expect(page.getByText("made-up-1.pdf")).toBeVisible();
 });
 
-test("a deleted note leaves the results, and the chart loads again", async ({ page }) => {
+test("a deleted note leaves the results, and the counts load again", async ({ page }) => {
   await answerEverything(page);
-  let charts = 0;
-  await page.route("**/api/journal/timeline", (route) => {
-    charts += 1;
-    return route.fulfill({ json: [] });
+  let counts = 0;
+  await page.route(/\/api\/journal\/summary(\?|$)/, (route) => {
+    counts += 1;
+    return route.fulfill({ json: { injuries: [] } });
   });
   await page.route("**/api/journal", (route) => route.fulfill({ json: [note(2), note(1)] }));
   // already gone
   await page.route("**/api/notes/2", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
   await page.locator(".filters select").selectOption("knee");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator(".search").getByRole("button", { name: "Search" }).click();
   await page.getByRole("button", { name: "Delete this note" }).first().click();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
-  const before = charts;
+  const before = counts;
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.locator(".results .note-text")).toHaveText(["Made-up note 1."]);
-  await expect.poll(() => charts).toBeGreaterThan(before);
+  await expect.poll(() => counts).toBeGreaterThan(before);
 });
 
 test("a note deleted on New entry is gone from the Journal's results too", async ({ page }) => {
@@ -70,9 +71,9 @@ test("a note deleted on New entry is gone from the Journal's results too", async
     return route.fulfill({ status: 204 });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
   await page.locator(".filters select").selectOption("knee");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.locator(".search").getByRole("button", { name: "Search" }).click();
   await expect(page.locator(".results .note-text")).toHaveText(["Made-up note 2.", "Made-up note 1."]);
 
   await page.getByRole("button", { name: "New entry" }).click();
@@ -82,7 +83,7 @@ test("a note deleted on New entry is gone from the Journal's results too", async
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(latest).toHaveText(["Made-up note 1."]);
 
-  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
   await expect(latest).toHaveText(["Made-up note 1."]);
 });
 

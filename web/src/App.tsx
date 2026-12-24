@@ -1,24 +1,18 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import AgentPage from "./agent/AgentPage";
 import JournalPage from "./journal/JournalPage";
-import NewEntryPage from "./journal/NewEntryPage";
-import UploadPage from "./documents/UploadPage";
+import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
+import { useUploads } from "./documents/useUploads";
 import SummaryPage from "./journal/SummaryPage";
 import TodayPage from "./journal/TodayPage";
 
-type Page = "today" | "agent" | "new" | "journal" | "documents" | "summary";
+type Page = "today" | "agent" | "new" | "journal" | "summary";
 
-const GROUPS: { name: string; pages: { id: Page; label: string; icon: React.ReactNode }[] }[] = [
-  {
-    name: "Tracking",
-    pages: [
-      { id: "today", label: "Today", icon: <GridIcon /> },
-      { id: "journal", label: "Journal", icon: <BookIcon /> },
-      { id: "documents", label: "Documents", icon: <FileIcon /> },
-      { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
-    ],
-  },
-  { name: "Tools", pages: [{ id: "agent", label: "Ask your journal", icon: <ChatIcon /> }] },
+const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] = [
+  { id: "today", label: "Today", icon: <GridIcon /> },
+  { id: "journal", label: "Search", icon: <SearchIcon /> },
+  { id: "agent", label: "Ask your journal", tag: "AI agent", icon: <ChatIcon /> },
+  { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
 ];
 
 function App() {
@@ -26,11 +20,19 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
   const [agentVisit, setAgentVisit] = useState(0); // goes up each time Ask is opened: its counts reload
   const [journalVisit, setJournalVisit] = useState(0); // goes up each time the Journal is opened: it reloads
-  const [documentsVisit, setDocumentsVisit] = useState(0); // the same for the Documents page
   const [summaryVisit, setSummaryVisit] = useState(0); // and for the Doctor summary
+  const [newVisit, setNewVisit] = useState(0); // and for New entry
 
   // Notes deleted on New entry or in the Journal. Kept here because the Journal keeps its results while it is hidden.
   const [deletedNotes, setDeletedNotes] = useState<ReadonlySet<number>>(new Set());
+
+  const uploads = useUploads();
+  const [entryKind, setEntryKind] = useState<EntryKind>("note");
+
+  function newEntry(kind: EntryKind) {
+    setEntryKind(kind);
+    go("new");
+  }
 
   function noteDeleted(noteId: number) {
     setDeletedNotes((all) => new Set(all).add(noteId));
@@ -39,8 +41,8 @@ function App() {
   function go(to: Page) {
     if (to === "agent" && page !== "agent") setAgentVisit((n) => n + 1);
     if (to === "journal" && page !== "journal") setJournalVisit((n) => n + 1);
-    if (to === "documents" && page !== "documents") setDocumentsVisit((n) => n + 1);
     if (to === "summary" && page !== "summary") setSummaryVisit((n) => n + 1);
+    if (to === "new" && page !== "new") setNewVisit((n) => n + 1);
     setPage(to);
     setMenuOpen(false);
   }
@@ -75,28 +77,26 @@ function App() {
           type="button"
           className="new-entry"
           aria-current={page === "new" ? "page" : undefined}
-          onClick={() => go("new")}
+          onClick={() => newEntry(uploads.busy ? "pdf" : "note")}
         >
-          <span aria-hidden="true">+</span> New entry
+          <PlusIcon /> New entry
         </button>
 
         <nav aria-label="Pages">
-          {GROUPS.map((group) => (
-            <Fragment key={group.name}>
-              <p className="nav-group">{group.name}</p>
-              {group.pages.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="nav-item"
-                  aria-current={page === item.id ? "page" : undefined}
-                  onClick={() => go(item.id)}
-                >
-                  {item.icon}
-                  {item.label}
-                </button>
-              ))}
-            </Fragment>
+          {PAGES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="nav-item"
+              aria-current={page === item.id ? "page" : undefined}
+              onClick={() => go(item.id)}
+            >
+              {item.icon}
+              <span className="nav-label">
+                {item.label}
+                {item.tag && <span className="badge">{item.tag}</span>}
+              </span>
+            </button>
           ))}
         </nav>
 
@@ -104,27 +104,24 @@ function App() {
       </aside>
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
 
-      {/* The Agent, the Journal and the Documents stay mounted and are only hidden: switching tabs keeps the
-          conversation (and an answer still being written), and the chart is already drawn when you come back. */}
+      {/* The Agent, Search and New entry stay mounted and are only hidden: switching tabs keeps the conversation
+          (and an answer still being written), the search results, a draft note and half-typed PDF corrections. */}
       <div className="content">
         {page === "today" && (
           <div className="page">
-            <TodayPage />
+            <TodayPage onViewAll={() => newEntry("note")} />
           </div>
         )}
         <div className="page" hidden={page !== "agent"}>
           <AgentPage visit={agentVisit} />
         </div>
-        {page === "new" && (
-          <div className="page">
-            <NewEntryPage deleted={deletedNotes} onDeleted={noteDeleted} />
+        {newVisit > 0 && (
+          <div className="page" hidden={page !== "new"}>
+            <NewEntryPage visit={newVisit} kind={entryKind} onKind={setEntryKind} uploads={uploads} deleted={deletedNotes} onDeleted={noteDeleted} />
           </div>
         )}
         <div className="page" hidden={page !== "journal"}>
           <JournalPage visit={journalVisit} deleted={deletedNotes} onDeleted={noteDeleted} />
-        </div>
-        <div className="page" hidden={page !== "documents"}>
-          <UploadPage visit={documentsVisit} />
         </div>
         <div className="page" hidden={page !== "summary"}>
           <SummaryPage visit={summaryVisit} />
@@ -144,6 +141,10 @@ function Icon({ children }: { children: React.ReactNode }) {
   );
 }
 
+function PlusIcon() {
+  return <Icon><path d="M12 5v14M5 12h14" /></Icon>;
+}
+
 function GridIcon() {
   return <Icon><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" /></Icon>;
 }
@@ -152,12 +153,8 @@ function ChatIcon() {
   return <Icon><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z" /></Icon>;
 }
 
-function BookIcon() {
-  return <Icon><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z" /><path d="M8 7h8M8 11h6" /></Icon>;
-}
-
-function FileIcon() {
-  return <Icon><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></Icon>;
+function SearchIcon() {
+  return <Icon><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></Icon>;
 }
 
 function ClipboardIcon() {

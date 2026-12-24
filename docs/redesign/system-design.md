@@ -74,7 +74,7 @@ The system should be:
 6. **Fast, matched to user tolerance** (p95, models warm)
    - Interactive: ask, first token under 2 s, simple answer under 5 s, multi-step answer under 15 s. Browse under 500 ms (under 1 s with text).
    - Tolerant: save a note under 3 s, doctor summary under 5 s (layer 1, measured 0.04 s; layer 2 runs on a click and takes about 12 s for 10 notes).
-   - Background-like: a 50-page PDF under 2 min. The upload runs inside one request, so the upload page shows "Reading this PDF… it can take up to 2 minutes" while it waits, with no progress bar: real progress comes with the queue in Project 4.2.
+   - Background-like: a 50-page PDF under 2 min. The upload runs inside one request, so New entry shows "Reading this PDF… it can take up to 2 minutes" while it waits, with no progress bar: real progress comes with the queue in Project 4.2.
    - Cold start (first question after startup) is measured separately. The Llama Guard check adds about 0.4 s per message when it is on. *Tested by:* total time from the query log over the golden set. The log has no first-token column yet, so the first-token target needs one.
 7. **Cost-bounded**
    - At most 6 model calls in the agent loop plus 2 repairs (an `askNotes` call inside a tool can make up to 2 more generation attempts, not counted in the 6; the 90 s budget and the 30 s tool timeout only stop the agent waiting: a timed-out `askNotes` keeps generating in the background, its result is thrown away, and nothing stops it early), a 90 s budget for the question (checked between steps, so a tool started near the end can run up to 30 s past it), 30 s per tool. There is no token cap: the 6-call limit is the limit (decided in the SLO step, see [slo-performance.md](../agent/slo-performance.md)), and token counts are logged. Every chat call sets its context size (`num_ctx` 16,384), so Ollama does not cut a prompt below that size (a very large agent run can still pass it, see [slo-performance.md](../agent/slo-performance.md)). *Tested by:* loop-limit tests and tokens per question in the query log.
@@ -143,7 +143,7 @@ With 24 GB, keeping all four models loaded (the guard is optional) costs under 1
 
 | Part | Where | Job |
 | --- | --- | --- |
-| Web (React + Vite, :5173) | Browser | Six pages: Today, Ask your journal, Journal, Documents, Doctor summary and New entry. Shows text, never HTML. |
+| Web (React + Vite, :5173) | Browser | Five pages: Today, Ask your journal, Search, Doctor summary and New entry. Shows text, never HTML. |
 | TS API (Express + Zod, :3000) | Node | The only entry the web uses. Validates every request and every Python reply. Streams the agent. It has no login, so it listens on 127.0.0.1 only (`api/src/config.ts`; `API_HOST` can open it on purpose). |
 | AI service (FastAPI, :8000) | Python | Emergency check, agent loop, optional router, tools, best search, ingest, extraction, summary. MiniLM runs inside it. Pending confirms, conversation memory and paused questions live in this process only. |
 | MCP server (stdio, `app/agent/mcp_server.py`) | Python, started by Claude Desktop, Claude Code or Cursor | Lets a connected client search and question the journal with the three read tools (searchNotes, askNotes, askDatabase), through the same registry and checks as the web. The emergency check covers askNotes and searchNotes; askDatabase takes only SQL, so the check does not see the user's words for that tool. No write tools: a test fails if one is exposed. Runs on the user's machine; nothing on the network reaches it. |
@@ -225,8 +225,8 @@ flowchart TB
    - Embed each chunk with a header in front (type and date, doctor, section). The header is not saved.
    - The document and its chunks are saved in one transaction, and the file is written to `data/docs/`.
    - It runs inside the request. Project 4.2 wraps the same `ingest()` in a job.
-   - Ollama serves one request at a time per model, so a question asked during an ingest may wait. The upload
-     page says "Reading this PDF… it can take up to 2 minutes"; the Ask page shows no message about it. Built.
+   - Ollama serves one request at a time per model, so a question asked during an ingest may wait. New entry
+     says "Reading this PDF… it can take up to 2 minutes"; the Ask page shows no message about it. Built.
 4. **Browse** (`POST /journal`, `GET /journal/timeline`, `GET /journal/body-parts`)
    - Plain SQL on the saved fields.
    - Text search runs best search (BM25, nomic-embed-text and MiniLM).
@@ -352,7 +352,7 @@ flowchart TB
 | U6 | The file is renamed to its final name. | The process dies after the commit: the document exists without its file. | Nothing now; the next upload of the same file writes it again, and opening the file says to upload it again. |
 
 - After U6 the fields go back to the page for the user to check. A fix goes through `PUT /api/documents/:id/fields` (`400`, `404`, `502`).
-- A question asked during an upload may wait, because one Ollama serves one request at a time. The upload page says "Reading this PDF… it can take up to 2 minutes"; the Ask page shows no message about it.
+- A question asked during an upload may wait, because one Ollama serves one request at a time. New entry says "Reading this PDF… it can take up to 2 minutes"; the Ask page shows no message about it.
 
 **One question** (the answer is a value in a PDF table, q07): the question travels the main flow, and the sources can be notes and document pages.
 
@@ -480,7 +480,7 @@ What can go wrong, what guards against it, and what exists today.
 | Slow model | Ask | 30 s per tool and a 90 s question budget (checked between steps), then a clear message; models kept warm (`keep_alive`, warm-up at startup) | Timeouts built (the question budget can overrun by one tool's 30 s); warm-up and `keep_alive` built for MiniLM, the guard, qwen2.5:3b and nomic |
 | Python stuck | Everything | **C:** a clear 504, never a hang | Built: every call from the TS API to Python has a time limit, from 30 s for a read to 180 s for a save (`api/src/config.ts`), and the page shows the message. After a save or a Confirm it says that the note may still be saved. Test: `api/tests/python-time-limits.test.ts`. Known gap: the agent stream has no limit on the TS API. |
 | Disk full or crash during PDF upload | Upload | **C:** the transaction rolls back and the written file is deleted, so no half-saved document | Built; temporary files older than 1 hour are removed at startup |
-| PDF ingest running | Ask | One Ollama: a question may wait behind the ingest; the page says a PDF is being processed | Built on the upload page ("Reading this PDF…"); the Ask page shows no notice |
+| PDF ingest running | Ask | One Ollama: a question may wait behind the ingest; the page says a PDF is being processed | Built on New entry ("Reading this PDF…"); the Ask page shows no notice |
 
 **PACELC** extends CAP: even with no failure (Else), there is a trade between latency and consistency.
 - Here the everyday version is latency against answer quality.

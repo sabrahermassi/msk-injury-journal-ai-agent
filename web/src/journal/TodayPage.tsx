@@ -1,3 +1,4 @@
+import { useState } from "react";
 import PageLayout from "../PageLayout";
 import { shortDate } from "../documents/api";
 import BodyPartsCard from "./BodyPartsCard";
@@ -6,6 +7,7 @@ import RecordCard from "./RecordCard";
 import Timeline from "./Timeline";
 import { useLatestNotes } from "./useLatestNotes";
 import { useRecord } from "./useRecord";
+import { sentenceCase } from "./words";
 import "./JournalPage.css";
 
 const RECENT = 5;
@@ -14,11 +16,17 @@ const MONTHS = "January February March April May June July August September Octo
 
 // Hidden only when it stands alone and repeats the row's date, so a sentence about another day is never cut.
 function withoutDate(text: string, noteDate: string | null) {
-  const found = /^([A-Z][a-z]+) (\d{1,2}), (\d{4})\.\s+/.exec(text);
+  const found = /^([A-Z][a-z]+) (\d{1,2}), (\d{4})(?:\.\s+|\s+(?=[A-Z]))/.exec(text);
   if (!found || !noteDate) return text;
   const [prefix, month, day, year] = found;
   const written = `${year}-${String(MONTHS.indexOf(month) + 1).padStart(2, "0")}-${day.padStart(2, "0")}`;
   return written === noteDate ? text.slice(prefix.length) : text;
+}
+
+// The year is left out for this year's notes, to keep the row short.
+function rowDate(isoDate: string) {
+  const date = shortDate(isoDate);
+  return isoDate.startsWith(`${new Date().getFullYear()}-`) ? date.replace(/,? \d{4}/, "") : date;
 }
 
 function greeting(hour: number) {
@@ -28,10 +36,11 @@ function greeting(hour: number) {
 }
 
 // Mounted only while shown, so every visit loads the newest notes.
-export default function TodayPage() {
+export default function TodayPage({ onViewAll }: { onViewAll: () => void }) {
   const latest = useLatestNotes();
   const recent = latest.notes?.slice(0, RECENT) ?? null;
   const record = useRecord(1);
+  const [openId, setOpenId] = useState<number | null>(null); // the row showing its whole note
 
   const rail = (
     <>
@@ -41,10 +50,15 @@ export default function TodayPage() {
   );
 
   return (
-    <PageLayout title={greeting(new Date().getHours())} intro="Healing isn't linear, but every step counts. ♡" rail={rail}>
-      <Timeline version={1} />
+    <PageLayout welcome title={greeting(new Date().getHours())} intro={<span className="warm">Healing isn't linear, but every step counts.</span>} rail={rail}>
+      <Timeline />
 
-      <h2 className="section-title">Recent activity</h2>
+      <div className="section-top">
+        <h2 className="section-title">Recent activity</h2>
+        <button type="button" className="view-all" onClick={onViewAll}>
+          View all
+        </button>
+      </div>
       {latest.error && <Failed message={latest.error} onRetry={latest.retry} />}
       {recent === null && !latest.error && <p className="loading">Loading your latest notes…</p>}
       {recent !== null && recent.length === 0 && <p className="empty">No notes yet. Write your first one with “New entry”.</p>}
@@ -52,9 +66,17 @@ export default function TodayPage() {
         <ul className="results recent">
           {recent.map((note) => (
             <li key={note.id}>
-              <span className="part">{note.body_part ?? "Note"}</span>
-              <span className="note-text">{withoutDate(note.text, note.note_date)}</span>
-              <span className="when">{note.note_date ? shortDate(note.note_date) : "No date"}</span>
+              <button type="button" aria-expanded={openId === note.id} onClick={() => setOpenId(openId === note.id ? null : note.id)}>
+                <span>
+                  <span className="part">{sentenceCase(note.body_part ?? "Note")}</span>
+                  {note.severity !== null && <span className="severity">Severity {note.severity}/10</span>}
+                </span>
+                <span className="note-text">{openId === note.id ? note.text : withoutDate(note.text, note.note_date)}</span>
+                <span className="when">{note.note_date ? rowDate(note.note_date) : "No date"}</span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </button>
             </li>
           ))}
         </ul>

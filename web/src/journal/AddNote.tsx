@@ -34,7 +34,6 @@ export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<n
   return (
     <section className="add-note">
       <h2>Add a note</h2>
-      <p className="sub">The body part, severity and date are read for you, and you can fix them after saving.</p>
       <form onSubmit={handleSave}>
         <textarea
           id="new-note"

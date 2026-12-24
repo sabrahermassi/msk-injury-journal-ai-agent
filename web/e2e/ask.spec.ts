@@ -28,8 +28,6 @@ test("a question gets an answer with its source, and the source opens the note",
     return route.abort();
   });
   await answerToday(page);
-  // The hidden Documents page loads its list when the app opens.
-  await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [] } }));
   await page.route("**/api/agent/stream", (route) => {
     asked.push(route.request().postDataJSON().question);
     const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");

@@ -36,30 +36,30 @@ test("the body part filter finds PDFs with a longer name, as it does for notes",
   await page.goto("/");
   await expect(page.locator(".recent li")).toHaveCount(1);
   searched.length = 0; // Today, the first page, lists the notes too
-  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
   await expect(page.getByText("Body part also finds longer names, so knee finds right knee.")).toBeVisible();
 
   const parts = page.locator(".results .part");
-  const search = page.getByRole("button", { name: "Search", exact: true });
+  const search = page.locator(".search").getByRole("button", { name: "Search" });
   const bodyPart = page.locator(".filters select");
 
   await bodyPart.selectOption("knee");
   await search.click();
-  await expect(parts).toHaveText(["right knee", "knee", "Right knee"]); // the note, then the 2 PDFs
+  await expect(parts).toHaveText(["Right knee", "Knee", "Right knee"]); // the note, then the 2 PDFs
 
   await bodyPart.selectOption("Right knee"); // the case does not matter, and a shorter name is not found
   await search.click();
-  await expect(parts).toHaveText(["right knee", "Right knee"]);
+  await expect(parts).toHaveText(["Right knee", "Right knee"]);
 
   // "Any": the page needs one filter before it searches, so an early date is set.
   await bodyPart.selectOption("");
   await page.getByRole("textbox", { name: "From" }).fill("2024-01-01");
   await search.click();
-  await expect(parts).toHaveText(["right knee", "knee", "Right knee", "ankle", "Body part unknown"]);
+  await expect(parts).toHaveText(["Right knee", "Knee", "Right knee", "Ankle", "Body part unknown"]);
 
   expect(searched).toEqual([
     { filters: { body_part: "knee" } },
-    { filters: { body_part: "Right knee" } },
+    { filters: { body_part: "right knee" } },
     { filters: { date_from: "2024-01-01" } },
   ]);
   expect(unexpected).toEqual([]);

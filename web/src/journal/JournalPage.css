@@ -4,17 +4,18 @@
   margin-bottom: 18px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: var(--radius-card);
   padding: 20px 22px;
 }
 
 .add-note h2,
 .timeline h2 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 1.5rem;
 }
 
 .add-note form {
+  margin-top: 12px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -30,7 +31,7 @@
 .saved-message {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-secondary);
 }
 
 /* After saving: confirm or fix the fields the model read. */
@@ -39,7 +40,7 @@
   padding: 16px 18px;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
 }
 
 .confirm p {
@@ -85,19 +86,19 @@ form.search {
   flex-direction: column;
   gap: 5px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-secondary);
 }
 
 /* The notes: one card, a row per note, a few at a time. */
 .section-title {
   margin: 28px 0 12px;
-  font-size: 22px;
+  font-size: 1.625rem;
 }
 
 .result-count {
   margin: 0 0 10px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-secondary);
 }
 
 button.show-more {
@@ -112,7 +113,7 @@ button.show-more {
   overflow: hidden;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: var(--radius-card);
 }
 
 .results li {
@@ -130,20 +131,19 @@ button.show-more {
 
 .when {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 
 .part {
   font-family: var(--serif);
-  font-size: 18px;
-  text-transform: capitalize;
+  font-size: 1.125rem;
 }
 
 .note-text {
   margin: 2px 0 0;
   color: color-mix(in oklab, var(--text) 82%, transparent);
-  font-size: 14px;
+  font-size: var(--text-secondary);
   white-space: pre-wrap; /* keep the note's paragraphs */
   overflow-wrap: anywhere;
 }
@@ -157,7 +157,7 @@ button.show-more {
 
 .score {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -171,8 +171,10 @@ button.show-more {
 }
 
 .timeline-top select {
+  padding: 11px 16px;
   border-color: var(--border);
-  font-size: 14px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-secondary);
 }
 
 .chart {
@@ -194,7 +196,7 @@ button.show-more {
 .chart .axis {
   fill: var(--muted);
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -234,10 +236,10 @@ button.show-more {
 .tooltip {
   position: absolute;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--text);
   color: var(--bg);
-  font-size: 13px;
+  font-size: var(--text-secondary);
   white-space: nowrap;
   pointer-events: none;
   transform: translate(-50%, calc(-100% - 12px));
@@ -245,7 +247,7 @@ button.show-more {
 
 .timeline-table {
   margin-top: 8px;
-  font-size: 14px;
+  font-size: var(--text-secondary);
 }
 
 .timeline-table summary {
@@ -289,19 +291,57 @@ button.show-more {
 .doc-line {
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
 a.open-pdf {
   color: var(--sage-text);
-  font-size: 13px;
+  font-size: var(--text-secondary);
   font-weight: 600;
 }
 
 /* Today: one line per note, not clickable. */
 .results.recent li {
-  grid-template-columns: 130px minmax(0, 1fr) auto;
+  display: block;
+  padding: 0;
+}
+
+/* The whole row opens the Journal. */
+.recent button {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 82px;
+  padding: 14px 22px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+
+.recent button:hover:not(:disabled) {
+  filter: none;
+  background: color-mix(in oklab, var(--sage) 55%, transparent);
+}
+
+.recent button:focus-visible {
+  outline-offset: -3px;
+}
+
+.recent .part,
+.recent .severity {
+  display: block;
+}
+
+.recent .severity {
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: var(--text-secondary);
 }
 
 .recent .note-text {
@@ -311,9 +351,29 @@ a.open-pdf {
   white-space: nowrap;
 }
 
+.recent .chevron {
+  color: var(--muted);
+  font-size: 1.25rem;
+}
+
+.section-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+button.view-all {
+  padding: 0 4px;
+  background: none;
+  border-color: transparent;
+  color: var(--sage-text);
+}
+
 @media (max-width: 760px) {
-  .results.recent li {
+  .recent button {
     grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 14px 16px;
   }
 
   .recent .note-text {
@@ -321,13 +381,15 @@ a.open-pdf {
     grid-column: 1 / -1;
   }
 
-  .recent .part {
-    grid-row: 1;
-    grid-column: 1;
+  .recent .chevron {
+    display: none;
   }
+}
 
-  .recent .when {
-    grid-row: 1;
-    grid-column: 2;
-  }
+.recent button[aria-expanded="true"] .note-text {
+  white-space: pre-wrap;
+}
+
+.recent button[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
 }

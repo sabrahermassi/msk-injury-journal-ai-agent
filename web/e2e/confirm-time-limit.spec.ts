@@ -34,7 +34,9 @@ async function askToSave(page: Page, message: string, pending: object = done.pen
 
 test("a Confirm that ran out of time is not shown as failed", async ({ page }) => {
   await askToSave(page, MESSAGE);
+  await expect(page.locator(".confirm-card .state")).toHaveText("Needs your OK");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".confirm-card .state")).toHaveText("Not sure");
 
   await expect(page.getByRole("status").filter({ hasText: MESSAGE })).toHaveText(`Not sure: ${MESSAGE}`);
   await expect(page.locator(".confirm-card")).not.toHaveClass(/tone-failed/);

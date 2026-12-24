@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
-import { documentFileUrl } from "../documents/api";
+import { documentFileUrl, shortDate } from "../documents/api";
+import { sentenceCase } from "../journal/words";
 import { messageFor } from "../server-message";
 import {
   decideWrite,
@@ -249,10 +250,10 @@ export default function AgentPage({ visit }: { visit: number }) {
     <PageLayout
       title={
         <>
-          Ask your journal <span className="badge">AI</span>
+          Ask your journal <span className="badge">AI agent</span>
         </>
       }
-      intro="An AI agent over your notes and records. Every answer quotes its source, and nothing is saved until you confirm."
+      intro="Ask about your notes and PDFs, or tell it to save a note."
       rail={
         <>
           <ListCard
@@ -350,7 +351,7 @@ export default function AgentPage({ visit }: { visit: number }) {
           {opened?.turn === index && (
             <section className="note">
               <h2>
-                Note {opened.note.note_date ?? ""} {opened.note.body_part ? `· ${opened.note.body_part}` : ""}
+                Note {opened.note.note_date ? shortDate(opened.note.note_date) : ""} {opened.note.body_part ? `· ${sentenceCase(opened.note.body_part)}` : ""}
               </h2>
               <p>
                 {opened.note.text.slice(0, opened.citation.start)}
@@ -456,6 +457,7 @@ function ConfirmCardView({ card, turn, onDecide }: { card: ConfirmCard; turn: Tu
   const result = turn.outcome ? RESULT[turn.outcome] : null;
   return (
     <section className={`confirm-card${result ? ` tone-${result.tone}` : ""}`} aria-label={card.title}>
+      <span className="pill state">{result ? result.label : "Needs your OK"}</span>
       <h3>{card.title}</h3>
       <p className="confirm-text">{card.text}</p>
       {/* The AI wrote the note, fact or SQL. The app shows it exactly as it will be used. */}
@@ -475,7 +477,8 @@ function ConfirmCardView({ card, turn, onDecide }: { card: ConfirmCard; turn: Tu
       )}
       {result && turn.decision && (
         <p className="decision" role="status">
-          <b>{result.label}:</b> {turn.decision}
+          {/* The label above shows this word; a screen reader hears it with the message. */}
+          <b className="visually-hidden">{result.label}:</b> {turn.decision}
         </p>
       )}
       {turn.details && (
