@@ -11,7 +11,7 @@
   max-width: 75%;
   margin: 0;
   padding: 11px 16px;
-  border-radius: 20px 20px 6px 20px;
+  border-radius: var(--radius-card) var(--radius-card) var(--radius-tag) var(--radius-card);
   background: var(--sage);
   color: var(--sage-text);
   white-space: pre-wrap;
@@ -30,7 +30,7 @@
   padding: 16px 18px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 20px 20px 20px 6px;
+  border-radius: var(--radius-card) var(--radius-card) var(--radius-card) var(--radius-tag);
   line-height: 1.55;
 }
 
@@ -43,7 +43,7 @@
   background: var(--card);
   border: 1px solid var(--error);
   border-left: 4px solid var(--error);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   line-height: 1.55;
 }
 
@@ -76,7 +76,7 @@
 }
 
 .answer .unchecked {
-  font-size: 13px;
+  font-size: var(--text-secondary);
   color: var(--muted);
 }
 
@@ -106,10 +106,10 @@ a.cite {
   padding: 10px 14px;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   color: var(--text);
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: var(--text-body);
   font-weight: 400;
   text-align: left;
 }
@@ -122,7 +122,7 @@ a.cite:hover {
 
 .note h2 {
   margin: 0 0 8px;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .note p {
@@ -131,25 +131,24 @@ a.cite:hover {
 }
 
 mark {
-  border-radius: 4px;
+  border-radius: var(--radius-tag);
   padding: 0 2px;
   background: var(--mark);
   color: var(--on-mark);
 }
 
-/* The confirm card: written by our code, with a coloured edge for how it ended. */
+/* The confirm card: written by our code, with a small label for where it stands. */
 .confirm-card {
   padding: 16px 20px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--accent);
-  border-radius: 20px;
+  border-radius: var(--radius-card);
 }
 
 .confirm-card h3 {
   margin: 0 0 10px;
   font-family: var(--serif);
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-weight: 500;
 }
 
@@ -158,9 +157,9 @@ mark {
   padding: 10px 14px;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   font-family: var(--mono);
-  font-size: 13.5px;
+  font-size: var(--text-secondary);
   white-space: pre-wrap; /* the exact text: its line breaks and tabs stay */
   overflow-wrap: anywhere;
 }
@@ -168,7 +167,7 @@ mark {
 .confirm-note {
   margin: 8px 0 0;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--text-small);
 }
 
 .confirm-row {
@@ -178,17 +177,21 @@ mark {
   margin-top: 14px;
 }
 
-.confirm-card.tone-done {
-  border-left-color: var(--success);
+.confirm-card .state {
+  display: inline-block;
+  margin-bottom: 10px;
+  border: 1px solid color-mix(in oklab, currentColor 25%, transparent);
 }
 
-.confirm-card.tone-cancelled,
-.confirm-card.tone-waiting {
-  border-left-color: var(--muted);
+.confirm-card.tone-cancelled .state,
+.confirm-card.tone-waiting .state {
+  background: var(--raised);
+  color: var(--muted);
 }
 
-.confirm-card.tone-failed {
-  border-left-color: var(--error);
+.confirm-card.tone-failed .state {
+  background: var(--raised);
+  color: var(--error);
 }
 
 .decision {
@@ -199,7 +202,7 @@ mark {
 .decision-details {
   margin-top: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-secondary);
 }
 
 .decision-details pre {
@@ -208,7 +211,7 @@ mark {
   overflow-x: auto;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-family: var(--mono);
   white-space: pre-wrap;
 }
@@ -216,7 +219,7 @@ mark {
 /* Show steps: a developer view, kept quiet. */
 .steps {
   margin-top: 2px;
-  font-size: 14px;
+  font-size: var(--text-secondary);
 }
 
 .steps summary {
@@ -262,9 +265,9 @@ mark {
   margin-left: 8px;
   padding: 0 6px;
   border: 1px solid var(--error);
-  border-radius: 4px;
+  border-radius: var(--radius-tag);
   color: var(--error);
-  font-size: 0.85em;
+  font-size: var(--text-secondary);
 }
 
 .step .problems {
@@ -284,7 +287,7 @@ mark {
 
 .io {
   margin-top: 4px;
-  font-size: 0.9em;
+  font-size: var(--text-secondary);
 }
 
 .io .label,
@@ -311,13 +314,13 @@ mark {
   white-space: pre-wrap;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 
 /* What the agent remembers, folded under the ask box. */
 .facts {
   margin-top: 28px;
-  font-size: 14px;
+  font-size: var(--text-secondary);
 }
 
 .facts summary {
@@ -331,7 +334,7 @@ mark {
   list-style: none;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: var(--radius-card);
 }
 
 .facts li {
@@ -389,7 +392,7 @@ a.cite {
 .cite-source {
   color: var(--muted);
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: var(--text-small);
 }
 
 /* Example questions, before the first one is asked. */
@@ -408,7 +411,7 @@ a.cite {
   justify-content: flex-start;
   padding: 16px 22px;
   border-color: var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-control);
   background: var(--card);
   text-align: left;
 }

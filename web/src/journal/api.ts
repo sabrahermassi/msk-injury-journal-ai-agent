@@ -1,4 +1,4 @@
-// Project 4.1: the shapes the TS API sends back, and the two calls the Journal page makes.
+// Project 4.1: the shapes the TS API sends back, and the two calls the journal pages make.
 
 import { failure } from "../server-message";
 

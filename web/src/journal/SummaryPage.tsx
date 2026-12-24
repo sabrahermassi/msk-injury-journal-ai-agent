@@ -7,6 +7,7 @@ import BodyPartsCard from "./BodyPartsCard";
 import RecordCard from "./RecordCard";
 import Failed from "./Failed";
 import { fetchHighlights, fetchSummary, type Highlights, type InjurySummary, type SummaryDocument, type SummaryNote } from "./api";
+import { sentenceCase } from "./words";
 import "./SummaryPage.css";
 
 const NOT_RECORDED = "not recorded";
@@ -23,8 +24,7 @@ function entriesOf(injury: InjurySummary): Entry[] {
 }
 
 function title(bodyPart: string | null): string {
-  if (bodyPart === null) return "Body part not recorded";
-  return bodyPart.charAt(0).toUpperCase() + bodyPart.slice(1);
+  return bodyPart === null ? "Body part not recorded" : sentenceCase(bodyPart);
 }
 
 function Field({ label, value }: { label: string; value: string | null }) {
@@ -264,7 +264,7 @@ export default function SummaryPage({ visit }: { visit: number }) {
   return (
     <PageLayout
       title="Doctor summary"
-      intro={`Your injuries at a glance, to show at a visit. Every line comes from your saved notes and PDFs, and the numbers are worked out by plain code, not by an AI. "Show treatments and effects" is the only part an AI helps with.`}
+      intro={`To show at a visit, from your notes and PDFs. AI only helps with "Show treatments and effects".`}
       rail={
         !backwards && loaded && (
           <>

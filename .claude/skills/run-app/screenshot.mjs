@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 
 const { chromium } = createRequire(resolve("web/package.json"))("@playwright/test");
 
-const PAGES = { today: "Today", ask: "Ask your journal", new: "New entry", journal: "Journal", documents: "Documents", summary: "Doctor summary" };
+const PAGES = { today: "Today", ask: "Ask your journal", new: "New entry", journal: "Search", pdf: "New entry", summary: "Doctor summary" };
 // The only requests besides GET that save no note, PDF or fact. A new route is refused until it is added here.
 const READS = ["/api/agent/stream", "/api/journal", "/api/journal/summary/highlights"];
 const ANSWER_MS = 120_000; // the agent has 90 s for an answer
@@ -36,7 +36,9 @@ try {
   await page.goto("http://localhost:5173");
   if (name !== "today") {
     if (values.phone) await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("button", { name: PAGES[name], exact: name !== "new" }).click(); // New entry's button starts with a "+"
+    // New entry starts with a "+", and Ask ends with its tag.
+    await page.getByRole("button", { name: PAGES[name], exact: !["new", "pdf", "ask"].includes(name) }).first().click();
+    if (name === "pdf") await page.getByRole("button", { name: "Upload a PDF" }).click();
   }
   if (values.ask) {
     const answer = page.waitForResponse("**/api/agent/stream", { timeout: ANSWER_MS });

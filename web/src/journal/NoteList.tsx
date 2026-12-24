@@ -2,6 +2,7 @@ import { useState } from "react";
 import DeleteButton from "../DeleteButton";
 import { documentFileUrl, shortDate, type SavedDocument } from "../documents/api";
 import type { JournalNote } from "./api";
+import { sentenceCase } from "./words";
 
 type Entry = { kind: "note"; note: JournalNote } | { kind: "document"; document: SavedDocument };
 
@@ -45,7 +46,7 @@ export default function NoteList({
             <li key={`note-${entry.note.id}`}>
               <span className="when">{entry.note.note_date ? shortDate(entry.note.note_date) : "No date"}</span>
               <div className="what">
-                <span className="part">{entry.note.body_part ?? "Body part unknown"}</span>
+                <span className="part">{sentenceCase(entry.note.body_part ?? "Body part unknown")}</span>
                 <p className="note-text">{entry.note.text}</p>
               </div>
               <div className="tags">
@@ -62,7 +63,7 @@ export default function NoteList({
             <li key={`document-${entry.document.id}`}>
               <span className="when">{entry.document.doc_date ? shortDate(entry.document.doc_date) : "No date"}</span>
               <div className="what">
-                <span className="part">{entry.document.body_part ?? "Body part unknown"}</span>
+                <span className="part">{sentenceCase(entry.document.body_part ?? "Body part unknown")}</span>
                 <p className="note-text">{entry.document.diagnosis ?? entry.document.title}</p>
                 <p className="doc-line">
                   {[entry.document.doctor, entry.document.clinic, entry.document.title].filter(Boolean).join(" · ")}

@@ -1,10 +1,10 @@
-/* Project 4.2: the Documents page, in the same cards as the Journal. Only variables from index.css. */
+/* Project 4.2: PDF upload and the saved PDFs, in the same cards as the notes. Only variables from index.css. */
 .upload-card,
 .doc-card {
   margin-bottom: 18px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: var(--radius-card);
   padding: 20px 22px;
 }
 
@@ -33,10 +33,10 @@
   align-items: center;
   min-height: 40px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 14px;
+  font-size: var(--text-secondary);
   font-weight: 500;
 }
 
@@ -51,7 +51,7 @@
 
 .file-pick-hint {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-secondary);
 }
 
 .upload-status {
@@ -70,7 +70,7 @@
   padding: 10px 14px;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
 }
 
 .upload-name {
@@ -79,7 +79,7 @@
 
 .upload-state {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-secondary);
   text-align: right;
 }
 
@@ -94,7 +94,7 @@
 
 .upload-message {
   grid-column: 1 / -1;
-  font-size: 13px;
+  font-size: var(--text-secondary);
   color: var(--muted);
 }
 
@@ -118,14 +118,14 @@
 .doc-head h3 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 1.125rem;
   overflow-wrap: anywhere;
 }
 
 .doc-meta {
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-secondary);
 }
 
 .doc-actions {
@@ -140,7 +140,7 @@ a.button-link {
   align-items: center;
   padding: 8px 16px;
   border: 1px solid var(--input);
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   color: var(--text);
   font-weight: 600;
   text-decoration: none;
@@ -159,7 +159,7 @@ a.button-link:hover {
 
 .doc-fields dt {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-small);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -181,7 +181,7 @@ a.button-link:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: var(--text-secondary);
 }
 
 .doc-form .wide {
