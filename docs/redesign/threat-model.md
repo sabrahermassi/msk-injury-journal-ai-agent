@@ -238,7 +238,7 @@ true until the named issue is built.
 | Planted text in a note or PDF | As today (D7 to D9, D15, D34): no tool writes without Confirm, quotes and links are checked | built |
 | A swapped model file | The fingerprint of each model is checked at every deploy | #238 |
 
-**Added by this design**, in no ticket yet. Each is built in the issue named, once the owner approves the design:
+**Added by this design**, in no ticket yet. Approved by the owner on 2026-12-24. Each is built in the issue named:
 
 | Gap | Defense | Build in |
 | --- | --- | --- |

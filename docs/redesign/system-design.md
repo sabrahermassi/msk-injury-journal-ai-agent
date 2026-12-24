@@ -662,10 +662,15 @@ With 100 users asking, in this order:
 
 Search and storage do not break: 10 times the data is still small for pgvector.
 
-### Open points for the owner
+### Decided by the owner
 
-1. **The server test decides the hosting.** The Mac passes with 97 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
-2. **The worker reads untrusted PDFs and can reach the internet** (#238 gives it that for alerts). My pick: build as the tickets say, and cut the network for the PDF child process in #238.
-3. **Demo visitors share the one line with real users**, first come, first served (#235). My pick: keep it, and lower the demo's limits if real users wait.
-4. **The limit on the crisis guard.** Someone over it is checked by the phrase lists only, which miss some wordings. My pick: accept it, because without a limit one person can weaken the check for everyone.
-5. **The router on the live app.** The targets were measured with `AGENT_ROUTER=hybrid`, which is not the default. My pick: set it on the server.
+Approved on 2026-12-24, with the rest of this design:
+
+1. **The worker reads untrusted PDFs and can reach the internet** for alerts (#238). The PDF child process gets no network.
+2. **Demo visitors share the one line with real users**, first come, first served (#235). Lower the demo's limits if real users wait.
+3. **The crisis guard has a limit per user** (#235). Someone over it is checked by the phrase lists only, which miss some wordings. Without a limit, one person can weaken the check for everyone.
+4. **The router is on for the live app** (`AGENT_ROUTER=hybrid`), because the targets were measured with it.
+
+### Still open
+
+**The hosting.** The server test decides it. The Mac passes with 97 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
