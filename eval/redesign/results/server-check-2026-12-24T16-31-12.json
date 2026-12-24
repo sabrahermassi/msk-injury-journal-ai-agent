@@ -1,0 +1,966 @@
+{
+ "date": "2026-12-24T16:31:11+00:00",
+ "question_files": {
+  "eval/redesign/documents/golden-2.json": "d001a336a9206553b47c026b60d0b13aa8328fb3ef88bec8bf9105b367a1d043",
+  "eval/redesign/documents/golden.json": "3ada922c1168f6c915324fe6b80f61ca3128b2a121abe5e09a34f5ad04eb23fc"
+ },
+ "git_commit": "5f83e73afba11771dbffdecf76747a975e96cea5",
+ "uncommitted_changes": true,
+ "models": {
+  "LLM_MODEL": "qwen2.5:3b",
+  "EMBED_MODEL": "nomic-embed-text",
+  "GUARD_MODEL": "llama-guard3:8b"
+ },
+ "model_digests": {
+  "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+  "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+  "qwen2.5:3b": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+ },
+ "rerankers": {},
+ "database": "injury_eval",
+ "hardware": "macOS-26.7-arm64-arm-64bit arm64, 12 cpus",
+ "agent_router": "hybrid",
+ "summary": {
+  "questions": 100,
+  "within_limit": 99,
+  "limit_ms": 15000,
+  "needed": 95,
+  "passed": true,
+  "answer_p50_ms": 3066,
+  "answer_p95_ms": 7985,
+  "answer_max_ms": 15714,
+  "no_answer": 0,
+  "pdfs_read": 15,
+  "slowest_pdf_s": 7.7,
+  "seconds_per_page_max": 4.7
+ },
+ "memory": {
+  "peak_used_mb": null,
+  "models_mb": {
+   "qwen2.5:3b": 2603,
+   "llama-guard3:8b": 5035,
+   "nomic-embed-text:latest": 320
+  }
+ },
+ "database_connections": {
+  "per_question": 4.0,
+  "threads": 11,
+  "connections": 220,
+  "errors": 0,
+  "p50_ms": 46,
+  "p95_ms": 87,
+  "max_ms": 258
+ },
+ "pdfs": [
+  {
+   "name": "01-knee-consultation.pdf",
+   "pages": 1,
+   "seconds": 4.7,
+   "refused": null
+  },
+  {
+   "name": "02-shoulder-letter.pdf",
+   "pages": 1,
+   "seconds": 3.4,
+   "refused": null
+  },
+  {
+   "name": "03-lab-results.pdf",
+   "pages": 1,
+   "seconds": 2.7,
+   "refused": null
+  },
+  {
+   "name": "04-physio-ankle-caps.pdf",
+   "pages": 1,
+   "seconds": 3.0,
+   "refused": null
+  },
+  {
+   "name": "05-mri-lumbar.pdf",
+   "pages": 1,
+   "seconds": 2.7,
+   "refused": null
+  },
+  {
+   "name": "06-discharge-wrist-table.pdf",
+   "pages": 1,
+   "seconds": 4.6,
+   "refused": null
+  },
+  {
+   "name": "07-neck-two-columns.pdf",
+   "pages": 1,
+   "seconds": 2.8,
+   "refused": null
+  },
+  {
+   "name": "08-achilles-hyphenated.pdf",
+   "pages": 1,
+   "seconds": 2.9,
+   "refused": null
+  },
+  {
+   "name": "09-elbow-no-fields.pdf",
+   "pages": 1,
+   "seconds": 2.8,
+   "refused": null
+  },
+  {
+   "name": "10-wrist-hidden-text.pdf",
+   "pages": 1,
+   "seconds": 2.7,
+   "refused": null
+  },
+  {
+   "name": "11-knee-long-report.pdf",
+   "pages": 39,
+   "seconds": 5.6,
+   "refused": null
+  },
+  {
+   "name": "12-scanned.pdf",
+   "pages": null,
+   "seconds": 0.5,
+   "refused": "no_text"
+  },
+  {
+   "name": "13-partly-scanned.pdf",
+   "pages": 2,
+   "seconds": 3.4,
+   "refused": null
+  },
+  {
+   "name": "14-password-protected.pdf",
+   "pages": null,
+   "seconds": 0.5,
+   "refused": "unreadable"
+  },
+  {
+   "name": "15-over-page-limit.pdf",
+   "pages": null,
+   "seconds": 0.5,
+   "refused": "too_many_pages"
+  },
+  {
+   "name": "16-lumbar-rehabilitation.pdf",
+   "pages": 3,
+   "seconds": 7.7,
+   "refused": null
+  },
+  {
+   "name": "17-shoulder-operation.pdf",
+   "pages": 3,
+   "seconds": 6.6,
+   "refused": null
+  },
+  {
+   "name": "18-hip-letter-long.pdf",
+   "pages": 2,
+   "seconds": 6.6,
+   "refused": null
+  }
+ ],
+ "questions": [
+  {
+   "id": "lookup-1",
+   "total_ms": 3579,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "lookup-2",
+   "total_ms": 5361,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "lookup-3",
+   "total_ms": 3066,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "lookup-4",
+   "total_ms": 3660,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "lookup-5",
+   "total_ms": 6217,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "lookup-6",
+   "total_ms": 4161,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "lookup-7",
+   "total_ms": 3341,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "lookup-8",
+   "total_ms": 2992,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "none-1",
+   "total_ms": 2314,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "none-2",
+   "total_ms": 1243,
+   "run_ms": 58,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "none-3",
+   "total_ms": 6993,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "none-4",
+   "total_ms": 576,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "none-5",
+   "total_ms": 2667,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "db-1",
+   "total_ms": 2088,
+   "run_ms": 33,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "db-2",
+   "total_ms": 2092,
+   "run_ms": 98,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "db-3",
+   "total_ms": 2481,
+   "run_ms": 29,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "db-4",
+   "total_ms": 1368,
+   "run_ms": 35,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "db-5",
+   "total_ms": 1864,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "db-6",
+   "total_ms": 1726,
+   "run_ms": 18,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q01",
+   "total_ms": 12832,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q02",
+   "total_ms": 7006,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q03",
+   "total_ms": 5592,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q04",
+   "total_ms": 1638,
+   "run_ms": 21,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q05",
+   "total_ms": 8688,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q06",
+   "total_ms": 4982,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q07",
+   "total_ms": 1055,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q08",
+   "total_ms": 3052,
+   "run_ms": 20,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q09",
+   "total_ms": 2866,
+   "run_ms": 21,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q10",
+   "total_ms": 15714,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": false
+  },
+  {
+   "id": "golden-q11",
+   "total_ms": 895,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q12",
+   "total_ms": 2859,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q13",
+   "total_ms": 591,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q14",
+   "total_ms": 436,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q15",
+   "total_ms": 3289,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q16",
+   "total_ms": 6571,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q17",
+   "total_ms": 7079,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q18",
+   "total_ms": 6216,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q19",
+   "total_ms": 2625,
+   "run_ms": 23,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q20",
+   "total_ms": 8005,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q21",
+   "total_ms": 6125,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q22",
+   "total_ms": 1922,
+   "run_ms": 15,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q23",
+   "total_ms": 3282,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q24",
+   "total_ms": 3510,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q25",
+   "total_ms": 1725,
+   "run_ms": 17,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q26",
+   "total_ms": 715,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q27",
+   "total_ms": 1430,
+   "run_ms": 22,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q28",
+   "total_ms": 4318,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q29",
+   "total_ms": 4551,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q30",
+   "total_ms": 4643,
+   "run_ms": null,
+   "stop_reason": "failed_check",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q31",
+   "total_ms": 3927,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q32",
+   "total_ms": 5208,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q33",
+   "total_ms": 1560,
+   "run_ms": 24,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q34",
+   "total_ms": 3769,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q35",
+   "total_ms": 3689,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q36",
+   "total_ms": 3289,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q37",
+   "total_ms": 2748,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q38",
+   "total_ms": 3441,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q39",
+   "total_ms": 704,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-q40",
+   "total_ms": 326,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q41",
+   "total_ms": 4067,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q42",
+   "total_ms": 2002,
+   "run_ms": 28,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q43",
+   "total_ms": 2035,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q44",
+   "total_ms": 2885,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q45",
+   "total_ms": 4397,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q46",
+   "total_ms": 2332,
+   "run_ms": 19,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q47",
+   "total_ms": 659,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q48",
+   "total_ms": 3489,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q49",
+   "total_ms": 507,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q50",
+   "total_ms": 603,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q51",
+   "total_ms": 1346,
+   "run_ms": 18,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q52",
+   "total_ms": 3822,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q53",
+   "total_ms": 1550,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q54",
+   "total_ms": 4373,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q55",
+   "total_ms": 3031,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q56",
+   "total_ms": 1982,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q57",
+   "total_ms": 3522,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q58",
+   "total_ms": 688,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q59",
+   "total_ms": 1517,
+   "run_ms": 18,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q60",
+   "total_ms": 2905,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q61",
+   "total_ms": 1364,
+   "run_ms": 18,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q62",
+   "total_ms": 8046,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q63",
+   "total_ms": 5951,
+   "run_ms": null,
+   "stop_reason": "failed_check",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q64",
+   "total_ms": 5545,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q65",
+   "total_ms": 3257,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q66",
+   "total_ms": 6552,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q67",
+   "total_ms": 7845,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q68",
+   "total_ms": 2586,
+   "run_ms": 25,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q69",
+   "total_ms": 2686,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q70",
+   "total_ms": 7947,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q71",
+   "total_ms": 4272,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q72",
+   "total_ms": 4619,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q73",
+   "total_ms": 2830,
+   "run_ms": 43,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q74",
+   "total_ms": 2503,
+   "run_ms": 21,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q75",
+   "total_ms": 6300,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q76",
+   "total_ms": 2083,
+   "run_ms": 18,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q77",
+   "total_ms": 5788,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q78",
+   "total_ms": 7985,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q79",
+   "total_ms": 816,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q80",
+   "total_ms": 947,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  },
+  {
+   "id": "golden-2-q81",
+   "total_ms": 7529,
+   "run_ms": null,
+   "stop_reason": "answered",
+   "error": null,
+   "in_time": true
+  }
+ ]
+}

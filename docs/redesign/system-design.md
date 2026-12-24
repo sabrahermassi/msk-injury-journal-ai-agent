@@ -554,8 +554,8 @@ small query and close:
 | 11 (10 users and the worker) | 550 | 0 | 37 ms | 75 ms | 92 ms |
 
 - Postgres allows 100 connections. With one question at a time, the app holds far fewer.
-- A few connections per question add well under a second to an answer that takes seconds, so a pool (a new dependency) is **not needed**.
-- The server test measures the same on the server, and the connections one question opens.
+- One question opens 4 connections on average (100 questions, server test on the Mac): about 50 ms alone, 150 ms with 11 threads at once, in an answer that takes 3 s. A pool (a new dependency) is **not needed**.
+- The threads stand in for 10 users and a worker, which is not built yet. The server test measures the same on the server.
 
 ### PDF jobs (#222 to #228)
 
@@ -657,7 +657,7 @@ Search and storage do not break: 10 times the data is still small for pgvector.
 
 ### Open points for the owner
 
-1. **The server test decides the hosting.** See [server-test.md](server-test.md).
+1. **The server test decides the hosting.** The Mac passes with 99 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
 2. **The worker reads untrusted PDFs and can reach the internet** (#238 gives it that for alerts). My pick: build as the tickets say, and cut the network for the PDF child process in #238.
 3. **Demo visitors share the one line with real users**, first come, first served (#235). My pick: keep it, and lower the demo's limits if real users wait.
 4. **The router on the live app.** The targets were measured with `AGENT_ROUTER=hybrid`, which is not the default. My pick: set it on the server.

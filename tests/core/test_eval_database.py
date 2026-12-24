@@ -163,7 +163,7 @@ def test_the_scan_sees_the_evals_we_know() -> None:
     """If the scan went blind, the test above would pass on nothing."""
     known = {"app.rag_evals.load_notes", "app.rag_evals.harness", "app.rag_evals.compare", "app.rag_evals.threshold",
              "app.rag_evals.judge", "app.redesign.compare", "app.redesign.synthetic", "app.agent.tool_choice", "app.agent.golden_run",
-             "app.ask_notes.evaluation.not_found", "app.ask_notes.evaluation.answers", "app.ask_notes.evaluation.pdf_search",
+             "app.agent.server_check", "app.ask_notes.evaluation.not_found", "app.ask_notes.evaluation.answers", "app.ask_notes.evaluation.pdf_search",
              "app.ask_notes.evaluation.pdf_golden_run", "app.ask_notes.evaluation.rerank_cutoff", "app.ask_notes.evaluation.judge_check",
              "app.journal.highlights_eval"}
     opening = {module for module in scripts() if any(opens_database(module, step) for step in main_steps(module))}
