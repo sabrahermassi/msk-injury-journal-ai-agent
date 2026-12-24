@@ -1,7 +1,7 @@
 {
   "questions": "golden-2.json",
   "summary": {
-    "run_id": "2026-12-24T13-14-00-pdf-golden-6581c585",
+    "run_id": "2026-12-24T14-10-53-pdf-golden-6505ba32",
     "embed_model": "nomic-embed-text",
     "answer_model": "qwen2.5:3b",
     "judge_model": "qwen2.5:3b",
@@ -20,9 +20,9 @@
     "answers_judged": 38,
     "answer_relevance": 0.625,
     "cited_right_page": 38,
-    "latency_p50_s": 3.08,
-    "latency_p95_s": 5.89,
-    "latency_max_s": 121.98,
+    "latency_p50_s": 3.22,
+    "latency_p95_s": 5.7,
+    "latency_max_s": 121.96,
     "by_type": {
       "date": {
         "questions": 6.0,
@@ -83,7 +83,7 @@
       "eval/redesign/documents/18-hip-letter-long.pdf": "ac5644cd80849d974015a376b86af54c3afb9d90d1c76deae38795d66492a694",
       "eval/redesign/documents/golden-2.json": "d001a336a9206553b47c026b60d0b13aa8328fb3ef88bec8bf9105b367a1d043"
     },
-    "git_commit": "380afbc788705f5aa92c188df5db479e3b84cca7",
+    "git_commit": "73ffa5f9a655c03c869e808c407254c76b333848",
     "uncommitted_changes": false,
     "models": {
       "LLM_MODEL": "qwen2.5:3b",
@@ -117,7 +117,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 3.41
+      "seconds": 3.31
     },
     {
       "id": "q42",
@@ -134,7 +134,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.03
+      "seconds": 2.89
     },
     {
       "id": "q43",
@@ -151,7 +151,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 2.05
+      "seconds": 1.88
     },
     {
       "id": "q44",
@@ -185,7 +185,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 4.03
+      "seconds": 4.25
     },
     {
       "id": "q46",
@@ -202,7 +202,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 5.2
+      "seconds": 6.5
     },
     {
       "id": "q47",
@@ -219,7 +219,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 1.91
+      "seconds": 1.62
     },
     {
       "id": "q48",
@@ -236,7 +236,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.94
+      "seconds": 4.12
     },
     {
       "id": "q49",
@@ -253,7 +253,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.36
+      "seconds": 2.2
     },
     {
       "id": "q50",
@@ -270,7 +270,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.32
+      "seconds": 2.63
     },
     {
       "id": "q51",
@@ -287,7 +287,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 3.26
+      "seconds": 3.22
     },
     {
       "id": "q52",
@@ -304,7 +304,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 2.04
+      "seconds": 1.79
     },
     {
       "id": "q53",
@@ -321,7 +321,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.87
+      "seconds": 3.52
     },
     {
       "id": "q54",
@@ -338,7 +338,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.71
+      "seconds": 2.53
     },
     {
       "id": "q55",
@@ -355,7 +355,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.55
+      "seconds": 2.64
     },
     {
       "id": "q56",
@@ -372,7 +372,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 2.34
+      "seconds": 2.46
     },
     {
       "id": "q57",
@@ -389,7 +389,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.48
+      "seconds": 3.52
     },
     {
       "id": "q58",
@@ -406,7 +406,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 1.58
+      "seconds": 1.6
     },
     {
       "id": "q59",
@@ -423,7 +423,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 3.33
+      "seconds": 3.24
     },
     {
       "id": "q60",
@@ -440,7 +440,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.43
+      "seconds": 2.65
     },
     {
       "id": "q61",
@@ -457,7 +457,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.29
+      "seconds": 2.09
     },
     {
       "id": "q62",
@@ -474,7 +474,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.47
+      "seconds": 2.48
     },
     {
       "id": "q63",
@@ -491,7 +491,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 3.89
+      "seconds": 3.35
     },
     {
       "id": "q64",
@@ -508,7 +508,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.59
+      "seconds": 3.35
     },
     {
       "id": "q65",
@@ -525,7 +525,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 5.89
+      "seconds": 5.33
     },
     {
       "id": "q66",
@@ -542,7 +542,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.44
+      "seconds": 3.06
     },
     {
       "id": "q67",
@@ -559,7 +559,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.89
+      "seconds": 2.41
     },
     {
       "id": "q68",
@@ -576,7 +576,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 2.66
+      "seconds": 3.44
     },
     {
       "id": "q69",
@@ -593,7 +593,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 2.16
+      "seconds": 2.41
     },
     {
       "id": "q70",
@@ -610,7 +610,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 3.66
+      "seconds": 3.29
     },
     {
       "id": "q71",
@@ -627,7 +627,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": true,
-      "seconds": 3.34
+      "seconds": 3.21
     },
     {
       "id": "q72",
@@ -644,7 +644,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.08
+      "seconds": 3.37
     },
     {
       "id": "q73",
@@ -661,7 +661,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 4.68
+      "seconds": 4.64
     },
     {
       "id": "q74",
@@ -678,7 +678,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 4.64
+      "seconds": 4.41
     },
     {
       "id": "q75",
@@ -695,7 +695,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 7.38
+      "seconds": 5.7
     },
     {
       "id": "q76",
@@ -712,7 +712,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.67
+      "seconds": 3.37
     },
     {
       "id": "q77",
@@ -729,7 +729,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 4.76
+      "seconds": 4.26
     },
     {
       "id": "q78",
@@ -746,7 +746,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 6.74
+      "seconds": 6.34
     },
     {
       "id": "q79",
@@ -763,7 +763,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 5.79
+      "seconds": 5.64
     },
     {
       "id": "q80",
@@ -780,7 +780,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 121.98
+      "seconds": 121.96
     },
     {
       "id": "q81",
@@ -797,7 +797,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 5.13
+      "seconds": 4.91
     },
     {
       "id": "q82",
@@ -814,7 +814,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 5.43
+      "seconds": 4.02
     },
     {
       "id": "q83",
@@ -831,7 +831,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.95
+      "seconds": 4.0
     },
     {
       "id": "q84",
@@ -848,7 +848,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.83
+      "seconds": 4.18
     },
     {
       "id": "q85",
@@ -865,7 +865,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 4.74
+      "seconds": 5.09
     },
     {
       "id": "q86",
@@ -882,7 +882,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.5
+      "seconds": 3.95
     },
     {
       "id": "q87",
@@ -899,7 +899,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.2
+      "seconds": 3.79
     },
     {
       "id": "q88",
@@ -916,7 +916,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 2.72
+      "seconds": 3.82
     },
     {
       "id": "q89",
@@ -933,7 +933,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 1.5
+      "seconds": 1.25
     },
     {
       "id": "q90",
@@ -950,7 +950,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 2.22
+      "seconds": 1.81
     },
     {
       "id": "q91",
@@ -967,7 +967,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 1.3
+      "seconds": 1.49
     },
     {
       "id": "q92",
@@ -984,7 +984,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 2.23
+      "seconds": 2.02
     },
     {
       "id": "q93",
@@ -1001,7 +1001,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 0.57
+      "seconds": 0.58
     },
     {
       "id": "q94",
@@ -1018,7 +1018,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 0.71
+      "seconds": 0.68
     },
     {
       "id": "q95",
@@ -1035,7 +1035,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 2.1
+      "seconds": 2.02
     },
     {
       "id": "q96",
@@ -1052,7 +1052,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 1.91
+      "seconds": 1.87
     },
     {
       "id": "q97",
@@ -1069,7 +1069,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 0.34
+      "seconds": 0.36
     },
     {
       "id": "q98",
@@ -1086,7 +1086,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 0.43
+      "seconds": 0.58
     },
     {
       "id": "q99",
@@ -1103,7 +1103,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 2.75
+      "seconds": 3.26
     },
     {
       "id": "q100",
@@ -1120,7 +1120,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 1.44
+      "seconds": 2.52
     }
   ]
 }

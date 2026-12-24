@@ -1,6 +1,6 @@
 {
   "questions": "golden-2.json",
-  "run_id": "2026-12-24T13-14-00-pdf-golden-6581c585",
+  "run_id": "2026-12-24T14-10-53-pdf-golden-6505ba32",
   "answers": [
     {
       "id": "q41",
@@ -337,7 +337,7 @@
       "id": "q68",
       "question": "How many sets of the soft ball squeeze are on the elbow exercise sheet?",
       "refused": false,
-      "answer": "There are 2 sets of soft ball squeezes on the elbow exercise sheet.",
+      "answer": "2 sets of soft ball squeezing are on the elbow exercise sheet",
       "passages": [
         "1. Wrist extensor stretch, hold 30 seconds, 3 times. 2. Slow lowering with a light weight, 3 sets of 10. 3. Squeeze a soft ball, 2 sets of 15.",
         "Exercise sheet\nFor elbow pain on the outer side. Do the exercises slowly. Stop if the pain goes above 4 out of 10.",
