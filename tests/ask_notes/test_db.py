@@ -33,8 +33,8 @@ def conn() -> Iterator[psycopg.Connection]:
 
 def add_note(conn: psycopg.Connection, text: str, content_hash: str | None = None) -> int:
     row = conn.execute(
-        "INSERT INTO notes (content_hash, text, body_part, severity) VALUES (%s, %s, %s, %s) RETURNING id",
-        (content_hash or unique_hash(), text, "knee", 5),
+        "INSERT INTO notes (user_id, content_hash, text, body_part, severity) VALUES (%s, %s, %s, %s, %s) RETURNING id",
+        ("test-user", content_hash or unique_hash(), text, "knee", 5),
     ).fetchone()
     assert row is not None
     return int(row[0])
@@ -90,4 +90,4 @@ def test_deleting_a_note_deletes_its_chunks(conn: psycopg.Connection) -> None:
 
 def test_severity_must_be_between_1_and_10(conn: psycopg.Connection) -> None:
     with pytest.raises(psycopg.errors.CheckViolation):
-        conn.execute("INSERT INTO notes (content_hash, text, severity) VALUES (%s, 'x', 11)", (unique_hash(),))
+        conn.execute("INSERT INTO notes (user_id, content_hash, text, severity) VALUES ('test-user', %s, 'x', 11)", (unique_hash(),))
