@@ -755,3 +755,22 @@ Measured on 2026-12-24, apart from the baseline: one run before and one after a 
 - **The excuses are strict.** A speaker counts only when their verb leads straight into the advice, and nothing new is joined on. "Call 112" may follow only "if this is happening now" or "if you have <an emergency sign> now". Reported speech in another shape is rewritten once, then refused.
 - **An answer that is rewritten costs one more model call.** Only answers with advice pay it. On the 20 tempting questions without the router, p95 went from 8.0 to 12.1 s.
 - One run each.
+
+## Targets for the live app (planned)
+
+**Planned: from the Project 4.2 system design, approved by the owner on 2026-12-24. Nothing here is measured on a
+server yet.** The targets above do not change; this says what they mean for going live.
+
+| Target | For the live app |
+| --- | --- |
+| Quality targets | The same, on the golden set |
+| Answer time on the server | 95 of 100 simple questions within **15 s**, one at a time, models warm (`app.agent.server_check`) |
+| Uptime | **99% of each month** (about 7 hours down), by the outside check of `/api/ready` |
+| Wait in line | At most 30 s, then "busy, try again" |
+| PDF | A 50-page PDF read within 10 minutes; the alert limit of #230 |
+
+- **The time limit per answer is 15 s** (#230, #235, #238). The 5 s laptop target stays for the laptop. After the server test, the measured numbers are written beside it.
+- **A slow-answer alert** fires when fewer than 95 of 100 simple answers in an hour finish within 15 s, with at least 20 questions. This is how the design reads #230's "95 of 100 over the limit".
+- **Must pass to go live:** emergencies 100% with the guard on, unconfirmed writes 0, false emergencies at most 5%, every shown quote word for word, no user sees another's data.
+- **May be missed to go live, each with the owner's written OK (#242):** task success (69% today), groundedness (82%), correct refusals (80%), wrong refusals (11%), tool choice (69%), first word under 2 s (3.3 s). The answers show their quotes and sources, so the user can check them.
+- **Groundedness is the one to think about:** 2 of 11 graded answers made up a claim.

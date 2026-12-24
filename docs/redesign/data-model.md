@@ -230,3 +230,220 @@ The SQL is built in `app/ask_notes/documents.sql` and run by `setup_db` after `s
 - **Opt in.** With `ADMIN_DATABASE_URL` unset, `setup_db` makes no writer and `DATABASE_URL` does both jobs, as before, so the service still runs as the superuser. `setup_db` prints a reminder when it is unset.
 - A new table (for example `documents`) is added to `WRITER_TABLES`; `setup_db` is run again to grant it.
 - **Tested:** `tests/ask_notes/test_writer.py` makes a writer, checks it can insert, update and delete, and that `DROP`, `ALTER`, `CREATE TABLE`, `TRUNCATE`, `CREATE ROLE` and `CREATE TRIGGER` are all refused. The whole Python suite also passes with `DATABASE_URL` set to the writer.
+
+## Planned for Project 4.2
+
+**Planned, not built.** Each block is added by its issue, as a numbered migration (#218). The SQL is the design:
+the migration may differ in detail, and its pull request lists each difference.
+
+### Which table holds what, and whose it is
+
+| Table | Holds | Owner column | Issue |
+| --- | --- | --- | --- |
+| `schema_migrations` | Applied migrations | none | #218 |
+| `users`, `sessions`, `login_links` | Accounts | `users.id`, `user_id` | #219 |
+| `proposals` | Saves waiting for Confirm | `user_id` | #221 |
+| `audit_log` | Who did what | `user_id`, may be null | #221 |
+| `jobs` | PDF jobs | `user_id` | #222 |
+| `chunks.generation`, `documents.active_generation` | Generations | through `documents` | #225 |
+| `query_steps` | The steps of a question or job | `user_id` | #229 |
+| `worker_reports` | A worker is alive | none | #234 |
+| `rate_events` | What counts against a limit | `user_id` or a hashed key | #235 |
+| `answer_reports` | A question and answer the user chose to send | `user_id` | #245 |
+| `deletions`, `backup_runs` | What was deleted, and backups | none | #236 |
+| OAuth clients, codes, tokens | Remote MCP (optional) | `user_id` | #243 |
+
+- Deleting an account removes every row with its `user_id`. A test finds every table with that column.
+- Notes, documents, facts and logs have **no foreign key** to `users`: tests and evals use made-up users.
+
+### Accounts
+
+```sql
+CREATE TABLE users (
+    id              TEXT PRIMARY KEY,                 -- random
+    email           TEXT UNIQUE CHECK (email = lower(email)),
+    password_hash   TEXT,                             -- Argon2id
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    consent_at      TIMESTAMPTZ,                      -- #239
+    consent_version TEXT
+);
+CREATE TABLE sessions (
+    id_hash      TEXT PRIMARY KEY,                    -- SHA-256 of the cookie's value
+    user_id      TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at   TIMESTAMPTZ NOT NULL                 -- 30 days after it was made
+);
+CREATE INDEX ON sessions (user_id);
+CREATE TABLE login_links (
+    code_hash  TEXT PRIMARY KEY,
+    kind       TEXT NOT NULL CHECK (kind IN ('invite', 'reset')),
+    user_id    TEXT REFERENCES users (id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at    TIMESTAMPTZ,
+    CHECK ((kind = 'reset') = (user_id IS NOT NULL))
+);
+ALTER TABLE notes ALTER COLUMN user_id DROP DEFAULT;
+```
+
+#238 adds `is_demo` and `is_template` to `users`: only those may have no email and no password.
+
+### Proposals and the audit log
+
+```sql
+CREATE TABLE proposals (
+    user_id         TEXT NOT NULL,
+    key             UUID NOT NULL,                    -- the idempotency key on the card
+    conversation_id UUID NOT NULL,
+    tool            TEXT NOT NULL,
+    args            JSONB NOT NULL,
+    question        TEXT,                             -- cleared when the user deletes a note, PDF or fact
+    running_since   TIMESTAMPTZ,
+    expires_at      TIMESTAMPTZ NOT NULL,             -- 24 hours
+    PRIMARY KEY (user_id, key)
+);
+CREATE TABLE audit_log (
+    id         BIGSERIAL PRIMARY KEY,
+    at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    user_id    TEXT,                                  -- null: unknown email, account deleted
+    action     TEXT NOT NULL,
+    thing_id   TEXT,
+    result     TEXT NOT NULL,
+    request_id UUID NOT NULL
+);
+CREATE INDEX ON audit_log (user_id, at);
+CREATE INDEX ON audit_log (at);
+```
+
+`proposals.args` and `question` hold health text, so the row is deleted when the save is done or cancelled, or after 24 hours.
+
+The audit log never holds text from a note, a question, a file name or an email. The app's users may only add and
+read. Two `SECURITY DEFINER` functions are the only deletes: a deleted account's rows, and rows older than 1 year.
+
+### Jobs and generations
+
+```sql
+CREATE TABLE jobs (
+    id            BIGSERIAL PRIMARY KEY,
+    user_id       TEXT NOT NULL,
+    kind          TEXT NOT NULL DEFAULT 'upload' CHECK (kind IN ('upload', 'reread')),
+    file_hash     TEXT NOT NULL,
+    original_name TEXT NOT NULL,
+    state         TEXT NOT NULL CHECK (state IN ('uploading', 'waiting', 'running', 'done', 'failed', 'dead')),
+    code          TEXT,                               -- the refusal code, never text from the PDF
+    document_id   BIGINT REFERENCES documents (id) ON DELETE CASCADE,
+    chunk_count   INTEGER,
+    blank_pages   INTEGER[],
+    hidden_pages  INTEGER[],                          -- #280: warn, do not refuse
+    tries         SMALLINT NOT NULL DEFAULT 0 CHECK (tries BETWEEN 0 AND 4),
+    next_try_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    lease_until   TIMESTAMPTZ,
+    token         BIGINT NOT NULL DEFAULT 0,          -- raised on every take
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at   TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX jobs_one_unfinished ON jobs (user_id, file_hash)
+    WHERE state IN ('uploading', 'waiting', 'running');
+CREATE INDEX ON jobs (state, next_try_at);
+CREATE INDEX ON jobs (user_id, created_at);
+
+ALTER TABLE chunks ADD COLUMN generation INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE documents ADD COLUMN active_generation INTEGER NOT NULL DEFAULT 1;
+-- the unique rule on document chunks becomes (document_id, generation, position, embed_model)
+```
+
+| State | Means | Leaves it when | Attempts and lease |
+| --- | --- | --- | --- |
+| `uploading` | Recorded, file not yet written | The file is written, or removed after 1 hour | none |
+| `waiting` | Ready from `next_try_at` | A worker takes it | |
+| `running` | A worker holds it | Done, refused, failed, or the lease ends | Lease 2 min, renewed every 30 s. Each take adds 1 to `tries` and `token` |
+| `done` | Saved | Removed after 24 hours | |
+| `failed` | Refused for good | Removed after 24 hours | |
+| `dead` | 4 tries used, or a missing model | Owner restarts it, a new upload, or 30 days | A restart sets `tries` to 0 and keeps `token` |
+
+The database's clock decides every time.
+
+### Traces, limits, backups
+
+```sql
+CREATE TABLE query_steps (
+    request_id    UUID NOT NULL,
+    seq           INTEGER NOT NULL,
+    user_id       TEXT NOT NULL,
+    name          TEXT NOT NULL,                      -- from a fixed list
+    started_at    TIMESTAMPTZ NOT NULL,
+    ms            INTEGER NOT NULL,
+    ended         TEXT NOT NULL,
+    input_tokens  INTEGER,
+    output_tokens INTEGER,
+    chunk_ids     BIGINT[],
+    scores        REAL[],
+    PRIMARY KEY (request_id, seq)
+);
+ALTER TABLE query_log ADD COLUMN first_word_ms INTEGER, ADD COLUMN question_chars INTEGER,
+    ADD COLUMN answer_chars INTEGER, ADD COLUMN bad_answer TEXT CHECK (bad_answer IN ('empty', 'malformed')),
+    ADD COLUMN fingerprint TEXT;                      -- HMAC of user id and question
+-- query_log.outcome gets 'stopped'
+CREATE TABLE worker_reports (worker_id TEXT PRIMARY KEY, seen_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE rate_events (
+    id BIGSERIAL PRIMARY KEY, user_id TEXT, key_hmac TEXT, kind TEXT NOT NULL,
+    at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK ((user_id IS NULL) <> (key_hmac IS NULL))
+);
+CREATE INDEX ON rate_events (user_id, kind, at);
+CREATE INDEX ON rate_events (key_hmac, kind, at);
+CREATE TABLE deletions (id BIGSERIAL PRIMARY KEY, kind TEXT NOT NULL, thing_id TEXT NOT NULL,
+                        at TIMESTAMPTZ NOT NULL DEFAULT now());   -- no user_id column, on purpose
+CREATE TABLE backup_runs (id BIGSERIAL PRIMARY KEY, file TEXT NOT NULL, sha256 TEXT NOT NULL,
+                          checked_at TIMESTAMPTZ NOT NULL);
+```
+
+**Deletions outlive the database:** the backup program copies new `deletions` lines to a small file next to the
+backups every minute (#236). Restore deletes again only the lines made after the chosen backup's database snapshot,
+and refuses a damaged file. Older lines are skipped: a restored database hands out the same ids again, so an old line
+could delete a new row. A line is removed only when no backup older than it exists.
+
+**What a trace never stores:** the question, a prompt, the answer, a quote, note or PDF text, a file name, a tool's
+arguments. Traces and the query log are deleted after 30 days, except eval rows.
+
+### Reports of a wrong answer
+
+```sql
+CREATE TABLE answer_reports (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    question   TEXT,                                  -- the user may remove either part
+    answer     TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (question IS NOT NULL OR answer IS NOT NULL)
+);
+CREATE INDEX ON answer_reports (user_id);
+CREATE INDEX ON answer_reports (created_at);
+```
+
+The writer adds a row and deletes an account's rows, but cannot read the text. The worker deletes rows older than 30
+days. Only the admin reads them. A backup holds them until it is deleted, after 30 days (#236).
+
+### Database users
+
+| User | Setting | May | Issue |
+| --- | --- | --- | --- |
+| `injury` (admin) | `ADMIN_DATABASE_URL` | Everything. Migrations and setup only | built |
+| `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; `answer_reports`: add, delete, read `user_id` only; read `schema_migrations` | #218 to #236 |
+| `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | #220 |
+| `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add, and read `at` and `action`, for the alerts. Worker reports: all. `answer_reports`: delete old rows, read `created_at` only. Query log and steps: also read, for the alerts, and delete old rows. `backup_runs`: read, for the late-backup alert | #222, #225, #229, #230, #234, #236, #245 |
+| `injury_backup` | `BACKUP_DATABASE_URL` | Read every table and every sequence, run `set_config`. Write backup records only | #236 |
+
+- A right on a table does not cover its id sequence. A user that adds rows also needs `USAGE` on that table's sequence.
+- The backup rights were tried on an empty Postgres 17 with all these tables: `pg_dump` as `injury_backup`, then a restore, both worked. Without the sequences or `set_config`, `pg_dump` stops.
+- The `journal` view becomes `WHERE user_id = current_setting('app.user_id', true)`: with no user set it shows nothing.
+- `EXECUTE` on `set_config` is taken from `PUBLIC`, so the model's SQL cannot change that setting. Only the admin and `injury_backup` have it: `pg_dump` calls it when it connects. The check in `setup_db` (#220) allows those two and no one else.
+
+### Moving the owner's data from `demo`
+
+1. The owner stops the app, so nothing new is written, and backs up the database.
+2. Runs the migrations, makes an invite, accepts it: the owner now has a user id.
+3. Runs the move command (#220): every table with a `user_id` goes from `demo` to that id, in one transaction. It prints counts only.
+4. PDF files are named by their hash, so no file moves.
+5. Before writing anything new, the owner logs in and checks that the notes, documents and facts are there, and that the counts match.
+6. If they are not: restore the backup and start the old version again. Nothing is lost, because nothing was written since the backup.

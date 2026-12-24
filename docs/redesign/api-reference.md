@@ -401,3 +401,99 @@ One list for the whole app. The page shows the `error` text as it is.
 - **Some rare bad requests still get Express's HTML error page**, not `{"error": ...}`: for example a broken `%` code in the URL, or a body with an unknown `Content-Encoding`. The page never sends one.
 - **Some of Python's status codes are lost on the TS routes.** A `503` is passed on with its message, except on a PDF upload, where only a refusal with a `code` is. Confirm, the note routes, the document routes and a fact's delete also pass on a `404`. Any other Python error becomes `502`.
 - **The `X-Request-ID` header stops at the TS API.** Python sends it on the agent stream, but the TS API does not pass it to the page, so a user can't quote it.
+
+## Planned for Project 4.2
+
+**Planned, not built.** The page calls the `/api/...` path; Python has the same path without `/api`.
+
+### Who must be logged in
+
+- Every route needs a session, except: log in, the invite and reset links, the privacy text, the demo button and the health checks.
+- The session travels as a cookie to the TS API, and as `X-Session-Id` to Python.
+- No session or an ended one: `401` `no_session`. Only this code leads the page to log in. Not agreed to the current privacy text: `403` `consent_required`, except on the privacy text, `GET /api/auth/me`, agreeing, log out, download and delete account. Demo accounts need no consent (`needs_consent` is false): the one exception (#238, #239).
+
+### One error format (#241)
+
+```json
+{"error": {"code": "busy", "message": "Busy, try again.", "request_id": "..."}}
+```
+
+Codes are fixed words. A `429` has `Retry-After`. A `5xx` never carries Python's own text for an unexpected failure.
+Error events in the answer stream have the same three fields.
+
+### Accounts
+
+| Route | Request | Success | Refused | Issue |
+| --- | --- | --- | --- | --- |
+| `POST /api/auth/login` | `{email, password}` | `204` and the cookie | `401` `bad_login` (same for an unknown email), `429` | #220 |
+| `POST /api/auth/logout` | none | `204`, session ended | `401` | #220 |
+| `POST /api/auth/logout-all` | none | `204` | `401` | #220 |
+| `GET /api/auth/me` | none | `200` `{email, demo, needs_consent}` | `401` | #220, #239 |
+| `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `429` | #220, #239 |
+| `POST /api/auth/reset` | `{code, password}` | `204`, every session ended | `400` `bad_link`, `422`, `429` | #220 |
+| `POST /api/auth/consent` | `{version}` | `204` | `401`, `422` | #239 |
+| `POST /api/account/delete` | `{password}` | `204` | `403` `wrong_password`, `429` | #220 |
+| `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `403` `wrong_password`, `403` `demo`, `429` | #239 |
+| `GET /api/privacy` | none | `200` `{name, contact, version}` | | #239 |
+| `POST /api/demo` | none | `204` and the cookie | `429`, `503` `demo_off` | #238 |
+
+**An invite for an email that has an account** answers `409`: "This email already has an account. Log in, or ask for a reset link." The invite stays unused. Only someone holding a valid invite can learn this, and each try counts against the limit for links (#235).
+
+### PDF jobs (#222, #224)
+
+- `POST /api/documents`: `202` `{job_id}`. A file saved before still answers `200` as today; one with an unfinished job answers `202` with that job's id. Cheap refusals (`415`, `413`, `422` `empty`) as today; `409` `library_full`; `403` `demo` (uploads are off for demo accounts, #238); `429`.
+- `GET /api/documents/jobs`: `200` `{jobs: [{id, title, state, code, document_id, chunks, blank_pages, hidden_pages, tries, created_at}]}`. `hidden_pages` not empty: the page says "This PDF has hidden text on page N." (#280). This user's unfinished jobs, those of the last 24 hours, and dead ones (30 days).
+- A job the page was watching that is no longer listed (its first upload failed) shows "Not saved. Upload it again."
+- **The page asks every 2 seconds** while a job is unfinished, and again after a reload. It shows Waiting, Waiting to try again, Reading, Saved, or Not saved with the reason.
+
+### A changed PDF file (#280)
+
+`GET /api/documents/:id/file` answers `409` `file_changed`: "This file changed on the server, so it was not opened.
+Upload it again." A job that reads a changed file ends `failed` with the same code.
+
+Uploading the same PDF then replaces the changed file, under its lock, and answers `200` with the same document.
+
+### Report an answer (#245)
+
+| Route | Request | Success | Refused |
+| --- | --- | --- | --- |
+| `POST /api/reports` | `{question?, answer?}`, at least one, each with a size limit | `204` | `400`, `401`, `429` |
+
+It saves only the text sent, for the user of the session. No route reads a report.
+
+### Off switches (#278)
+
+A switched-off route answers `503` with a fixed code and a message the page shows.
+
+| Off | Code | Refused |
+| --- | --- | --- |
+| Answers | `answers_off` | Questions and "Show treatments and effects". A crisis or medical warning is still sent, and no model writes an answer |
+| Saves | `saves_off` | Adding or editing a note or its fields, a PDF's fields, and confirming a save. A waiting save is kept. Cancel, confirming a database question and deletes still work |
+| Uploads | `uploads_off` | PDF upload |
+| Demo (#238) | `demo_off` | Starting a demo: "The demo is closed for now." |
+
+### Health (#234)
+
+| Route | Who | Answer |
+| --- | --- | --- |
+| `GET /api/health` | anyone | `200`, the TS API is alive |
+| `GET /api/ready` | anyone | `200` ready, or `503` not ready. Never says which part |
+| `GET /health` (Python) | inside only | `200`, alive. Checks nothing else, under 100 ms |
+| `GET /ready` (Python) | inside only | `200`, or `503` naming the failing part: database, migrations, Ollama and its models, worker. Kept 10 s |
+
+### The answer stream
+
+As today, with these additions:
+
+- `waiting`: sent while the question waits in line. After 30 seconds, an `error` event with code `busy` (#235).
+- The `200` is sent only after Python accepted the question, so `401` and `429` arrive as statuses.
+- **Stop button or a lost connection:** the agent stops before its next step (#229). A confirmed save is never stopped half way.
+- **Quote check, unchanged:** text events are the answer as written, not yet checked. A failed check sends `reset`. Only the `done` event is the checked answer, with its citations.
+
+### Other changes
+
+- `POST /api/agent/confirm`: the proposal is read from the database. Missing or expired: `404`, "This card has expired or was already handled. Ask again." (#221).
+- `POST /api/journal`: `limit` (50, at most 100) and `cursor`; answers `notes` and `next_cursor` (#241).
+- `PUT /api/notes/:id/fields`: also `injury` and `cause` (#237).
+- `X-Request-ID` reaches the page (#229).
+- "Show treatments and effects" waits in the same line: `503` `busy`.

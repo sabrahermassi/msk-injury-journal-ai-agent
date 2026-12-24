@@ -180,4 +180,93 @@ What stays open after the defenses. Ordered by how likely and how bad.
 ## What is out of scope
 
 - Someone with the laptop or its disk, and anyone targeting this one journal with real effort.
-- Hosting. Project 4.2 (production) and 4.3 (real-world testing) add login, HTTPS, rate limits, secrets handling and a red team. This model must be redone then, because most of the High risks above change.
+- Hosting. Project 4.2 (production) and 4.3 (real-world testing) add login, HTTPS, rate limits, secrets handling and a red team. The plan for that is in the next section.
+
+## Planned: the app on the internet
+
+**Planned, not built.** The model above is for one laptop. This redoes it for Project 4.2; the sections above stay
+true until the named issue is built.
+
+### What is new to protect
+
+| Asset | Why | Where |
+| --- | --- | --- |
+| Many people's health data | One leak between users is the worst outcome | Database, PDF files |
+| Accounts and sessions | Whoever holds one reads that journal | `users`, `sessions` |
+| Backups | A full copy of everything, also of deleted data | Free storage off the server |
+| The server and its keys | Full control | The server, its secrets file, the backup private key with the owner |
+| The one model server | Whoever keeps it busy stops the app for everyone | Ollama |
+
+### Who attacks
+
+| Attacker | Can do |
+| --- | --- |
+| Anyone on the internet | Guess passwords and links, flood, probe every route |
+| A logged-in user or demo visitor | Try to reach another user's data, upload a hostile PDF, keep the model busy, try to make the model's SQL break out |
+| A web page in a user's browser | Send requests with the user's cookie |
+| A thief of a backup or of the storage account | Read the copy |
+| Someone who breaks into one container | Move to the others |
+| A careless or curious operator | Read logs, traces, alerts |
+
+### Threats and defenses
+
+| Threat | Defense | Issue |
+| --- | --- | --- |
+| Reading traffic | HTTPS only, HSTS, `Secure` cookie | #238 |
+| Password guessing | Argon2id, 12 characters, 5 tries per email and 20 per address in 15 minutes, same answer for an unknown email | #220, #235 |
+| Open sign-up abuse | Invite only; links work once and expire | #220 |
+| Stolen session | `httpOnly`, only the hash stored, ends after 7 idle or 30 days, "log out everywhere" | #220 |
+| Cross-site request, framing, script | `SameSite=Lax`, a write needs `Origin`, `frame-ancestors`, Content-Security-Policy, text never shown as HTML | #220 |
+| One user reaches another's data | The user comes from the session only; every query filters by it; a test walks every route with two users | #220 |
+| The model's SQL reads another user | A view filtered by a setting the model's SQL cannot change; `set_config` revoked | #220 |
+| Flood, one user takes the model | Limits per user, one question each, a line with a 30 s limit, crisis never limited | #235 |
+| One user floods the crisis guard, so others are checked by the phrase lists only | Its own limit per user; the lists always run; every refusal shows the emergency numbers | #235 |
+| Faked client address | The proxy sets it; the TS API replaces whatever the browser sent | #235 |
+| Hostile PDF | Size and page caps, child process killed after 5 s, memory cap (Linux), read-only disk, no root | #222, #238 |
+| Break-in spreads | Own database user per program, networks with no internet for Python, TS API, Postgres and Ollama | #238 |
+| Health text in logs, traces, alerts | Ids and numbers only; a canary test over the whole app | #229, #230, #232 |
+| A report of a wrong answer holds health text | Sent only by the user, after seeing it; 30 days; the app cannot read it back; the one table the canary allows | #245, #232 |
+| Someone changes a saved PDF on the disk | The hash is checked on every open and read; refused, audit row, alert | #280, #230 |
+| Hidden text in a PDF | The upload says so. It is still treated as data, as today | #280 |
+| Guessing across many accounts goes unnoticed | An alert on failed log ins, all accounts together | #230 |
+| Something goes wrong and the only choice is to close the site | Off switches for answers, saves, uploads and the demo; the emergency check stays on | #278, #238 |
+| A long prompt pushes out the rules or the question | Database rows and older messages are shortened first | #229 |
+| Nobody knows what is in the image or which model runs | The image scan lists the packages; a file lists each model with its fingerprint and licence | #238 |
+| Backup stolen | Encrypted with a public key; the private key never on the server | #236 |
+| Deleted data comes back on restore | A deletion list, copied next to the backups every minute and applied after every restore. A deletion in the last minute before a server is lost can come back | #236 |
+| Server, disk or data lost | Daily backup off the server, a restore tried on an empty machine | #236, #242 |
+| Secrets leak | A file only the service reads, different per environment, never in git or an image | #238 |
+| Vulnerable image or package | Image scan, secret and package scans | #238 |
+| Cannot tell what happened | Append-only audit log | #221 |
+| Breach | A written plan, 72 hours to tell the authority | #239 |
+| A crisis missed on the server | `GUARD_MODEL` on; if it does not fit in memory, stop and decide | #238 |
+| Remote MCP token misuse | Off unless turned on; OAuth with PKCE, read-only, 1-hour tokens | #243 |
+
+| Planted text in a note or PDF | As today (D7 to D9, D15, D34): no tool writes without Confirm, quotes and links are checked | built |
+| A swapped model file | The fingerprint of each model is checked at every deploy | #238 |
+
+**Added by this design**, in no ticket yet. Approved by the owner on 2026-12-24. Each is built in the issue named:
+
+| Gap | Defense | Build in |
+| --- | --- | --- |
+| An invite or reset code in a link ends up in proxy logs or a `Referer` header | The code goes after `#` in the link, which browsers never send. `Referrer-Policy: no-referrer` | #220 |
+| Health data stays in the browser's cache after log out, on a shared computer | `Cache-Control: no-store` on every `/api` answer, PDFs too | #220 |
+| A session id planted before log in | A new id at every log in, never one the browser brought | #220 |
+| Many log ins at once fill the memory, because Argon2id is heavy by design | At most 2 password checks at the same time | #220 |
+| Someone asks the owner for a reset link in another person's name | The owner sends it only to the address on the account. In the runbook | #240 |
+| The proxy's own log holds addresses and paths | Kept 30 days, no request bodies, named on the privacy page | #238, #239 |
+| Any container that reaches Ollama can delete or swap its models, staging too | Only Python and the worker share a network with Ollama. Its debug log, which can hold prompts, stays off | #238 |
+
+### What stays open
+
+| Risk | Level |
+| --- | --- |
+| One server and one model: an attack or a fault stops the app for everyone | Medium |
+| The worker parses untrusted PDFs in a container that can reach the internet for alerts | **High** until the PDF child process has no network |
+| Data deleted in the last minute before the server is lost can come back after a restore: the deletion list is copied off the server once a minute | Low: accepted by the owner on 2026-12-24 |
+| Demo visitors can fill the one line | Medium |
+| Someone who knows an email can block its log in, with 5 wrong passwords every 15 minutes. A reset clears the count (#235), but they can start again. Open sessions keep working | Low: invite only, few users |
+| The hosting provider can read the disk and memory of its server | Medium: stated on the privacy page |
+| Sign-ins have no second factor | Medium |
+| The 3B model can be wrong or miss advice; checks are not complete | Medium |
+| Attackers with real effort against the server | Accepted; Project 4.3 tests the live app |

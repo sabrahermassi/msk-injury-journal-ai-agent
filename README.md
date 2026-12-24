@@ -203,6 +203,8 @@ uv run --env-file .env.eval python -m app.agent.golden_run --load
 uv run --env-file .env.eval python -m app.rag_evals.load_notes
 ```
 
+To test a server for hosting, with made-up data only: [server test](docs/redesign/server-test.md).
+
 **Start**, each in its own terminal:
 
 | Terminal | Command                                         | Runs                 |
