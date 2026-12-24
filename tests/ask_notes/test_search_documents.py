@@ -125,6 +125,11 @@ def test_the_keyword_search_finds_a_pdf_chunk_only_when_asked_to(saved: Saved) -
     assert [(c.page, c.section_title, c.title) for c in found] == [(1, "Diagnosis", "01-knee-consultation.pdf")]
 
 
+def test_the_keyword_search_finds_a_pdf_chunk_by_its_section_title_and_returns_its_own_text(saved: Saved) -> None:
+    [found] = BM25Retriever(MODEL, saved.user, documents=True).search("plan", 10)
+    assert (found.section_title, found.text) == ("Plan", "Return in four weeks for review.")  # "plan" is only in the title
+
+
 def test_a_doctor_filter_narrows_the_pdfs_and_leaves_the_notes_alone(saved: Saved) -> None:
     chunks = retrieve("knee", MODEL, DocumentFilters(doctor="Marlow"), 10, user_id=saved.user, documents=True)
     assert sorted(texts(chunks)) == sorted(["Wrist sprain, splint for two weeks.", "knee pain after running; Dr. Halloway said rest"])

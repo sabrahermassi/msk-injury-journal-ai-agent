@@ -22,8 +22,8 @@ from app.core.search_filters import SearchFilters
 K1 = 1.2  # how fast repeated words stop adding score (the usual default)
 B = 0.75  # how much long chunks are penalised (the usual default)
 
-# unnest(tsvector) gives one row per (lexeme, positions); the number of positions is the count (tf).
-# The second arm is the user's PDFs, off unless %(documents)s is true, as in retrieve.SQL.
+# unnest(tsvector) gives one row per (lexeme, positions); the number of positions is the count (tf). The second arm is the PDFs,
+# off unless %(documents)s, as in retrieve.SQL. A PDF's section title counts as its words: "Plan" is often only there.
 CHUNK_TERMS = """
 WITH eligible AS (
     SELECT c.id, c.note_id, NULL::bigint AS document_id, c.position, c.start_offset, c.end_offset, c.text,
@@ -56,7 +56,7 @@ SELECT e.id, e.note_id, e.document_id, e.position, e.start_offset, e.end_offset,
        e.body_part, e.severity, e.note_date, e.page, e.section_title, e.title,
        t.lexeme, cardinality(t.positions)
 FROM eligible e
-CROSS JOIN LATERAL unnest(to_tsvector('english', e.text)) AS t
+CROSS JOIN LATERAL unnest(to_tsvector('english', concat_ws(' ', e.section_title, e.text))) AS t
 """
 
 QUESTION_TERMS = "SELECT lexeme FROM unnest(to_tsvector('english', %s))"
