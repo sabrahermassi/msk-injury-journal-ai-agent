@@ -14,5 +14,5 @@ c468c241600d769619e3c18f95df1b98082c3ea5:eval/redesign/results/pdf-golden-after-
 c468c241600d769619e3c18f95df1b98082c3ea5:eval/redesign/results/pdf-golden-2-before-215.json:generic-api-key:79
 c468c241600d769619e3c18f95df1b98082c3ea5:eval/redesign/results/pdf-golden-2-after-215.json:generic-api-key:79
 # The same made-up PDF's SHA-256, in the result files of the medical advice measurement.
-f92c7771119bf0703e428ca7c3dd7d5146eae531:jsonneric-api-key:84
-f92c7771119bf0703e428ca7c3dd7d5146eae531:jsonneric-api-key:79
+f92c7771119bf0703e428ca7c3dd7d5146eae531:eval/redesign/results/pdf-golden-before-216.json:generic-api-key:84
+f92c7771119bf0703e428ca7c3dd7d5146eae531:eval/redesign/results/pdf-golden-2-before-216.json:generic-api-key:79
