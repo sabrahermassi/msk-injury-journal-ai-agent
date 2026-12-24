@@ -406,7 +406,7 @@ arguments. Traces and the query log are deleted after 30 days, except eval rows.
 | `injury` (admin) | `ADMIN_DATABASE_URL` | Everything. Migrations and setup only | built |
 | `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; read `schema_migrations` | #218 to #236 |
 | `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | #220 |
-| `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add. Reports: all. Delete old query log and step rows | #222, #229, #234 |
+| `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add. Reports: all. Query log and steps: also read, for the alerts, and delete old rows. `backup_runs`: read, for the late-backup alert | #222, #225, #229, #230, #234, #236 |
 | `injury_backup` | `BACKUP_DATABASE_URL` | Read every table. Write backup records only | #236 |
 
 - The `journal` view becomes `WHERE user_id = current_setting('app.user_id', true)`: with no user set it shows nothing.

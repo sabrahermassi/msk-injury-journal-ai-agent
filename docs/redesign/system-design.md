@@ -547,6 +547,9 @@ reachable from the internet.
   - The server test fails if the guard misses its 5 s once in 100 questions.
   - #238 checks the guard again while a PDF is being read. If it misses, the worker waits while a question runs.
   - Every skipped guard check is a step in the trace, counted on the owner's dashboard (#229).
+- **One person cannot flood the guard** (#235). It runs before the limits, so it needs its own: one guard check at a time per user, and 40 in 5 minutes.
+  - Over that, the phrase lists still check every message, and the refusal always shows the emergency numbers.
+  - #235 tests it with 10 people asking at once, one of them flooding: the others' guard checks still answer within 5 s.
 
 **Database connections: no pool.** Every query opens its own connection. Measured on the Mac (M4, Postgres 17 in
 Docker, `python -m app.agent.server_check --connections-only`, 100 made-up notes, 183 chunks), connect, one
@@ -664,4 +667,5 @@ Search and storage do not break: 10 times the data is still small for pgvector.
 1. **The server test decides the hosting.** The Mac passes with 97 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
 2. **The worker reads untrusted PDFs and can reach the internet** (#238 gives it that for alerts). My pick: build as the tickets say, and cut the network for the PDF child process in #238.
 3. **Demo visitors share the one line with real users**, first come, first served (#235). My pick: keep it, and lower the demo's limits if real users wait.
-4. **The router on the live app.** The targets were measured with `AGENT_ROUTER=hybrid`, which is not the default. My pick: set it on the server.
+4. **The limit on the crisis guard.** Someone over it is checked by the phrase lists only, which miss some wordings. My pick: accept it, because without a limit one person can weaken the check for everyone.
+5. **The router on the live app.** The targets were measured with `AGENT_ROUTER=hybrid`, which is not the default. My pick: set it on the server.

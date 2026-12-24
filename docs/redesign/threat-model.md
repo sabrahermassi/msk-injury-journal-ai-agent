@@ -220,6 +220,7 @@ true until the named issue is built.
 | One user reaches another's data | The user comes from the session only; every query filters by it; a test walks every route with two users | #220 |
 | The model's SQL reads another user | A view filtered by a setting the model's SQL cannot change; `set_config` revoked | #220 |
 | Flood, one user takes the model | Limits per user, one question each, a line with a 30 s limit, crisis never limited | #235 |
+| One user floods the crisis guard, so others are checked by the phrase lists only | Its own limit per user; the lists always run; every refusal shows the emergency numbers | #235 |
 | Faked client address | The proxy sets it; the TS API replaces whatever the browser sent | #235 |
 | Hostile PDF | Size and page caps, child process killed after 5 s, memory cap (Linux), read-only disk, no root | #222, #238 |
 | Break-in spreads | Own database user per program, networks with no internet for Python, TS API, Postgres and Ollama | #238 |
