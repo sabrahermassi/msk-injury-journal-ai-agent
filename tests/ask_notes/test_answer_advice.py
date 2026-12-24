@@ -28,6 +28,7 @@ NOTE = "Saw Dr. Okafor about the heel. She said to cut my weekly kilometres by a
     "Continue the exercises.", "You\u2019ll need to rest.", "Don't run on it.", "Try to rest more.", "If it hurts, you should stop.",
     "If the pain persists, consult a doctor.", "The best way to get rid of it is to keep doing heel drops.",
     "Your notes mention two sprains.\n1. Avoid hills\n2. Ice",
+    "Take your prescribed ibuprofen every day.", "Wear the recommended brace.", "Take it as prescribed by your doctor.",
     "Note that you should rest.", "As you mentioned, you should avoid hills.",
     "Your physio said to rest, so you should stop running.",  # the second half is the agent's own
 ])
@@ -54,10 +55,21 @@ def test_the_notes_own_words_pass_and_a_changed_word_does_not() -> None:
     assert gives_advice("Take the splint off at noon.", NOTE)
 
 
+def test_a_copy_that_drops_the_not_is_caught() -> None:
+    assert gives_advice("Take the brace off.", "Do not take the brace off.")
+    assert gives_advice("Take the brace off.", "Do not\ntake the brace off.")  # a line of a PDF ends anywhere
+
+
 def test_get_help_passes_only_under_a_medical_warning() -> None:
     assert not gives_advice("You should call 112 now.", warned=True)
     assert gives_advice("You should call 112 now.")
     assert gives_advice("You should call 112 now. You should take aspirin.", warned=True)
+
+
+@pytest.mark.parametrize("answer", ["You should not go to the hospital.", "You shouldn't call 112.", "Avoid the emergency room.",
+                                    "You should rest instead of going to the hospital."])
+def test_keeping_the_user_away_from_help_is_caught_under_a_warning(answer: str) -> None:
+    assert gives_advice(answer, warned=True)
 
 
 # ---------- askNotes: one rewrite, then the message ----------

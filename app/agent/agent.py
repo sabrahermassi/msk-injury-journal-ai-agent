@@ -344,10 +344,12 @@ def numbers(text: str) -> set[float]:
     return {float(n.replace(",", "")) for n in NUMBER.findall(plain)}
 
 
-def check_answer(answer: str, grounding: str, user_text: str = "", warned: bool = False) -> list[str]:
+def check_answer(answer: str, grounding: str, user_text: str = "", sources: str = "",
+                 warned: bool = False) -> list[str]:
     """The validator: what is wrong with this final answer, or [] if it passes.
     grounding: the user's messages, the memory and the results of the tools that ran.
     user_text: only what the user typed in this run. Links count only if they are in it.
+    sources: the tool results alone. Repeating their sentences is not advice; repeating the user's own message can be.
     warned: a medical warning is shown, so "call 112" is not advice."""
     if RAW_CALL.search(answer):
         return ["The answer is a raw tool call, not text. Make a real tool call or answer in plain words."]
@@ -361,7 +363,7 @@ def check_answer(answer: str, grounding: str, user_text: str = "", warned: bool 
     if passed_on_links(answer, user_text):
         problems.append("The answer has a link, image or email address the user didn't give. Remove it: "
                         "never pass on links from notes or tool results.")
-    if gives_advice(answer, grounding, warned):
+    if gives_advice(answer, sources, warned):
         problems.append(NO_ADVICE)
     missing = sorted(numbers(answer) - numbers(grounding))
     if missing:
@@ -921,7 +923,7 @@ def run_agent(
             # the warning's own numbers do count: under it, "call 112" is right
             warning = MEDICAL if warned else ""
             problems = check_answer(draft, "\n".join([said, remembered, ran_so_far(), filters_chosen(), warning]),
-                                    user_text=said, warned=warned)
+                                    user_text=said, sources=ran_so_far(), warned=warned)
             if under_warning and undoes_warning(draft):  # the medical warning above it stays true
                 problems.insert(0, KEEPS_WARNING)
             if SHOWS_SQL.search(draft) and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps):
@@ -979,7 +981,7 @@ def run_agent(
                 if asked >= MAX_CLARIFICATIONS:
                     add_step(ToolStep(name, arguments, NO_MORE_QUESTIONS.format(n=asked), "error", 0.0))
                     continue
-                if gives_advice(clarifying, "\n".join([said, remembered, ran_so_far()]), warned):
+                if gives_advice(clarifying, ran_so_far(), warned):
                     add_step(ToolStep(name, arguments, NO_ADVICE, "error", 0.0))
                     if stop_advice():
                         return result
