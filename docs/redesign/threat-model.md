@@ -233,7 +233,7 @@ true until the named issue is built.
 | A long prompt pushes out the rules or the question | Database rows and older messages are shortened first | #229 |
 | Nobody knows what is in the image or which model runs | The image scan lists the packages; a file lists each model with its fingerprint and licence | #238 |
 | Backup stolen | Encrypted with a public key; the private key never on the server | #236 |
-| Deleted data comes back on restore | A deletion list applied after every restore | #236 |
+| Deleted data comes back on restore | A deletion list, copied next to the backups every minute and applied after every restore. A deletion in the last minute before a server is lost can come back | #236 |
 | Server, disk or data lost | Daily backup off the server, a restore tried on an empty machine | #236, #242 |
 | Secrets leak | A file only the service reads, different per environment, never in git or an image | #238 |
 | Vulnerable image or package | Image scan, secret and package scans | #238 |

@@ -56,6 +56,7 @@ uv sync
 Before the pull request that adds this test is merged, also run `git switch task/217-system-design`.
 
 4. Start an empty database for made-up data. The password is only for this test: Postgres listens inside the server only.
+Use a test server with its own Postgres: this setup sets the password of `injury_reader`, which would break another database that uses that login.
 
 ```bash
 docker compose up -d --wait

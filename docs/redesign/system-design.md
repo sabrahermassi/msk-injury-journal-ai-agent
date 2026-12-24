@@ -567,6 +567,8 @@ small query and close:
 ### PDF jobs (#222 to #228)
 
 - Upload keeps the cheap checks, saves a job as `uploading`, writes the file, sets the job to `waiting`, and answers `202`.
+- A file is removed only when no document and no unfinished or `dead` job uses it, checked under the file's lock. So one user's delete cannot take another's waiting file. Deleting an account or a PDF removes its jobs (#222).
+- If the worker still finds no file, the job ends `failed` with `file_missing`, and the page says to upload it again.
 - The worker takes the oldest `waiting` job (`FOR UPDATE SKIP LOCKED`), with a 2-minute lease renewed every 30 seconds.
 - Each take raises a **fencing token**. The final save first locks the job row (`SELECT ... FOR UPDATE`) and checks three things: the token is its own, the job is still `running`, and the lease has not ended. Then it saves, all in one transaction. A slow old worker fails a check and rolls back, also after the job became `dead`.
 - Document, chunks, active generation and `done` are one transaction.
@@ -592,7 +594,7 @@ stateDiagram-v2
 flowchart TB
     W["Web"] -->|U1| X["Proxy"]
     X -->|U2| T["TS API"]
-    T -->|U3| F["FastAPI"]
+    T -->|"U3, Q1"| F["FastAPI"]
     F -->|U4| DB["Postgres"]
     F -->|U5| D["PDF files"]
     DB -->|U6| K["Worker"]
@@ -648,7 +650,7 @@ turns useful reports into test questions with made-up words (#282). Claude gets 
 
 ### Checks on PDFs (#280)
 
-- **A changed file:** opening or reading a saved PDF compares it with its saved hash. A changed one is refused, an audit row records the document's id, and the owner gets an alert (#230). Uploading the same PDF again writes the file again.
+- **A changed file:** opening or reading a saved PDF compares it with its saved hash. A changed one is refused, an audit row records the document's id, and the owner gets an alert (#230). Uploading the same PDF again replaces the changed file: the upload compares the hash, not only whether the file is there. The document and its citations stay.
 - **Hidden text:** the upload looks for invisible characters, text under 3 points, and white text with no dark shape
   behind it. The page says "This PDF has hidden text on page N." Nothing is removed, and the upload is not refused.
 

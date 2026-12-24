@@ -398,6 +398,10 @@ CREATE TABLE backup_runs (id BIGSERIAL PRIMARY KEY, file TEXT NOT NULL, sha256 T
                           checked_at TIMESTAMPTZ NOT NULL);
 ```
 
+**Deletions outlive the database:** the backup program copies new `deletions` lines to a small file next to the
+backups every minute (#236). Restore deletes everything in that file again, and refuses a damaged one. A line is
+removed only when no backup older than it exists.
+
 **What a trace never stores:** the question, a prompt, the answer, a quote, note or PDF text, a file name, a tool's
 arguments. Traces and the query log are deleted after 30 days, except eval rows.
 

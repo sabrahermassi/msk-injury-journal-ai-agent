@@ -9,9 +9,11 @@ import psycopg
 import pytest
 
 from app.agent import server_check
-from app.ask_notes.evaluation.pdf_golden_run import FOLDER
+from app.agent.agent import PendingWrite
 from app.agent.golden_run import SIMPLE_TYPES, GoldenCase, Row
+from app.agent.writes import WriteResult
 from app.ask_notes import guard
+from app.ask_notes.evaluation.pdf_golden_run import FOLDER
 
 
 def row(total_ms: int | None = 1000, stop_reason: str = "answered", error: str | None = None,
@@ -61,6 +63,16 @@ def test_fast_answers_do_not_pass_when_a_good_pdf_was_not_read() -> None:
     slow_read = server_check.PdfRead(name="b.pdf", pages=None, seconds=120, refused="model_down")
     assert server_check.summarize(rows, [*GOOD_READS, slow_read])["passed"] is False
     assert server_check.summarize(rows, [])["passed"] is False
+
+
+def test_a_refused_database_question_is_an_error_and_not_an_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    query = PendingWrite("askDatabase", {"sql": "SELECT 1"}, "k", writes=False)
+    monkeypatch.setattr(server_check, "run_query", lambda pending: WriteResult("Not run: bad column.", "refused"))
+    with pytest.raises(server_check.QueryRefused):
+        server_check.run_query_or_fail(query)
+    ran = WriteResult("3 rows", "ran")
+    monkeypatch.setattr(server_check, "run_query", lambda pending: ran)
+    assert server_check.run_query_or_fail(query) is ran
 
 
 def test_a_missing_good_pdf_fails() -> None:
@@ -177,7 +189,8 @@ def test_connections_are_counted_and_connect_is_put_back(monkeypatch: pytest.Mon
 
 
 def test_the_run_saves_numbers_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    def fake_case(case: GoldenCase, run_id: str) -> Row:
+    def fake_case(case: GoldenCase, run_id: str, run_read: Any) -> Row:
+        assert run_read is server_check.run_query_or_fail
         return row(id=case.id)
 
     monkeypatch.setenv("GUARD_MODEL", "guard")

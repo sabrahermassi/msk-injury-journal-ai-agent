@@ -27,6 +27,7 @@ from typing import Any
 import psycopg
 from pydantic import BaseModel
 
+from app.agent.agent import PendingWrite
 from app.agent.golden_run import (
     AGENT_USER,
     GOLDEN_PATH,
@@ -38,8 +39,10 @@ from app.agent.golden_run import (
     new_run_id,
     percentile,
     run_case,
+    run_query,
     warm_up,
 )
+from app.agent.writes import WriteResult
 from app.ask_notes import guard
 from app.ask_notes import ingest_document as ingest
 from app.ask_notes.evaluation.pdf_golden_run import FOLDER, GOLDEN, load_questions
@@ -67,6 +70,10 @@ GOOD_PDFS = frozenset(f"{stem}.pdf" for stem in (
 USERS_AT_ONCE = 11  # 10 users and the worker
 CONNECTIONS_EACH = 20
 MEMORY_FILE = Path("/proc/meminfo")
+
+
+class QueryRefused(Exception):
+    """The app would not run the database question."""
 
 
 class PdfRead(BaseModel):
@@ -254,6 +261,14 @@ def counted_guard_failures() -> Iterator[list[int]]:
         guard.ask_guard = original
 
 
+def run_query_or_fail(pending: PendingWrite) -> WriteResult:
+    """A refused query comes back as a message, so without this it would count as an answer in time."""
+    result = run_query(pending)
+    if result.outcome == "refused":
+        raise QueryRefused(result.message)
+    return result
+
+
 def pdfs_as_expected(reads: list[PdfRead]) -> bool:
     refused = {(read.name, read.refused) for read in reads if read.refused}
     return refused == EXPECTED_REFUSALS and {read.name for read in reads if not read.refused} == GOOD_PDFS
@@ -302,7 +317,7 @@ def main(argv: list[str] | None = None) -> None:
         rows = []
         with counted_connections() as opened, counted_guard_failures() as guard_failed:
             for number, case in enumerate(cases, 1):
-                rows.append(run_case(case, run_id))
+                rows.append(run_case(case, run_id, run_read=run_query_or_fail))
                 print(f"{number}/{len(cases)} {case.id}: {rows[-1].total_ms} ms {rows[-1].stop_reason}", flush=True)
         models = loaded_models()
     summary = summarize(rows, reads, guard_failed[0])

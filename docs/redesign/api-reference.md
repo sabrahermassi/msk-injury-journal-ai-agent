@@ -443,12 +443,15 @@ Error events in the answer stream have the same three fields.
 
 - `POST /api/documents`: `202` `{job_id}`. A file saved before still answers `200` as today; one with an unfinished job answers `202` with that job's id. Cheap refusals (`415`, `413`, `422` `empty`) as today; `409` `library_full`; `403` `demo` (uploads are off for demo accounts, #238); `429`.
 - `GET /api/documents/jobs`: `200` `{jobs: [{id, title, state, code, document_id, chunks, blank_pages, hidden_pages, tries, created_at}]}`. `hidden_pages` not empty: the page says "This PDF has hidden text on page N." (#280). This user's unfinished jobs, those of the last 24 hours, and dead ones (30 days).
+- A job the page was watching that is no longer listed (its first upload failed) shows "Not saved. Upload it again."
 - **The page asks every 2 seconds** while a job is unfinished, and again after a reload. It shows Waiting, Waiting to try again, Reading, Saved, or Not saved with the reason.
 
 ### A changed PDF file (#280)
 
 `GET /api/documents/:id/file` answers `409` `file_changed`: "This file changed on the server, so it was not opened.
 Upload it again." A job that reads a changed file ends `failed` with the same code.
+
+Uploading the same PDF then replaces the changed file, under its lock, and answers `200` with the same document.
 
 ### Report an answer (#245)
 
