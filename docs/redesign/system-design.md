@@ -628,6 +628,37 @@ flowchart TB
 | Q7 | The check fails | One or two rewrites, then a fixed message | An unchecked quote is never shown as checked |
 | Q8 | Server stopping | 120 s to finish, then an error event | #234 |
 
+### Off switches (#278)
+
+Four settings, all on by default: answers, saves, uploads, demo. A restart applies them.
+
+- Python refuses, not only the page ([routes](api-reference.md#planned-for-project-42)).
+- **Always on:** log in, reading notes, download my data, delete my account, and the emergency check. A crisis message still gets its warning with answers off.
+- Uploads off: the worker takes no new job, and waiting jobs stay.
+- Saves off: a waiting proposal is kept.
+
+### Reports of a wrong answer (#245)
+
+"Report this answer" shows the exact question and answer first. The user can remove parts, and nothing is sent
+without "Send". The report is the only kept copy of an answer: no log or trace holds one. It is deleted after 30 days
+or with the account, and only the owner reads it, with a command. The button needs the owner's OK (#245).
+
+### Checks on PDFs (#280)
+
+- **A changed file:** opening or reading a saved PDF compares it with its saved hash. A changed one is refused, an audit row records the document's id, and the owner gets an alert (#230). Uploading the same PDF again writes the file again.
+- **Hidden text:** the upload looks for invisible characters, and for white or tiny text. The page says "This PDF has hidden text". Nothing is removed, and the upload is not refused.
+
+### Alerts (#230)
+
+The worker checks every minute and sends to the owner's private chat channel: failed questions, dead jobs, slow
+answers and PDFs, model or database down, disk over 80%, more than 20 failed log ins in 15 minutes (all accounts
+together), and a changed PDF file. An alert holds no text, name, email or user id.
+
+### Long prompts (#229)
+
+The size is estimated before each model call. If it would pass the limit, the oldest database rows and chat messages
+are shortened first, never the rules or the question. The step is recorded and counted.
+
 ### What changes from the MVP
 
 | MVP | Production | Issue |
@@ -672,6 +703,8 @@ Approved on 2026-12-24, with the rest of this design:
 4. **The router is on for the live app** (`AGENT_ROUTER=hybrid`), because the targets were measured with it.
 
 ### Still open
+
+**Added after that approval**, from later tickets, and waiting for the owner's OK: off switches, reports of a wrong answer, the two PDF checks, the alerts, long prompts, and the list of packages and models.
 
 **The hosting.** The server test decides it. The Mac passes with 97 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
 

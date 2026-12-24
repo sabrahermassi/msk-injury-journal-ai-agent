@@ -249,6 +249,7 @@ the migration may differ in detail, and its pull request lists each difference.
 | `query_steps` | The steps of a question or job | `user_id` | #229 |
 | `worker_reports` | A worker is alive | none | #234 |
 | `rate_events` | What counts against a limit | `user_id` or a hashed key | #235 |
+| `answer_reports` | A question and answer the user chose to send | `user_id` | #245 |
 | `deletions`, `backup_runs` | What was deleted, and backups | none | #236 |
 | OAuth clients, codes, tokens | Remote MCP (optional) | `user_id` | #243 |
 
@@ -333,6 +334,7 @@ CREATE TABLE jobs (
     document_id   BIGINT REFERENCES documents (id) ON DELETE CASCADE,
     chunk_count   INTEGER,
     blank_pages   INTEGER[],
+    hidden_text   BOOLEAN NOT NULL DEFAULT false,     -- #280: warn, do not refuse
     tries         SMALLINT NOT NULL DEFAULT 0 CHECK (tries BETWEEN 0 AND 4),
     next_try_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     lease_until   TIMESTAMPTZ,
@@ -399,14 +401,32 @@ CREATE TABLE backup_runs (id BIGSERIAL PRIMARY KEY, file TEXT NOT NULL, sha256 T
 **What a trace never stores:** the question, a prompt, the answer, a quote, note or PDF text, a file name, a tool's
 arguments. Traces and the query log are deleted after 30 days, except eval rows.
 
+### Reports of a wrong answer
+
+```sql
+CREATE TABLE answer_reports (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    question   TEXT,                                  -- the user may remove either part
+    answer     TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (question IS NOT NULL OR answer IS NOT NULL)
+);
+CREATE INDEX ON answer_reports (user_id);
+CREATE INDEX ON answer_reports (created_at);
+```
+
+The writer adds a row and deletes an account's rows, but cannot read the text. The worker deletes rows older than 30
+days. Only the admin reads them. A backup holds them until it is deleted, after 30 days (#236).
+
 ### Database users
 
 | User | Setting | May | Issue |
 | --- | --- | --- | --- |
 | `injury` (admin) | `ADMIN_DATABASE_URL` | Everything. Migrations and setup only | built |
-| `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; read `schema_migrations` | #218 to #236 |
+| `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; `answer_reports`: add, delete, read `user_id` only; read `schema_migrations` | #218 to #236 |
 | `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | #220 |
-| `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add. Reports: all. Query log and steps: also read, for the alerts, and delete old rows. `backup_runs`: read, for the late-backup alert | #222, #225, #229, #230, #234, #236 |
+| `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add, and read `at` and `action`, for the alerts. Worker reports: all. `answer_reports`: delete old rows, read `created_at` only. Query log and steps: also read, for the alerts, and delete old rows. `backup_runs`: read, for the late-backup alert | #222, #225, #229, #230, #234, #236, #245 |
 | `injury_backup` | `BACKUP_DATABASE_URL` | Read every table and every sequence, run `set_config`. Write backup records only | #236 |
 
 - A right on a table does not cover its id sequence. A user that adds rows also needs `USAGE` on that table's sequence.

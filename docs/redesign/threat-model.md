@@ -225,6 +225,13 @@ true until the named issue is built.
 | Hostile PDF | Size and page caps, child process killed after 5 s, memory cap (Linux), read-only disk, no root | #222, #238 |
 | Break-in spreads | Own database user per program, networks with no internet for Python, TS API, Postgres and Ollama | #238 |
 | Health text in logs, traces, alerts | Ids and numbers only; a canary test over the whole app | #229, #230, #232 |
+| A report of a wrong answer holds health text | Sent only by the user, after seeing it; 30 days; the app cannot read it back; the one table the canary allows | #245, #232 |
+| Someone changes a saved PDF on the disk | The hash is checked on every open and read; refused, audit row, alert | #280, #230 |
+| Hidden text in a PDF | The upload says so. It is still treated as data, as today | #280 |
+| Guessing across many accounts goes unnoticed | An alert on failed log ins, all accounts together | #230 |
+| Something goes wrong and the only choice is to close the site | Off switches for answers, saves, uploads and demo; the emergency check stays on | #278 |
+| A long prompt pushes out the rules or the question | Database rows and older messages are shortened first | #229 |
+| Nobody knows what is in the image or which model runs | The image scan lists the packages; a file lists each model with its fingerprint and licence | #238 |
 | Backup stolen | Encrypted with a public key; the private key never on the server | #236 |
 | Deleted data comes back on restore | A deletion list applied after every restore | #236 |
 | Server, disk or data lost | Daily backup off the server, a restore tried on an empty machine | #236, #242 |
