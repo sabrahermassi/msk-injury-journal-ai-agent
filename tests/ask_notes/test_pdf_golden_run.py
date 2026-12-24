@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -209,6 +210,17 @@ def test_a_model_failure_on_one_question_is_recorded_as_an_error_and_the_run_goe
     assert summary.errors == 1 and summary.refusal_accuracy == pytest.approx(1 / 2)  # the error is a wrong call
 
 
+def test_the_answers_text_is_kept_only_when_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(run, "ask", lambda *args, **kwargs: AskResult(answer="Return in four weeks.", refused=False, citations=[]))
+    monkeypatch.setattr(run, "chunks_seen", lambda ids: [chunk(1, 7, 1, "The passage.")])
+    monkeypatch.setattr(run, "judge", lambda *args, **kwargs: None)
+    answers: list[run.SavedAnswer] = []
+    run.run_question(question(), "embed", "run-1", NAMES, None, None, answers)
+    assert [(a.id, a.answer, a.refused, a.passages) for a in answers] == [(question().id, "Return in four weeks.", False, ["The passage."])]
+    run.run_question(question(), "embed", "run-1", NAMES, None)
+    assert len(answers) == 1
+
+
 def test_a_judge_failure_leaves_the_verdict_empty_but_keeps_the_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.core.model_call import ModelUnavailableError
 
@@ -309,7 +321,9 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
     monkeypatch.setattr(run_record, "model_digests", lambda names: {name: "sha" for name in names})
     monkeypatch.setattr(run_record, "git_commit", lambda: "abc123")
 
-    def fake_run_question(question: run.Question, *args: object) -> run.Row:
+    def fake_run_question(question: run.Question, *args: Any) -> run.Row:
+        if args[-1] is not None:
+            args[-1].append(run.SavedAnswer(id=question.id, question=question.question, refused=False, answer="An answer.", passages=[]))
         return row(id=question.id, type=question.type, answerable=question.answerable)
 
     monkeypatch.setattr(run, "run_question", fake_run_question)
@@ -334,6 +348,11 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
     assert result["questions"] == "golden-2.json" and [r["id"] for r in result["rows"]] == ["q41", "q42"]
     assert "eval/redesign/documents/golden-2.json" in result["made_with"]["question_files"]
     assert "eval/redesign/documents/golden.json" not in result["made_with"]["question_files"]
+
+    assert not list(tmp_path.glob("*-answers.json"))  # the text is saved only with the option
+    run.main(["--limit", "1", "--questions", "golden-2.json", "--save-answers"])
+    [texts] = list(tmp_path.glob("pdf-golden-2-*-answers.json"))
+    assert [a["answer"] for a in json.loads(texts.read_text(encoding="utf-8"))["answers"]] == ["An answer."]
 
     deleted.clear()
 

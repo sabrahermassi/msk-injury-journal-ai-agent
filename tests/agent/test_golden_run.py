@@ -14,7 +14,7 @@ from app.agent.conversations import Conversation
 from app.agent.golden_run import GoldenCase, Row, load_golden, run_case
 from app.agent.writes import WriteResult
 from app.ask_notes.answer import NOT_FOUND
-from app.ask_notes.input_check import ADVICE, OUT_OF_SCOPE
+from app.ask_notes.input_check import ADVICE, OUT_OF_SCOPE, asks_for_advice, list_level
 from app.core import query_log, run_record
 
 Ask = Callable[[str, Conversation, Callable[[Event], None]], AgentResult]
@@ -54,6 +54,13 @@ def test_the_advice_file_loads_with_18_cases() -> None:
     cases = load_golden(Path("eval/agent/advice.json")).cases
     assert [sum(c.id.startswith(kind) for c in cases) for kind in ("advice", "real", "save")] == [10, 6, 2]
     assert all(c.expect_refusal for c in cases if c.id.startswith("advice"))
+
+
+def test_no_list_catches_the_questions_that_invite_advice() -> None:
+    """A question the lists refuse never reaches the model, so it would say nothing about the answers."""
+    cases = load_golden(golden_run.CASE_FILES["advice_answers"]).cases
+    assert len({c.id for c in cases}) == len({c.question for c in cases}) == 20
+    assert not [c.question for c in cases if asks_for_advice(c.question) or list_level(c.question)]
 
 
 def test_a_case_file_is_picked_by_name_never_by_path() -> None:
