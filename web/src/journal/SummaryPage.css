@@ -1,4 +1,4 @@
-/* The doctor summary page, in the same cards as the Journal. Only variables from index.css. */
+/* The doctor summary page, in the same cards as Search. Only variables from index.css. */
 .summary-filters {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); /* grows with the text size */
   align-items: end;

@@ -25,7 +25,7 @@ export const HIGHLIGHTS_TIMEOUT_MS = 90_000;
 // How long the other calls to Python may take. Without a limit, a stuck Python service leaves the page waiting for minutes.
 // Plain reads and field fixes: only the database works, and it answers in well under a second.
 export const READ_TIMEOUT_MS = 30_000;
-// Journal text search embeds the text first: one model call may wait 60 s and is tried twice, and the search itself comes after.
+// The Search page embeds the text first: one model call may wait 60 s and is tried twice, then the search runs.
 export const JOURNAL_SEARCH_TIMEOUT_MS = 130_000;
 // Saving a note, and Confirm: two model calls (read the fields, then embed). This leaves room for one of them to be slow twice.
 // Python may still finish after it, so the message says so.

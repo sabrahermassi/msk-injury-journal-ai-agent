@@ -1,4 +1,4 @@
-"""Project 4.1: the Journal tab's endpoints. app/api.py plugs this router into the one FastAPI app.
+"""Project 4.1: the journal pages' endpoints. app/api.py plugs this router into the one FastAPI app.
 
 POST /journal              this user's notes, filtered exactly; optional text finds the matching ones
 GET  /journal/body-parts   the body parts in this user's notes, for the dropdown

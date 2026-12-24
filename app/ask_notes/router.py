@@ -70,7 +70,7 @@ def get_note_endpoint(note_id: int) -> Note:
 
 @router.put("/notes/{note_id}/fields")
 def fix_fields_endpoint(note_id: int, request: NoteFieldsRequest) -> Note:
-    """Correct a note's extracted fields (Journal: confirm or fix after saving). 404 if it isn't yours."""
+    """Correct a note's extracted fields (New entry: confirm or fix after saving). 404 if it isn't yours."""
     note = fix_fields(note_id, NoteFields(**request.model_dump()), ONLY_USER)
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")

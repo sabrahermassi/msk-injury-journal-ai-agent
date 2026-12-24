@@ -1,5 +1,5 @@
 /* Project 4.1 design: a soft sage mist and dark green, serif headings, gently rounded cards and buttons.
-   Every colour is a variable here, so dark mode only swaps the values. */
+   Every colour is a variable here. Light only. */
 :root {
   --bg: #f2f5f2; /* page */
   --card: #ffffff; /* cards and the sidebar */
@@ -10,17 +10,17 @@
   --input: #848f86; /* field outlines: strong enough to see */
   --accent: #21382b; /* dark green: main buttons, focus */
   --on-accent: #f4f7f1;
-  --sage: #e2ece4; /* soft highlight: active nav, your question, pills */
+  --sage: #e2ece4; /* soft highlight: active nav, pills */
   --sage-text: #3b5c4a;
   --chart: #7a8f72;
   --error: #a5453f;
   --success: #3b7a4a;
-  --mark: #f2dd8f; /* highlighted quote: the same in light and dark */
+  --mark: #f2dd8f; /* highlighted quote */
   --on-mark: #142922;
   --text-body: 1rem; /* 16px, unless the browser is set to larger text */
   --text-secondary: 0.875rem; /* card text, hints, filters, buttons */
   --text-small: 0.75rem; /* dates, captions, tags, chart labels: nothing is smaller */
-  --radius-card: 12px; /* cards, lists and chat bubbles */
+  --radius-card: 12px; /* cards and lists */
   --radius-control: 8px; /* every button and field */
   --radius-tag: 6px; /* small labels, which are not buttons */
   --serif: "Newsreader", ui-serif, Georgia, serif;
@@ -31,26 +31,6 @@
   font-family: var(--sans);
   color: var(--text);
   background: var(--bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1b1916;
-    --card: #232019;
-    --raised: #2a2620;
-    --text: #eee9e0;
-    --muted: #a79e8e;
-    --border: #332f27;
-    --input: #746b5c;
-    --accent: #84a796;
-    --on-accent: #16211c;
-    --sage: #2e3b30;
-    --sage-text: #a7c4b0;
-    --chart: #96ac8c;
-    --error: #e08079;
-    --success: #8fc49c;
-    color-scheme: dark;
-  }
 }
 
 * {
@@ -400,13 +380,6 @@ h2 {
   }
 }
 
-/* The art has a white background. */
-@media (prefers-color-scheme: dark) {
-  .sprig {
-    display: none;
-  }
-}
-
 /* Printing is for the doctor summary: the cards and the art stay on screen. */
 @media print {
   .rail,
@@ -523,15 +496,6 @@ input[type="range"] {
   margin: 0 0 14px;
   color: var(--muted);
   font-size: var(--text-secondary);
-}
-
-.eyebrow {
-  margin: 16px 0 8px;
-  color: var(--muted);
-  font-size: var(--text-small);
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
 }
 
 .pill {

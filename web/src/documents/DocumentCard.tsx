@@ -4,7 +4,7 @@ import DeleteButton from "../DeleteButton";
 import { messageFor } from "../server-message";
 
 // One saved document: what was read from it, a link that opens the PDF, and the 8 fields to fix.
-// A wrong field otherwise ends up silently in the Journal's filters, like a note's fields.
+// A wrong field otherwise ends up silently in Search's filters, like a note's fields.
 export default function DocumentCard({
   document,
   onChanged,

@@ -181,8 +181,9 @@ number found anywhere in the grounding passes, even when attached to the wrong t
 - The page sends `{conversation_id, question}` to `POST /api/agent/stream`. Python runs the agent in a
   worker thread and sends each step as a Server-Sent Event; the TS API checks every event with Zod.
   Events: `route`, `model_call`, `tool`, `text`, `reset`, `check`, `emergency`, `done` and `error`, each with a `type`.
-- The answer shows first, with clickable sources that open the note (`GET /api/notes/:id`, the quoted words
-  highlighted): the quotes askNotes checked, and the notes searchNotes listed. The trace is behind **Show steps**.
+- The page lists the agent's steps above the answer, and its sources beside it: the quotes askNotes checked, and the
+  notes searchNotes listed. A source opens its note (`GET /api/notes/:id`, the quoted words highlighted). The full
+  trace is behind **Show details**.
 - **No ids on the page.** Code takes "(note 7422, dated 2026-04-02)", "(fact 220)" and "Notes 7 and 9" out of
   the answer (`without_ids`), also while it streams (text that may be the start of an id waits for the next
   piece); memory keeps them, so a follow-up can still find the note. A direct route shows the answer, not the

@@ -62,7 +62,7 @@ test("a deleted note leaves the results, and the counts load again", async ({ pa
   await expect.poll(() => counts).toBeGreaterThan(before);
 });
 
-test("a note deleted on New entry is gone from the Journal's results too", async ({ page }) => {
+test("a note deleted on New entry is gone from the Search results too", async ({ page }) => {
   await answerEverything(page);
   let notes = [note(2), note(1)];
   await page.route("**/api/journal", (route) => route.fulfill({ json: notes }));

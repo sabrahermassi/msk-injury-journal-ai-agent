@@ -9,7 +9,7 @@ const PYTHON_URL = process.env.PYTHON_URL ?? "http://localhost:8000";
 export interface AskNotesClient {
   // One full note, or null if it doesn't exist.
   note(id: number): Promise<Note | null>;
-  // Project 4.1, Journal: save a note (the model extracts its fields), and correct those fields.
+  // Project 4.1, New entry: save a note (the model extracts its fields), and correct those fields.
   save(request: NoteRequest): Promise<IngestResult>;
   fixFields(id: number, fields: NoteFieldsRequest): Promise<Note | null>; // null: not this user's note
   remove(id: number): Promise<boolean>; // false: not this user's note

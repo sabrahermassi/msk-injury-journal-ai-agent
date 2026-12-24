@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Project 4.1: what the Journal page sends and what Python sends back.
+// Project 4.1: what the journal pages send and what Python sends back.
 // Postgres text can't hold the NUL character: reject it here, before Python.
 const noNul = (text: string) => !text.includes("\u0000");
 // A real calendar date in YYYY-MM-DD: 2026-02-30 and 2026-13-01 are rejected.

@@ -1,4 +1,4 @@
-"""Project 4.1: the Journal tab. This user's notes from Postgres, filtered exactly by their saved fields.
+"""Project 4.1: the Search page. This user's notes from Postgres, filtered exactly by their saved fields.
 
 No chat model: the filters are plain SQL, so "knee, severity 6+, in March" returns exactly those notes.
 Without text, the newest notes come first. With text, the notes come from the same search the agent
@@ -20,7 +20,7 @@ from app.core.db import connect
 from app.rag_evals.bm25 import BM25Retriever
 from app.core.search_filters import SearchFilters
 
-MAX_NOTES = 50  # one page of the Journal
+MAX_NOTES = 50  # one page of Search results
 
 # MiniLM's score (about -12 unrelated, +10 a close match) under which a note is hidden. -11.5 is the highest value that keeps
 # recall@5 at 98%, the same as no cutoff; -11 drops it to 96%. The sweep's command is in docs/journal/README.md.
@@ -147,7 +147,7 @@ def shares_a_word(query: str, filters: SearchFilters, embed_model: str, user_id:
 
 
 def body_parts(user_id: str) -> list[str]:
-    """Every body part in this user's notes, lower case, once each: the Journal's dropdown."""
+    """Every body part in this user's notes, lower case, once each: the Search page's dropdown."""
     with connect(read_limits=True) as conn:
         return [row[0] for row in conn.execute(BODY_PARTS, (user_id,)).fetchall()]
 

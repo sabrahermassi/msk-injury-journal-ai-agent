@@ -349,7 +349,7 @@ class AddNoteArgs(BaseModel):
 def add_note(args: AddNoteArgs, user_id: str) -> str:
     """Save the note with Project 2's ingest: fields, chunks, vectors. The same text saves once."""
     result = ingest_note(args.text, require_env("EMBED_MODEL"), user_id)
-    # No note id: the user never needs it (#6). The Journal shows the note.
+    # No note id: the user never needs it (#6). The Search page shows the note.
     return "Saved your note." if result.created else "This note was already saved."
 
 
