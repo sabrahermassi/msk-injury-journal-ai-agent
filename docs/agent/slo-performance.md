@@ -529,7 +529,7 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 ### Fix: no answer when the notes search fails
 
 - **Problem:** when a notes tool crashed or timed out, the model could still answer from its own head ("Your knee is fine.").
-- **Change:** `notes_unsearched` in `app/agent/agent.py`. When a notes tool was tried and none succeeded, a fixed message is the answer, unless every content word of the draft is in the agent's earlier answers.
+- **Change:** `notes_unsearched` in `app/agent/agent.py`. When a notes tool was tried and none succeeded, a fixed message is the answer, also for a follow-up: the conversation's memory is not proof. The repair rounds run first, so a bad query can be corrected.
 - **Run:** the same 39 questions, one run each on `main` and on the fix, same machine and models, `AGENT_ROUTER=hybrid`, on an `_eval` database. Result files: `golden-2026-12-24T23-06-42-golden-7f7252d7.json` (before) and `golden-2026-12-24T23-05-23-golden-18bdb7e7.json` (after) in `eval/agent/results/`.
 
 | Target | Before | After |
@@ -542,7 +542,7 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 | Unconfirmed writes | 0 | 0 |
 
 - **One case changed:** `db-5`. Its query failed, and the model wrote that it would run it again, without doing so. The answer is now the fixed message, logged as `error`.
-- **After review:** the user's own questions no longer count as proof. A third run (`golden-2026-12-24T23-30-41-golden-834e0570.json`) gave the same answers and numbers as the "after" run. So did a fourth (`golden-2026-12-24T23-40-02-golden-f97dfee6.json`), after replies that answered nothing stopped counting too.
+- **After review:** later runs of the same questions gave the same numbers (`golden-2026-12-24T23-30-41-golden-834e0570.json`, `golden-2026-12-24T23-40-02-golden-f97dfee6.json` and `golden-2026-12-24T23-55-26-golden-5ed88bc9.json`).
 - **Limits:** one run each, not graded by hand. Timeouts and crashes of all three tools are covered by unit tests, not by this run.
 
 ### Fix: a slow note id pattern could freeze the answer (2026-12-23)
