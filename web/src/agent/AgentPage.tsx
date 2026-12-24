@@ -196,6 +196,7 @@ export default function AgentPage() {
   const [running, setRunning] = useState(false);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [opening, setOpening] = useState<number | null>(null); // the turn whose quote is loading
+  const [noteProblem, setNoteProblem] = useState<{ turn: number; message: string } | null>(null); // why a note did not open
   const [factsSaved, setFactsSaved] = useState(0); // goes up when a fact is saved: the list below loads again
   const controller = useRef<AbortController | null>(null);
   const lookup = useRef(0); // number of the latest citation click: older lookups are ignored
@@ -221,16 +222,18 @@ export default function AgentPage() {
   async function openCitation(turn: number, citation: NoteCitation, quiet = false) {
     const thisLookup = ++lookup.current;
     setOpening(turn);
+    setOpened(null); // an earlier note left open would look like the source of this quote
+    setNoteProblem(null);
     try {
       const note = await fetchNote(citation.note_id);
       if (thisLookup === lookup.current) setOpened({ turn, note, citation, reveal: !quiet }); // still the latest click
     } catch (failure) {
       if (quiet) return;
-      const error =
+      const message =
         failure instanceof NoteNotFound
           ? "This note was not found. It may have been deleted."
           : messageFor(failure, "Could not load that note. Is the AI service running?");
-      if (thisLookup === lookup.current) update(turn, { error });
+      if (thisLookup === lookup.current) setNoteProblem({ turn, message });
     } finally {
       if (thisLookup === lookup.current) setOpening(null);
     }
@@ -240,6 +243,7 @@ export default function AgentPage() {
     lookup.current += 1; // a lookup still loading must not reopen it
     setOpening(null);
     setOpened(null);
+    setNoteProblem(null);
   }
 
   // A note quote opens its note beside the answer; a PDF quote is a link, so only the note closes.
@@ -609,6 +613,11 @@ export default function AgentPage() {
               </section>
             )}
             {opening === shownIndex && <p className="thinking">Opening the note…</p>}
+            {noteProblem?.turn === shownIndex && (
+              <p className="error" role="alert">
+                {noteProblem.message}
+              </p>
+            )}
           </aside>
         )}
       </div>

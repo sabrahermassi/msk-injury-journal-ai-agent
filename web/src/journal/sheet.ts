@@ -62,7 +62,7 @@ function factLines(area: Area, several: boolean, lines: Record<SectionId, Line[]
   if (cause?.cause) add("started", "cause", say(`the first cause I noted was "${cause.cause}".`), [fromNote(cause)]);
 
   const entries = [...area.notes.map((n) => ({ side: n.side, source: fromNote(n) })), ...area.documents.map((d) => ({ side: d.side, source: fromPdf(d) }))];
-  const sides = [...new Set(entries.flatMap((entry) => entry.side ?? []))].sort();
+  const sides = [...new Set(entries.flatMap((entry) => entry.side ?? []))].sort((a, b) => a.localeCompare(b));
   if (sides.length) {
     const sources = sides.flatMap((side) => entries.find((entry) => entry.side === side)?.source ?? []);
     add("where", "side", say(`${sides.join(" and ")} side.`), sources);

@@ -22,7 +22,7 @@ function title(areas: Area[]): string {
 }
 
 function dateRange(areas: Area[]): string {
-  const dates = areas.flatMap((area) => [area.first_date, area.last_date]).flatMap((date) => date ?? []).sort();
+  const dates = areas.flatMap((area) => [area.first_date, area.last_date]).flatMap((date) => date ?? []).sort((a, b) => a.localeCompare(b));
   if (!dates.length) return "No dates recorded";
   const [first, last] = [dates[0], dates[dates.length - 1]];
   return first === last ? shortDate(first) : `${shortDate(first)} to ${shortDate(last)}`;

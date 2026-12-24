@@ -117,6 +117,16 @@ test("a note the page opens by itself fails quietly, and a click says why", asyn
   await expect(page.getByRole("alert")).toContainText("This note was not found");
 });
 
+test("a note that fails to load does not leave the one before it open", async ({ page }) => {
+  await start(page, [done({ citations: [cite, { ...cite, note_id: 8 }] })]);
+  await page.route("**/api/notes/8", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } }));
+  await ask(page);
+  await expect(page.locator(".note mark")).toHaveText(QUOTE);
+  await page.getByRole("list", { name: "Quotes from your notes" }).getByRole("button").nth(1).click();
+  await expect(page.getByRole("complementary", { name: "Sources" }).getByRole("alert")).toContainText("This note was not found");
+  await expect(page.locator(".note")).toHaveCount(0);
+});
+
 test("a PDF source links to its page", async ({ page }) => {
   const pdf = { document_id: 3, chunk_id: 9, page: 2, section_title: "Plan", title: "Made-up report", doc_date: null, quote: QUOTE };
   await start(page, [done({ citations: [pdf] })]);
