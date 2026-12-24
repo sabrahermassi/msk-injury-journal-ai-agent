@@ -5,12 +5,13 @@ import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
 import { useUploads } from "./documents/useUploads";
 import SummaryPage from "./journal/SummaryPage";
 import TodayPage from "./journal/TodayPage";
+import Icon from "./Icon";
 
 type Page = "today" | "agent" | "new" | "journal" | "summary";
 
 const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] = [
-  { id: "today", label: "Today", icon: <GridIcon /> },
-  { id: "journal", label: "Search", icon: <SearchIcon /> },
+  { id: "today", label: "Your progress", icon: <GridIcon /> },
+  { id: "journal", label: "Search your journal", icon: <SearchIcon /> },
   { id: "agent", label: "Ask your journal", tag: "AI agent", icon: <ChatIcon /> },
   { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
 ];
@@ -18,12 +19,11 @@ const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] 
 function App() {
   const [page, setPage] = useState<Page>("today");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
-  const [agentVisit, setAgentVisit] = useState(0); // goes up each time Ask is opened: its counts reload
-  const [journalVisit, setJournalVisit] = useState(0); // goes up each time the Journal is opened: it reloads
+  const [journalVisit, setJournalVisit] = useState(0); // goes up each time Search is opened: it reloads
   const [summaryVisit, setSummaryVisit] = useState(0); // and for the Doctor summary
   const [newVisit, setNewVisit] = useState(0); // and for New entry
 
-  // Notes deleted on New entry or in the Journal. Kept here because the Journal keeps its results while it is hidden.
+  // Notes deleted on New entry or in Search. Kept here because Search keeps its results while it is hidden.
   const [deletedNotes, setDeletedNotes] = useState<ReadonlySet<number>>(new Set());
 
   const uploads = useUploads();
@@ -39,7 +39,6 @@ function App() {
   }
 
   function go(to: Page) {
-    if (to === "agent" && page !== "agent") setAgentVisit((n) => n + 1);
     if (to === "journal" && page !== "journal") setJournalVisit((n) => n + 1);
     if (to === "summary" && page !== "summary") setSummaryVisit((n) => n + 1);
     if (to === "new" && page !== "new") setNewVisit((n) => n + 1);
@@ -113,7 +112,7 @@ function App() {
           </div>
         )}
         <div className="page" hidden={page !== "agent"}>
-          <AgentPage visit={agentVisit} />
+          <AgentPage />
         </div>
         {newVisit > 0 && (
           <div className="page" hidden={page !== "new"}>
@@ -128,16 +127,6 @@ function App() {
         </div>
       </div>
     </div>
-  );
-}
-
-// Small inline icons: no icon package needed.
-function Icon({ children }: { children: React.ReactNode }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {children}
-    </svg>
   );
 }
 

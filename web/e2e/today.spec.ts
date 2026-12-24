@@ -14,7 +14,7 @@ async function answerEverything(page: Page) {
   await answerToday(page);
 }
 
-test("the app opens on Today, with the newest notes and the counts", async ({ page }) => {
+test("the app opens on Your progress, with the newest notes and the counts", async ({ page }) => {
   await answerEverything(page);
   const notes = [6, 5, 4, 3, 2, 1].map((id) => note(id, `March ${id}, 2024. Made-up note ${id}.`));
   await page.route("**/api/journal", (route) => route.fulfill({ json: notes }));
@@ -31,7 +31,7 @@ test("the app opens on Today, with the newest notes and the counts", async ({ pa
   await expect(page.locator(".page:not([hidden]) .rail li")).toHaveText(["Knee · 5 notes"]);
 });
 
-test("an example question fills the box and sends nothing", async ({ page }) => {
+test("a starting card starts the sentence in the box and sends nothing", async ({ page }) => {
   await answerEverything(page);
   let asked = 0;
   await page.route("**/api/agent/stream", (route) => {
@@ -39,12 +39,17 @@ test("an example question fills the box and sends nothing", async ({ page }) => 
     return route.abort();
   });
   await openAsk(page);
-  await page.getByRole("button", { name: "How many notes did I write?" }).click();
+  await page.getByRole("button", { name: "Save a note" }).click();
 
   const box = page.getByPlaceholder("Ask about your injuries");
-  await expect(box).toHaveValue("How many notes did I write?");
+  await expect(box).toHaveValue("Save a note: ");
   await expect(box).toBeFocused();
+  const ask = page.getByRole("button", { name: "Ask", exact: true });
+  await expect(ask).toBeDisabled(); // the card's sentence alone is not a question
+  await box.press("Enter");
   expect(asked).toBe(0);
+  await box.pressSequentially("my knee hurt");
+  await expect(ask).toBeEnabled();
 });
 
 test("a note with no saved date keeps the date written in it", async ({ page }) => {
@@ -103,7 +108,7 @@ test("half-typed PDF corrections and a draft note are still there after another 
   await page.getByLabel("Doctor").fill("Dr. Made-up");
 
   await page.getByRole("button", { name: "Write a note" }).click();
-  await page.getByRole("navigation").getByRole("button", { name: "Today" }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Your progress" }).click();
   await page.getByRole("button", { name: "New entry" }).click();
   await expect(page.getByLabel("New note")).toHaveValue("Made-up draft.");
   await page.getByRole("button", { name: "Upload a PDF" }).click();
@@ -124,14 +129,14 @@ test("an upload started on New entry goes on while another page is shown", async
   await page.getByRole("button", { name: "Upload a PDF" }).click();
   await page.locator(".file-input").setInputFiles({ name: "made-up.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
 
-  await page.getByRole("navigation").getByRole("button", { name: "Today" }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Your progress" }).click();
   answer();
   await page.getByRole("button", { name: "New entry" }).click();
   await page.getByRole("button", { name: "Upload a PDF" }).click();
   await expect(page.locator(".upload-status")).toContainText("Made-up refusal.");
 });
 
-test("Today says what failed, and Try again loads it", async ({ page }) => {
+test("Your progress says what failed, and Try again loads it", async ({ page }) => {
   await answerEverything(page);
   let working = false;
   await page.route("**/api/journal", (route) =>
@@ -162,27 +167,4 @@ test("the counts update after a note is deleted", async ({ page }) => {
   await page.getByRole("button", { name: "Delete this note" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(notes).toHaveText("1");
-});
-
-test("the counts on Ask update after a note is saved there", async ({ page }) => {
-  await answerEverything(page);
-  let count = 1;
-  await page.route(/\/api\/journal\/summary(\?|$)/, (route) => route.fulfill({ json: { injuries: [injury("knee", count)] } }));
-  const done = {
-    type: "done", answer: "", stop_reason: "needs_confirmation", model_calls: 1, seconds: 1, citations: [],
-    pending: { key: "22222222-2222-4222-8222-222222222222", tool: "addNote", arguments: {}, card: { title: "Save this note?", text: "Made-up note.", action: "Save" } },
-  };
-  await page.route("**/api/agent/stream", (route) => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(done)}\n\n` }));
-  await page.route("**/api/agent/confirm", (route) => {
-    count = 2;
-    return route.fulfill({ json: { message: "Saved.", outcome: "ran" } });
-  });
-  await openAsk(page);
-  const notes = page.locator(".page:not([hidden]) .record dd").first();
-  await expect(notes).toHaveText("1");
-
-  await page.getByPlaceholder("Ask about your injuries").fill("Add a note: made-up note.");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(notes).toHaveText("2");
 });

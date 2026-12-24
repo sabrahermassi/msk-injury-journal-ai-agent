@@ -61,9 +61,37 @@ def test_a_quote_that_is_not_word_for_word_is_dropped() -> None:
     assert attempt.kept == [] and attempt.dropped == 1
 
 
-def test_a_quote_from_another_note_than_the_one_named_is_dropped() -> None:
+def test_a_wrong_note_number_is_mended_when_one_note_holds_the_words() -> None:
     attempt = check(parse(reply(item(2, "treatment", "I iced it for 20 minutes."))) or [], CHUNKS)
+    assert [h.note_id for h in attempt.kept] == [10] and attempt.dropped == 0
+
+
+def test_a_wrong_note_number_is_not_guessed_when_two_notes_hold_the_words() -> None:
+    chunks = [passage(1, "Iced it."), passage(2, "Iced it."), passage(3, "Rested.")]
+    attempt = check(parse(reply(item(3, "treatment", "Iced it."))) or [], chunks)
     assert attempt.kept == [] and attempt.dropped == 1
+
+
+@pytest.mark.parametrize("key, sentence, kept", [
+    ("knee", "My left shoulder is a 2 again.", False),
+    ("knee", "My shoulders ache.", False),
+    ("knee", "The knee and the shoulder both ache.", True),  # it names this injury too
+    ("knee", "It came back after the run.", True),  # "back" here is not the body part
+    ("knee", "The back of my knee is tight.", True),
+    ("knee", "My back is stiff.", False),
+    ("lower back", "My lower back is stiff.", True),
+    ("achilles", "The back of my right heel is stiff.", True),
+    ("big toe", "My toe throbs.", True),
+])
+def test_a_sentence_about_another_body_part_is_left_out(key: str, sentence: str, kept: bool) -> None:
+    picks = parse(reply(item(1, "where", sentence))) or []
+    assert bool(check(picks, [passage(1, sentence)], key).kept) is kept
+
+
+@pytest.mark.parametrize("category", ["where", "treatment", "helped", "not_helped", "effect", "limit"])
+def test_each_topic_of_the_sheet_is_kept(category: str) -> None:
+    attempt = check(parse(reply(item(1, category, "I iced it for 20 minutes."))) or [], CHUNKS)
+    assert [h.category for h in attempt.kept] == [category]
 
 
 def test_a_wrong_category_a_missing_field_and_a_whole_note_are_dropped_and_counted() -> None:
@@ -190,14 +218,17 @@ def test_no_notes_means_no_model_call(monkeypatch: pytest.MonkeyPatch, logged: l
 def test_the_route_passes_the_injury_and_dates(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, object] = {}
 
-    def fake(user_id: str, body_part: str | None = None, date_from: date | None = None, date_to: date | None = None) -> Highlights:
-        seen.update(body_part=body_part, date_from=date_from, date_to=date_to)
+    def fake(user_id: str, body_part: str | None = None, date_from: date | None = None, date_to: date | None = None,
+             skip: int = 0) -> Highlights:
+        seen.update(body_part=body_part, date_from=date_from, date_to=date_to, skip=skip)
         return Highlights(status="none_found", highlights=[], notes_read=0, notes_in_range=0, dropped=0)
 
     monkeypatch.setattr(router, "highlights", fake)
     body = {"body_part": "knee", "date_from": "2026-03-01", "date_to": "2026-03-31"}
     assert client.post("/journal/summary/highlights", json=body).status_code == 200
-    assert seen == {"body_part": "knee", "date_from": date(2026, 3, 1), "date_to": date(2026, 3, 31)}
+    assert seen == {"body_part": "knee", "date_from": date(2026, 3, 1), "date_to": date(2026, 3, 31), "skip": 0}
+    assert client.post("/journal/summary/highlights", json={"body_part": "knee", "skip": 10}).status_code == 200
+    assert seen["skip"] == 10
     assert client.post("/journal/summary/highlights", json={"body_part": None}).status_code == 200
     # a PDF's body part can be this long
     assert client.post("/journal/summary/highlights", json={"body_part": "k" * 200}).status_code == 200
@@ -206,6 +237,7 @@ def test_the_route_passes_the_injury_and_dates(monkeypatch: pytest.MonkeyPatch) 
 @pytest.mark.parametrize("body", [
     {},  # body_part is required, null means "no body part"
     {"body_part": "knee", "extra": 1},
+    {"body_part": "knee", "skip": -1},
     {"body_part": "k" * 201},
     {"body_part": "knee\u0000"},
     {"body_part": "knee", "date_from": "2026-04-01", "date_to": "2026-03-01"},
@@ -266,8 +298,22 @@ def test_the_group_with_no_body_part_holds_the_notes_with_none_or_only_a_side(us
 @needs_db
 def test_only_the_newest_notes_are_read_and_the_count_says_so(user: str) -> None:
     chunks, total = read_notes(user, "shoulder", None, None)
-    assert total == 25 and len(chunks) == module.MAX_NOTES_READ
-    assert chunks[0].text == "shoulder note 16" and chunks[-1].text == "shoulder note 25"
+    assert total == 25 and [c.text for c in chunks] == [f"shoulder note {day}" for day in (23, 24, 25)]
+
+
+@needs_db
+def test_skip_reads_the_next_older_notes_until_none_are_left(user: str) -> None:
+    second, total = read_notes(user, "shoulder", None, None, skip=3)
+    assert total == 25 and [c.text for c in second] == [f"shoulder note {day}" for day in (20, 21, 22)]
+    last, _ = read_notes(user, "shoulder", None, None, skip=24)
+    assert [c.text for c in last] == ["shoulder note 1"]
+    assert read_notes(user, "shoulder", None, None, skip=27) == ([], 25)
+
+
+@needs_db
+def test_the_notes_with_no_date_come_after_every_dated_one(user: str) -> None:
+    rest, _ = read_notes(user, "elbow", None, None, skip=3)
+    assert len(rest) == 3 and all(c.note_date is None for c in rest)
 
 
 @needs_db
@@ -281,7 +327,7 @@ def test_notes_with_no_date_only_fill_the_room_the_dated_ones_leave(user: str) -
     chunks, total = read_notes(user, "elbow", None, None)
     assert total == 14 and len(chunks) == module.MAX_NOTES_READ
     assert [c.text for c in chunks[:2]] == ["dated elbow note one", "dated elbow note two"]
-    assert all(c.note_date is None for c in chunks[2:])
+    assert chunks[2].note_date is None
 
 
 @needs_db

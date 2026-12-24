@@ -5,7 +5,7 @@ const noNul = (text: string) => !text.includes("\u0000");
 // A real calendar date in YYYY-MM-DD: 2026-02-30 is rejected.
 const isoDate = z.iso.date();
 
-// Project 4.1, Journal: what React sends to POST /api/notes. Sent as typed (no trim): the same text
+// Project 4.1, New entry: what React sends to POST /api/notes. Sent as typed (no trim): the same text
 // always gives the same note. The same limits as Python: see tests/python-contract.test.ts.
 export const NoteRequest = z
   .object({

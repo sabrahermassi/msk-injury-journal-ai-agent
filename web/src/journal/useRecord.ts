@@ -12,7 +12,7 @@ export function useRecord(version: number) {
   useEffect(() => {
     if (version === 0) return;
     let current = true; // false once a newer request started: a late, older answer is ignored
-    fetchSummary("", "")
+    fetchSummary()
       .then((found) => {
         if (!current) return;
         setInjuries(found);

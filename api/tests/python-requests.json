@@ -204,6 +204,13 @@
         ],
         "default": null,
         "title": "Date To"
+      },
+      "skip": {
+        "default": 0,
+        "maximum": 2000,
+        "minimum": 0,
+        "title": "Skip",
+        "type": "integer"
       }
     },
     "required": [

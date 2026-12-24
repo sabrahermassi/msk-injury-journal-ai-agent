@@ -19,7 +19,7 @@ flowchart TB
 
     subgraph J["Journal pages"]
         direction LR
-        JO["Today"]
+        JO["Your progress"]
         JN["New entry"]
         JS["Filter search"]
         JT["Timeline"]
@@ -69,12 +69,12 @@ flowchart TB
 
 Click a name for that part's README.
 
-- **Web app → TS API**: five pages (Today, Ask your journal, New entry, Search, Doctor summary). The TS API is the only public entry and checks every request with Zod.
+- **Web app → TS API**: five pages (Your progress, Ask your journal, New entry, Search your journal, Doctor summary). The TS API is the only public entry and checks every request with Zod.
 - **[P4 Agent](docs/agent/README.md)**: what you talk to. **Urgent check**: a crisis gets only a crisis message; a medical emergency gets a warning on top of the answer. **Router**: clear search questions go straight to a tool. **Tool loop**: the model picks tools (search, ask, read-only SQL, calculator, saves after Confirm), with memory. **Answer check**: plain code checks the answer before you see it.
 - **[P2 Ask Notes](docs/ask-notes/README.md)**: **Chunk notes**: each note saved as small pieces with vectors. **Cited answer**: the model answers from the best 5 chunks. **Quote check**: every quote must appear word for word in the notes.
 - **[P3 RAG Evals](docs/rag-evals/README.md)**: **Fuse 70/30**: BM25 (exact words) and vector (meaning) merged. **MiniLM rerank**: a small model keeps the best 5. This is the search askNotes uses. **Golden evals**: 80 test questions, scored and judged. **Query log**: one row per question, ids and numbers only.
 - **[P1 Fields](docs/semantic-search/README.md)**: **Extract fields**: the model reads body part, severity, cause and date from each note. **Filters**: they narrow every search.
-- **[Journal pages](docs/journal/README.md)**: the pages for your notes and PDFs, without the agent. **Today** (the first page): the pain chart and the five latest notes. **New entry**: write a note and fix the fields the model read, or upload a medical PDF. **Search**: your notes filtered in plain SQL (body part, minimum severity, dates), newest first, or, if you type text, the matching notes from P3's chosen search (BM25 + vector, then MiniLM), unrelated ones hidden. It calls no chat model. **Timeline**: a pain chart per body part. **PDFs** (on New entry): upload them, see what was saved, open one at its page. **Doctor summary**: each injury's notes and PDFs by date, to show at a visit, built by code; one button asks the model to pick treatment and effect sentences, which are checked word for word against the notes.
+- **[Journal pages](docs/journal/README.md)**: the pages for your notes and PDFs, without the agent. **Your progress** (the first page): the pain chart and the five latest notes. **New entry**: write a note and fix the fields the model read, or upload a medical PDF. **Search your journal**: your notes filtered in plain SQL (body part, minimum severity, dates), newest first, or, if you type text, the matching notes from P3's chosen search (BM25 + vector, then MiniLM), unrelated ones hidden. It calls no chat model. **Timeline**: a pain chart per body part. **PDFs** (on New entry): upload them, see what was saved, open one at its page. **Doctor summary**: one sheet for the pain areas you choose, to show at a visit, with the source of every line; code writes the facts, and the model only picks your sentences, which are checked word for word against the notes.
 - **[Claude Desktop](docs/agent/mcp-server.md)**: uses the three read tools over MCP; it can't save anything.
 - **Ollama** runs the models locally: `qwen2.5:3b` (answers, tools, fields, the eval judge), `nomic-embed-text` (vectors) and, when `GUARD_MODEL` is set, `llama-guard3:8b` (the emergency wording the phrase lists miss).
 - **[Postgres + pgvector](docs/ask-notes/postgres-pgvector.md)**: notes, documents, chunks, vectors, the query log, facts and confirmed writes.

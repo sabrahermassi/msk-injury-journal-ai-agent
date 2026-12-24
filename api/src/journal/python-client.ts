@@ -15,7 +15,7 @@ import {
 
 const PYTHON_URL = process.env.PYTHON_URL ?? "http://localhost:8000";
 
-// Project 4.1: the Journal's calls to the Python service. An interface, so tests can pass a fake.
+// Project 4.1: the journal pages' calls to the Python service. An interface, so tests can pass a fake.
 export interface JournalClient {
   notes(request: JournalRequest): Promise<JournalNote[]>;
   bodyParts(): Promise<string[]>;

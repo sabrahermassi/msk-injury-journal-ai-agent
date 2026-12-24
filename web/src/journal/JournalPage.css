@@ -1,4 +1,4 @@
-/* Project 4.1 design: the Journal as cards: add a note, the timeline, then the notes. */
+/* Project 4.1 design: the Search page as cards: add a note, the timeline, then the notes. */
 .add-note,
 .timeline {
   margin-bottom: 18px;
@@ -155,12 +155,6 @@ button.show-more {
   gap: 6px;
 }
 
-.score {
-  color: var(--muted);
-  font-size: var(--text-small);
-  font-variant-numeric: tabular-nums;
-}
-
 /* The timeline card. */
 .timeline-top {
   display: flex;
@@ -301,13 +295,13 @@ a.open-pdf {
   font-weight: 600;
 }
 
-/* Today: one line per note, not clickable. */
+/* Your progress: one line per note, not clickable. */
 .results.recent li {
   display: block;
   padding: 0;
 }
 
-/* The whole row opens the Journal. */
+/* The whole row opens its note. */
 .recent button {
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr) auto auto;

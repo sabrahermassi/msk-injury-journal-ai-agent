@@ -51,11 +51,6 @@ export default function NoteList({
               </div>
               <div className="tags">
                 <span className="pill">{entry.note.severity === null ? "severity ?" : `${entry.note.severity} / 10`}</span>
-                {entry.note.score !== null && (
-                  <span className="score" title="How well the note matches the text typed (higher = closer)">
-                    {entry.note.score.toFixed(1)}
-                  </span>
-                )}
                 <DeleteButton url={`/api/notes/${entry.note.id}`} what="note" onDeleted={() => onDeleted(entry.note.id)} />
               </div>
             </li>

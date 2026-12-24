@@ -1,10 +1,10 @@
 # Journal (Project 4.1)
 
-The web app has five pages: Today, Ask your journal, New entry, Search and Doctor summary. This doc covers four of them,
-**Today**, **New entry**, **Search** and **Doctor summary**, all reading your saved data from Postgres. The app opens on Today: the
+The web app has five pages: Your progress, Ask your journal, New entry, Search your journal and Doctor summary. This doc covers four of them,
+**Your progress**, **New entry**, **Search your journal** and **Doctor summary**, all reading your saved data from Postgres. The app opens on Your progress: the
 pain chart and the five latest notes. New entry is where you write a note and
 check its fields, or upload a PDF; Search (called Journal in the code) searches your notes with filters in plain SQL; the
-Doctor summary lays out each injury's notes and PDFs by date, to show at a visit. New entry and Search replace
+Doctor summary turns the pain areas you choose into one sheet with its sources, to show at a visit. New entry and Search replace
 Project 1's Search page, which read the old JSON file (`data/semantic_search/notes.json`) instead of the notes the
 agent uses.
 
@@ -15,7 +15,7 @@ agent uses.
 | `app/journal/notes.py`          | The queries: notes (newest first, or matching the text), body parts, timeline |
 | `app/journal/router.py`         | `POST /journal`, `GET /journal/body-parts`, `GET /journal/timeline`, `GET /journal/summary`, `POST /journal/summary/highlights` |
 | `api/src/journal/`              | TS API: the same five under `/api/journal`, Zod schemas                     |
-| `web/src/journal/`              | `TodayPage.tsx` (the first page); `NewEntryPage.tsx` with `AddNote.tsx` (write a note) and `CheckFields.tsx` (fix its fields); `JournalPage.tsx` (the search); `Timeline.tsx` (the chart on Today); `SummaryPage.tsx` (the doctor summary); `NoteList.tsx` lists notes a few rows at a time |
+| `web/src/journal/`              | `TodayPage.tsx` (the first page); `NewEntryPage.tsx` with `AddNote.tsx` (write a note) and `CheckFields.tsx` (fix its fields); `JournalPage.tsx` (the search); `Timeline.tsx` (the chart on Your progress); `SummaryPage.tsx` (the doctor summary); `NoteList.tsx` lists notes a few rows at a time |
 | `tests/journal/`                | Its tests (`test_notes.py` needs Postgres running)                          |
 
 ## How it works
@@ -86,32 +86,46 @@ agent uses.
   fields only, never note text. Body parts are in lower case, like the dropdown.
 - A note without a date, a severity or a body part can't be placed, so it isn't on the chart. Fixing its
   fields puts it there. Up to 1,000 points.
-- Drawn in plain SVG: no chart library, so no new dependency. It is on Today, and reloads each time you open it.
+- Drawn in plain SVG: no chart library, so no new dependency. It is on Your progress, and reloads each time you open it.
 
 ## Doctor summary
 
-- A sidebar page to show at a visit. One card per injury, most recently active first: first and last date, notes and PDFs, highest and latest pain, and a line like "Pain 7 on Mar 2, 2026, 3 on Apr 10, 2026 (lower than at first)".
-- Layer 1 is plain SQL and plain code (`app/journal/summary.py`, `GET /journal/summary`) with no language model, so every line is true. Layer 2 is the button below. Note text is not sent; "Show note" fetches it. A PDF shows doctor, diagnosis, medications and follow-ups, with "Open PDF". A missing value says "not recorded".
+- A sidebar page to show at a visit. You choose one or more pain areas and press "Write my summary"; the button is grey until you choose, and until then the page shows an outline of what will come.
+- The result is one sheet by topic: when it started, where it hurts, how it has gone, what you tried, what helped, what did not, tests and diagnosis, medicines, and where you are now.
+- Every line has a numbered source on the side. A note source opens the note, with the quoted words marked; a PDF source opens the PDF.
+- You can remove a wrong line. Print shows the sheet and its sources. Nothing is saved: the sheet is gone after a reload, and when the facts it used change.
+- Entries with no body part are not offered, because they can be about different injuries. The page says how many there are.
+- **Facts, by plain code** (`app/journal/summary.py`, `GET /journal/summary`, no model): first date, first cause noted, side, first, latest and highest pain, and the diagnoses, follow-ups and medications from the PDFs. They are only as right as the saved fields, which the model read and you can correct.
 - Body parts are grouped with "left", "right", "both" and "bilateral" removed. "Back" and "lower back" stay separate injuries.
-- The pain-change line compares the first and latest note that have a date and a level: lower, higher, or about the same (within 1 point, `ABOUT_THE_SAME`).
-- From and To dates filter notes and PDFs; an item with no date is left out when dates are picked. Print uses the browser's print.
-- At most 2,000 notes and 200 PDFs, the newest. Measured: 0.04 s in Python and 0.044 s through the TS API, with 80 notes and 26 injuries.
-- **Treatments and effects (layer 2, on demand).** A "Show treatments and effects" button on each card. One model call reads the newest 10 notes of that injury (labelled as data) and picks sentences, each with a tag: treatment, effect or limit. The page shows only the sentence, word for word, with its tag, date and a link to the note. Code (`app/journal/highlights.py`) drops any sentence that is not word for word in the note it names, using the same check as askNotes. If nothing passes, it tries once more, then says "No highlights could be shown" and why. The page says "Picked by AI, quoted from your notes". Nothing is saved; each click asks the model again.
-- The query log gets one `summary` row per click: note ids, tokens and times, never text.
-- **Measured** (`uv run --env-file .env.eval python -m app.journal.highlights_eval`: it refuses any database not ending in `_eval`; `qwen2.5:3b`, 10 made-up injuries with 48 sentences marked by hand in `eval/journal/highlights.json`, notes in `injury_eval`):
+- The pain line compares the first and latest note that have a date and a level: lower, higher, or about the same (within 1 point, `ABOUT_THE_SAME`).
+- At most 2,000 notes and 200 PDFs, the newest. Measured: 0.04 s in Python and 0.044 s through the TS API, with 80 notes and 26 injuries. The API still accepts a date range; the page does not ask for one.
+- **Your sentences, sorted by AI.** The model reads all notes of each chosen area, 3 per call, newest first, labelled as data, and picks sentences for six topics: where, treatment, helped, not helped, effect and limit. It writes nothing: code (`app/journal/highlights.py`) drops any sentence that is not word for word in the note it names, using the same check as askNotes. A wrong note number is mended when exactly one note holds the words. A sentence that names another body part and not this area is dropped (heel and Achilles count as one), so a line such as pain spreading to the leg can be lost. If nothing in a call passes, it tries once more, and the page says some picks could not be checked.
+- A "cannot do" sentence is under "Where I am now" only when it is from the newest 10 notes of its area; an older one is under "How it has gone". Both show its date.
+- The query log gets one `summary` row per call: note ids, tokens and times, never text.
+- **Measured** (`uv run --env-file .env.eval python -m app.journal.highlights_eval`: it refuses any database not ending in `_eval`; `qwen2.5:3b`, made-up notes in `injury_eval`). `highlights.json` has 10 injuries with 48 sentences marked by hand, with the older tags treatment, effect and limit. `summary.json` has 6 injuries with 27 sentences for the six topics, marked by Claude.
 
-| | First prompt | Final prompt |
-| --- | --- | --- |
-| Marked sentences found | 17 of 48 (35%) | 25 of 48 (52%) |
-| Found with the right tag | 10 of 17 | 23 of 25 |
-| Items shown | 20 | 28 |
-| Items dropped by the check | 5 | 2 |
-| Injuries that could not be checked | 0 | 0 |
-| Seconds per injury (mean, longest) | 2.8, 5.0 | 2.4, 4.7 |
+| | Three tags, `highlights.json` | Six topics, `highlights.json` | Six topics, `summary.json` |
+| --- | --- | --- | --- |
+| Marked sentences found | 25 of 48 (52%) | 33 of 48 (69%) | 21 of 27 (78%) |
+| Found with the marked tag | 23 of 25 | 21 of 33 | 19 of 21 |
+| Items shown | 28 | 43 | 21 |
+| Items dropped by the check | 2 | 3 | 0 |
+| Injuries that could not be checked | 0 | 0 | 0 |
+| Seconds per injury (mean, longest) | 2.4, 4.7 | 3.3, 4.7 | 2.5, 3.3 |
 
-- The final prompt adds "go through every note" and one example with made-up text. It was tuned on these same 10 injuries, so 52% is probably high for new notes. "Items shown" can include sentences nobody marked; they are real sentences, but the eval does not say whether they belong.
-- Time grows with the notes: 20 notes of double length took 62 to 65 s, at the 60 s model limit, so only the newest 10 are read (about 11 to 14 s). The TS API waits 90 s. A page of 25 notes reads the newest 10 and says so.
-- Known limits: the 3B model misses about half of the sentences, and sometimes picks a pain score such as "a 3 out of 10" as an effect. The summary does not claim to be complete.
+- Fewer marks match on `highlights.json` mostly because its old tags have no "helped".
+- The instruction was tuned on these same injuries, so the numbers are probably high for new notes. "Items shown" can include sentences nobody marked; they are real sentences, but the eval does not say whether they belong.
+- **Notes per call.** These cases have 2 or 3 short notes each, so they could not show that long histories failed. On the longer made-up notes of the golden set, with 10 notes per call the model often named the wrong note and the check threw the sentence away. With 3 per call:
+
+| Area | Sentences kept, 10 per call | Sentences kept, 3 per call | Time, 3 per call |
+| --- | --- | --- | --- |
+| Knee, 10 notes | 5 | 14 | 17 s |
+| Heel, 7 notes | 0 | 6 | 9 s |
+| Lower back, 4 notes | 3 | 10 | 11 s |
+
+- The "10 per call" counts were taken before the wrong-number and other-body-part rules.
+- The TS API waits 90 s for each call.
+- Known limits: the 3B model misses many sentences, can put one under the wrong topic, and the quotes read choppy. The summary does not claim to be complete.
 
 ## Loading and errors
 

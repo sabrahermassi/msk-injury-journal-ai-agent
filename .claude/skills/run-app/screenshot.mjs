@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 
 const { chromium } = createRequire(resolve("web/package.json"))("@playwright/test");
 
-const PAGES = { today: "Today", ask: "Ask your journal", new: "New entry", journal: "Search", pdf: "New entry", summary: "Doctor summary" };
+const PAGES = { today: "Your progress", ask: "Ask your journal", new: "New entry", journal: "Search your journal", pdf: "New entry", summary: "Doctor summary" };
 // The only requests besides GET that save no note, PDF or fact. A new route is refused until it is added here.
 const READS = ["/api/agent/stream", "/api/journal", "/api/journal/summary/highlights"];
 const ANSWER_MS = 120_000; // the agent has 90 s for an answer

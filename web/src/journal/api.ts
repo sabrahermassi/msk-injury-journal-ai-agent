@@ -113,17 +113,14 @@ export type InjurySummary = {
   documents: SummaryDocument[];
 };
 
-export async function fetchSummary(dateFrom: string, dateTo: string): Promise<InjurySummary[]> {
-  const params = new URLSearchParams();
-  if (dateFrom) params.set("date_from", dateFrom);
-  if (dateTo) params.set("date_to", dateTo);
-  const response = await fetch(`/api/journal/summary?${params}`);
+export async function fetchSummary(): Promise<InjurySummary[]> {
+  const response = await fetch("/api/journal/summary");
   if (!response.ok) throw await failure(response, "Loading the summary failed");
   return (await response.json()).injuries;
 }
 
-type HighlightCategory = "treatment" | "effect" | "limit";
-type Highlight = { note_id: number; note_date: string | null; category: HighlightCategory; quote: string };
+type HighlightCategory = "where" | "treatment" | "helped" | "not_helped" | "effect" | "limit";
+export type Highlight = { note_id: number; note_date: string | null; category: HighlightCategory; quote: string };
 export type Highlights = {
   status: "ok" | "none_found" | "could_not_check";
   highlights: Highlight[];
@@ -132,12 +129,12 @@ export type Highlights = {
   dropped: number;
 };
 
-// The injury as the summary names it (null = no body part). Makes one model call: it can take half a minute.
-export async function fetchHighlights(bodyPart: string | null, dateFrom: string, dateTo: string): Promise<Highlights> {
+// Reads 3 notes of the injury, newest first, after skipping `skip`. One model call: it can take half a minute.
+export async function fetchHighlights(bodyPart: string, skip: number): Promise<Highlights> {
   const response = await fetch("/api/journal/summary/highlights", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ body_part: bodyPart, ...(dateFrom && { date_from: dateFrom }), ...(dateTo && { date_to: dateTo }) }),
+    body: JSON.stringify({ body_part: bodyPart, skip }),
   });
   if (!response.ok) throw await failure(response, "The highlights could not be made right now. Try again.");
   return response.json();

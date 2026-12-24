@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
 import { sentenceCase } from "../journal/words";
@@ -10,6 +11,7 @@ import {
   streamTrace,
   UnsureDecision,
   type CheckEvent,
+  type Citation,
   type NoteCitation,
   isDocumentCitation,
   type ConfirmCard,
@@ -22,10 +24,7 @@ import {
   type TraceEvent,
 } from "./api";
 import Facts from "./Facts";
-import ListCard from "../ListCard";
-import PageLayout from "../PageLayout";
-import RecordCard from "../journal/RecordCard";
-import { useRecord } from "../journal/useRecord";
+import Icon from "../Icon";
 import "./AgentPage.css";
 
 type Step = ModelCallEvent | ToolEvent | CheckEvent | RouteEvent;
@@ -36,6 +35,7 @@ type Outcome = ConfirmResult["outcome"] | "unsure";
 type Turn = {
   question: string;
   steps: Step[]; // the live trace, in order
+  shownQuote: number; // the source whose quote is open
   draft: string; // the answer as it is written, not checked yet: replaced by done.answer
   done: DoneEvent | null;
   emergency: Emergency | null; // the medical warning, shown above the answer as soon as it arrives
@@ -78,7 +78,7 @@ const TOO_SLOW: Record<string, { decision: string; outcome: Outcome }> = {
   askDatabase: { decision: "The query took too long. It saves nothing, so you can ask again.", outcome: "refused" },
 };
 
-// What the page says while the agent works, from the last step it reported.
+// What the page says while the agent works. A finished tool means the model is thinking again.
 const WORKING: Record<string, string> = {
   askNotes: "Reading your notes",
   searchNotes: "Searching your notes",
@@ -90,7 +90,7 @@ const WORKING: Record<string, string> = {
 
 function working(steps: Step[]): string {
   const last = steps[steps.length - 1];
-  if (last?.type === "tool") return WORKING[last.tool] ?? "Working";
+  if (last?.type === "model_call" && last.tools.length) return WORKING[last.tools[0]] ?? "Working";
   if (last?.type === "route" && last.route !== "agent") return WORKING[last.route] ?? "Working";
   return "Thinking";
 }
@@ -104,49 +104,136 @@ function announcement(turn: Turn | undefined): string {
   return turn.draft ? "Writing the answer, not checked yet." : "Working on your question.";
 }
 
-type Opened = { turn: number; note: Note; citation: NoteCitation };
+// A step once it has finished, as the open list says it.
+const FINISHED: Record<string, string> = {
+  askNotes: "Read your notes",
+  searchNotes: "Searched your notes",
+  askDatabase: "Looked through your journal",
+  calculator: "Calculated",
+  addNote: "Prepared the note",
+  rememberFact: "Prepared the fact",
+  askUser: "Asked you a question",
+};
+
+// working: the agent is busy, so its mark moves. now: it waits for you, so the mark stays still.
+type Row = { label: string; state: "done" | "failed" | "retry" | "working" | "now"; time?: string };
+
+// Only a finished decision gets a tick: one that may still save is waiting.
+const OUTCOME_STATE: Record<Outcome, Row["state"]> = {
+  ran: "done",
+  replayed: "done",
+  cancelled: "done",
+  refused: "failed",
+  still_running: "now",
+  left_pending: "now",
+  unsure: "now",
+};
+
+// Where a Confirm or Cancel stands.
+function decisionRow(turn: Turn): Row {
+  if (turn.deciding) return { label: "Working…", state: "working" };
+  if (!turn.outcome) return { label: "Waiting for your OK", state: "now" };
+  return { label: capital(DECIDED_LABELS[turn.outcome]), state: OUTCOME_STATE[turn.outcome] };
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+// The open list of steps: only what the agent reported, then what it is doing or waiting for.
+function stepRows(turn: Turn): Row[] {
+  const rows: Row[] = [];
+  // A failed check the agent went on from is a retry. Only the one that ended the run failed.
+  const last = turn.done?.stop_reason === "failed_check" ? turn.steps.findLast((step) => step.type === "check") : undefined;
+  for (const step of turn.steps) {
+    if (step.type === "tool" && step.status !== "repeated") {
+      const time = `${step.seconds.toFixed(1)} s`;
+      if (step.status === "ran") rows.push({ label: FINISHED[step.tool] ?? "Used a tool", state: "done", time });
+      else {
+        const why = step.status === "timed_out" ? "took too long" : "failed";
+        rows.push({ label: `${WORKING[step.tool] ?? "Working"}: ${why}`, state: "failed", time });
+      }
+    }
+    if (step.type === "check") {
+      if (step.problems.length === 0) rows.push({ label: "Checked the answer", state: "done" });
+      else if (step === last) rows.push({ label: "The answer did not pass a check", state: "failed" });
+      else rows.push({ label: "Trying again", state: "retry" });
+    }
+  }
+  if (!turn.done && !turn.error) {
+    rows.push({ label: `${turn.draft ? "Writing the answer" : working(turn.steps)}…`, state: "working" });
+  }
+  if (turn.done?.pending) rows.push(decisionRow(turn));
+  return rows;
+}
+
+// reveal: you asked for this note, so the page moves to its highlight.
+type Opened = { turn: number; note: Note; citation: NoteCitation; reveal: boolean };
 
 // Stops where asking again can help: the run gave no usable answer.
 const RETRYABLE: DoneEvent["stop_reason"][] = ["max_steps", "time_budget", "empty_reply", "failed_check"];
 
-// A click fills the box; nothing is sent until Ask is pressed.
-const EXAMPLES = [
-  "What did I write about stretching?",
-  "How many notes did I write?",
-  "Which body part has hurt the most?",
-  "What did I write about running?",
+// A click only starts the sentence in the box; nothing is sent until Ask is pressed.
+const STARTERS = [
+  {
+    title: "Ask",
+    text: "A question about your notes or PDFs",
+    start: "What did I write about ",
+    icon: "M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z",
+  },
+  {
+    title: "Save a note",
+    text: "Nothing is saved until you confirm",
+    start: "Save a note: ",
+    icon: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z",
+  },
+  { title: "Remember a fact", text: "Something it should keep in mind", start: "Remember that ", icon: "M6 4h12v17l-6-4-6 4Z" },
 ];
 
-// Project 4: chat with the agent. Project 4.1: the answer comes first, with clickable quotes;
-// the steps it took are behind "Show steps" (a developer view).
-export default function AgentPage({ visit }: { visit: number }) {
+// Before the first question: a centred ask box. After it: each question with its steps and answer, its sources beside them.
+export default function AgentPage() {
   const [conversationId] = useState(() => crypto.randomUUID()); // memory lives on the server, per id
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [running, setRunning] = useState(false);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [opening, setOpening] = useState<number | null>(null); // the turn whose quote is loading
+  const [noteProblem, setNoteProblem] = useState<{ turn: number; message: string } | null>(null); // why a note did not open
   const [factsSaved, setFactsSaved] = useState(0); // goes up when a fact is saved: the list below loads again
   const controller = useRef<AbortController | null>(null);
   const lookup = useRef(0); // number of the latest citation click: older lookups are ignored
-  const [notesSaved, setNotesSaved] = useState(0); // goes up when a note is saved here: the counts reload
-  const record = useRecord(visit === 0 ? 0 : visit + notesSaved);
+  const [sourcesOf, setSourcesOf] = useState<number | null>(null); // the turn whose sources show; null: the newest
+  const picked = useRef(false); // you chose a source while an answer ran: its own note must not take over
   const input = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLElement>(null); // the sources beside the answers
+  const highlight = useRef<HTMLElement>(null); // the quoted words in the open note
+  const newest = useRef<HTMLElement>(null); // the latest question and its answer
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  async function openCitation(turn: number, citation: NoteCitation) {
+  useEffect(() => {
+    if (opened?.reveal) highlight.current?.scrollIntoView({ block: "nearest" });
+  }, [opened]);
+
+  // A follow-up is added below the earlier answers, often off the screen.
+  useEffect(() => {
+    if (turns.length > 1) newest.current?.scrollIntoView({ block: "start" });
+  }, [turns.length]);
+
+  // quiet: the page opened this note by itself, so a failure says nothing until you click the source.
+  async function openCitation(turn: number, citation: NoteCitation, quiet = false) {
     const thisLookup = ++lookup.current;
     setOpening(turn);
+    setOpened(null); // an earlier note left open would look like the source of this quote
+    setNoteProblem(null);
     try {
       const note = await fetchNote(citation.note_id);
-      if (thisLookup === lookup.current) setOpened({ turn, note, citation }); // still the latest click
+      if (thisLookup === lookup.current) setOpened({ turn, note, citation, reveal: !quiet }); // still the latest click
     } catch (failure) {
-      const error =
+      if (quiet) return;
+      const message =
         failure instanceof NoteNotFound
           ? "This note was not found. It may have been deleted."
           : messageFor(failure, "Could not load that note. Is the AI service running?");
-      if (thisLookup === lookup.current) update(turn, { error });
+      if (thisLookup === lookup.current) setNoteProblem({ turn, message });
     } finally {
       if (thisLookup === lookup.current) setOpening(null);
     }
@@ -156,6 +243,25 @@ export default function AgentPage({ visit }: { visit: number }) {
     lookup.current += 1; // a lookup still loading must not reopen it
     setOpening(null);
     setOpened(null);
+    setNoteProblem(null);
+  }
+
+  // A note quote opens its note beside the answer; a PDF quote is a link, so only the note closes.
+  function showSource(index: number, shownQuote: number, citation: Citation) {
+    picked.current = true;
+    update(index, { shownQuote });
+    if (isDocumentCitation(citation)) closeNote();
+    else void openCitation(index, citation);
+  }
+
+  // The sources of an earlier answer.
+  function showSourcesOf(index: number) {
+    flushSync(() => setSourcesOf(index)); // the panel must hold these sources before the page moves to it
+    // the button you pressed is gone now: focus and view go to what it showed
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView({ block: "nearest" });
+    const citation = turns[index].done?.citations[turns[index].shownQuote];
+    if (citation) showSource(index, turns[index].shownQuote, citation);
   }
 
   function update(index: number, change: Partial<Turn> | ((turn: Turn) => Partial<Turn>)) {
@@ -169,7 +275,11 @@ export default function AgentPage({ visit }: { visit: number }) {
     if (event.type === "text") update(index, (turn) => ({ draft: turn.draft + event.text }));
     if (event.type === "reset") update(index, { draft: "" });
     if (event.type === "emergency") update(index, { emergency: { level: event.level, message: event.message } });
-    if (event.type === "done") update(index, { done: event, draft: "" });
+    if (event.type === "done") {
+      update(index, { done: event, draft: "" });
+      const first = event.citations[0];
+      if (first && !isDocumentCitation(first) && !picked.current) void openCitation(index, first, true);
+    }
     if (event.type === "error") update(index, { error: event.message });
   }
 
@@ -179,10 +289,13 @@ export default function AgentPage({ visit }: { visit: number }) {
     controller.current = current;
     setTurns((all) => [
       ...all,
-      { question: text, steps: [], draft: "", done: null, emergency: null, error: "", decision: "", details: "", outcome: null, deciding: false, decided: false },
+      { question: text, steps: [], shownQuote: 0, draft: "", done: null, emergency: null, error: "", decision: "", details: "", outcome: null, deciding: false, decided: false },
     ]);
     setQuestion("");
     setRunning(true);
+    setSourcesOf(null);
+    closeNote();
+    picked.current = false;
     let finished = false;
     try {
       await streamTrace(
@@ -222,7 +335,6 @@ export default function AgentPage({ visit }: { visit: number }) {
       });
       const saved = result.outcome === "ran" || result.outcome === "replayed";
       if (tool === "rememberFact" && saved) setFactsSaved((n) => n + 1);
-      if (tool === "addNote" && saved) setNotesSaved((n) => n + 1);
     } catch (error) {
       // Failed: nothing was saved and the server kept the key, so Confirm again never saves twice. Unsure: see UnsureDecision.
       // A retry that fails says nothing about the first Confirm, which may have saved: the "Not sure" stays.
@@ -240,203 +352,276 @@ export default function AgentPage({ visit }: { visit: number }) {
     }
   }
 
+  // A card's sentence with nothing added yet is not a question.
+  const unfinished = STARTERS.some((starter) => starter.start.trim() === question.trim());
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const text = question.trim();
-    if (text && text.length <= MAX_QUESTION_LENGTH && !running) void ask(text);
+    if (text && text.length <= MAX_QUESTION_LENGTH && !running && !unfinished) void ask(text);
   }
 
-  return (
-    <PageLayout
-      title={
-        <>
-          Ask your journal <span className="badge">AI agent</span>
-        </>
-      }
-      intro="Ask about your notes and PDFs, or tell it to save a note."
-      rail={
-        <>
-          <ListCard
-            title="How answers work"
-            items={["They come from your notes and PDFs", "Quotes show where from", "Nothing is saved until you confirm"]}
-          />
-          <RecordCard {...record} />
-        </>
-      }
-    >
+  const empty = turns.length === 0;
+  const shownIndex = sourcesOf ?? turns.length - 1;
+  const shown = turns[shownIndex];
+  const citations = shown?.done?.citations ?? [];
 
+  return (
+    <main>
       {/* Always on the page, so a screen reader hears each change once, politely, while focus stays in the
           input. The draft itself is not announced piece by piece: it is not checked yet. */}
       <p className="visually-hidden" role="status">
         {announcement(turns[turns.length - 1])}
       </p>
 
-      {turns.map((turn, index) => (
-        <section key={index} className="turn">
-          <p className="question">
-            <span className="visually-hidden">You: </span>
-            {turn.question}
-          </p>
+      {/* One tree before and after the first question, so the ask box keeps the focus. */}
+      <div className={empty ? "start" : "columns"}>
+        <div className="column">
+          <header className={empty ? "page-head start-head" : "visually-hidden"}>
+            <h1>
+              Ask your journal <span className="badge">AI agent</span>
+            </h1>
+            {empty && <p>Ask about your notes and PDFs, or tell it to save a note.</p>}
+          </header>
 
-          {/* A crisis: only the crisis message, nothing else ran. A medical emergency: the warning on top. */}
-          {turn.done?.emergency?.level === "crisis" && (
-            <div className="emergency crisis" role="alert">
-              <p>{turn.done.emergency.message}</p>
-            </div>
-          )}
-          {turn.done?.emergency?.level !== "crisis" && (turn.done?.emergency ?? turn.emergency) && (
-            <div className="emergency" role="alert">
-              <p>{(turn.done?.emergency ?? turn.emergency)!.message}</p>
-            </div>
-          )}
+          {turns.map((turn, index) => {
+            const crisis = turn.done?.emergency?.level === "crisis";
+            const rows = stepRows(turn);
+            return (
+              <section key={index} className="turn" ref={index === turns.length - 1 ? newest : undefined}>
+                <h2 className="question">
+                  <span className="visually-hidden">You: </span>
+                  {turn.question}
+                </h2>
 
-          {!turn.done && !turn.error && !turn.draft && <p className="thinking">{working(turn.steps)}…</p>}
+                {/* A crisis: only the crisis message, nothing else ran. A medical emergency: the warning on top. */}
+                {crisis && (
+                  <div className="emergency crisis" role="alert">
+                    <p>{turn.done!.emergency!.message}</p>
+                  </div>
+                )}
+                {!crisis && (turn.done?.emergency ?? turn.emergency) && (
+                  <div className="emergency" role="alert">
+                    <p>{(turn.done?.emergency ?? turn.emergency)!.message}</p>
+                  </div>
+                )}
 
-          {/* Project 4.1: the answer as it is written. Only done.answer has passed the checks. */}
-          {!turn.done && !turn.error && turn.draft && (
-            <div className="answer draft" aria-busy="true">
-              <p>{turn.draft}</p>
-              <p className="unchecked">Writing… not checked yet</p>
-            </div>
-          )}
+                {!crisis && (rows.length > 0 || turn.steps.length > 0) && (
+                  <div className="run">
+                    {rows.length > 0 && (
+                      <ul aria-label="What the agent did">
+                        {rows.map((row, rowIndex) => (
+                          <li key={rowIndex} className={row.state}>
+                            <span className="mark-step" aria-hidden="true">
+                              {row.state === "done" && "✓"}
+                              {row.state === "failed" && "×"}
+                              {row.state === "retry" && "↻"}
+                              {row.state === "working" && (
+                                <svg viewBox="0 0 32 20">
+                                  <path pathLength={100} d="M1 11h8l3-6 5 12 3-8 2 2h9" />
+                                </svg>
+                              )}
+                            </span>
+                            {row.label}
+                            {row.time && <span className="time">{row.time}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {turn.steps.length > 0 && (
+                      <details className="steps">
+                        <summary>Show details</summary>
+                        {turn.done && (
+                          <p className="totals">
+                            <b>{turn.decided && turn.outcome ? DECIDED_LABELS[turn.outcome] : STOP_LABELS[turn.done.stop_reason]}</b> ·{" "}
+                            {turn.done.model_calls} LLM{" "}
+                            {turn.done.model_calls === 1 ? "call" : "calls"} · {turn.done.seconds.toFixed(1)} s ·{" "}
+                            {turn.steps.filter((step) => step.type === "tool").length} tool steps
+                          </p>
+                        )}
+                        <ol className="trace">
+                          {turn.steps.map((step, stepIndex) => (
+                            <TraceRow key={stepIndex} step={step} />
+                          ))}
+                        </ol>
+                      </details>
+                    )}
+                  </div>
+                )}
 
-          {turn.done && turn.done.emergency?.level !== "crisis" && (
-            <div className={turn.done.pending ? "answer bare" : "answer"}>
-              {/* A proposed write shows the card instead: the same words, written by our code. */}
-              {!turn.done.pending && <p>{turn.done.answer}</p>}
-              {turn.done.stop_reason !== "answered" && turn.done.stop_reason !== "needs_confirmation" && (
-                <p className="stopped">
-                  {STOP_LABELS[turn.done.stop_reason]}
-                  {RETRYABLE.includes(turn.done.stop_reason) && (
-                    <button type="button" className="secondary retry" disabled={running} onClick={() => void ask(turn.question)}>
-                      Ask again
+                {/* The answer as it is written. Only done.answer has passed the checks. */}
+                {!turn.done && !turn.error && turn.draft && (
+                  <div className="answer draft" aria-busy="true">
+                    <p>{turn.draft}</p>
+                    <p className="unchecked">Writing… not checked yet</p>
+                  </div>
+                )}
+
+                {turn.done && !crisis && (
+                  <div className="answer">
+                    {/* A proposed write shows the card instead: the same words, written by our code. */}
+                    {!turn.done.pending && <p>{turn.done.answer}</p>}
+                    {turn.done.stop_reason !== "answered" && turn.done.stop_reason !== "needs_confirmation" && (
+                      <p className="stopped">
+                        {STOP_LABELS[turn.done.stop_reason]}
+                        {RETRYABLE.includes(turn.done.stop_reason) && (
+                          <button type="button" className="secondary retry" disabled={running} onClick={() => void ask(turn.question)}>
+                            Ask again
+                          </button>
+                        )}
+                      </p>
+                    )}
+                    {turn.done.pending && (
+                      <ConfirmCardView
+                        card={turn.done.pending.card}
+                        turn={turn}
+                        onDecide={(decision) => void decide(index, turn.done!.pending!, decision)}
+                      />
+                    )}
+                  </div>
+                )}
+
+                {turn.error && (
+                  <p className="error" role="alert">
+                    {turn.error}{" "}
+                    {!turn.done && (
+                      <button type="button" className="secondary retry" disabled={running} onClick={() => void ask(turn.question)}>
+                        Try again
+                      </button>
+                    )}
+                  </p>
+                )}
+
+                {index !== shownIndex && !!turn.done?.citations.length && (
+                  <button type="button" className="secondary other-sources" onClick={() => showSourcesOf(index)}>
+                    Show sources
+                  </button>
+                )}
+              </section>
+            );
+          })}
+
+          <form onSubmit={handleSubmit} className={empty ? "search-row ask-box" : "search-row"}>
+            <input
+              ref={input}
+              type="search"
+              placeholder="Ask about your injuries, search your records, or log a new note…"
+              value={question}
+              maxLength={MAX_QUESTION_LENGTH}
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+            <button type="submit" disabled={!question.trim() || running || unfinished}>
+              Ask
+            </button>
+          </form>
+
+          {empty && (
+            <>
+              <ul className="starters">
+                {STARTERS.map((starter) => (
+                  <li key={starter.title}>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => {
+                        setQuestion(starter.start);
+                        input.current?.focus();
+                      }}
+                    >
+                      <span className="starter-icon">
+                        <Icon>
+                          <path d={starter.icon} />
+                        </Icon>
+                      </span>
+                      <span className="starter-title">{starter.title}</span>
+                      <span className="starter-text">{starter.text}</span>
                     </button>
-                  )}
-                </p>
-              )}
-              {turn.done.citations.length > 0 && (
-                <p className="eyebrow">Sources</p>
-              )}
-              {turn.done.citations.length > 0 && (
-                <ol className="sources" aria-label="Quotes from your notes">
-                  {turn.done.citations.map((citation, citationIndex) => (
+                  </li>
+                ))}
+              </ul>
+              <p className="quiet">Answers come from your notes and PDFs, with the quotes they came from.</p>
+            </>
+          )}
+
+          <Facts version={factsSaved} />
+        </div>
+
+        {shown && shown.done?.emergency?.level !== "crisis" && (
+          <aside className="side card" aria-label="Sources" ref={panel} tabIndex={-1}>
+            <h2>Sources</h2>
+            {turns.length > 1 && <p className="side-question">{shown.question}</p>}
+            {citations.length === 0 ? (
+              <p className="side-empty">{shown.done || shown.error ? "None for this one." : "They appear here when the answer is ready."}</p>
+            ) : (
+              <ol className="sources" aria-label="Quotes from your notes">
+                {citations.map((citation, citationIndex) => {
+                  const on = citationIndex === shown.shownQuote;
+                  const body = (where: string) => (
+                    <>
+                      <span className="source-number">{citationIndex + 1}</span>
+                      <span>
+                        <q>{citation.quote}</q>
+                        <span className="cite-source">{where}</span>
+                      </span>
+                    </>
+                  );
+                  return (
                     <li key={citationIndex}>
                       {isDocumentCitation(citation) ? (
                         // A PDF opens in the browser's own viewer, at the cited page.
-                        <a className="cite" href={documentFileUrl(citation.document_id, citation.page)} target="_blank" rel="noopener noreferrer">
-                          “{citation.quote}”
-                          <span className="cite-source">
-                            {[citation.title, `page ${citation.page}`, citation.section_title].filter(Boolean).join(" · ")}
-                          </span>
+                        <a
+                          className="cite"
+                          aria-current={on}
+                          href={documentFileUrl(citation.document_id, citation.page)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => showSource(shownIndex, citationIndex, citation)}
+                        >
+                          {body(`${[citation.title, `page ${citation.page}`, citation.section_title].filter(Boolean).join(" · ")} · Open the PDF`)}
                         </a>
                       ) : (
-                        <button type="button" className="cite" onClick={() => void openCitation(index, citation)}>
-                          “{citation.quote}”
+                        <button type="button" className="cite" aria-current={on} onClick={() => showSource(shownIndex, citationIndex, citation)}>
+                          {body("From your note")}
                         </button>
                       )}
                     </li>
-                  ))}
-                </ol>
-              )}
-              {turn.done.pending && (
-                <ConfirmCardView
-                  card={turn.done.pending.card}
-                  turn={turn}
-                  onDecide={(decision) => void decide(index, turn.done!.pending!, decision)}
-                />
-              )}
-            </div>
-          )}
-
-          {opened?.turn === index && (
-            <section className="note">
-              <h2>
-                Note {opened.note.note_date ? shortDate(opened.note.note_date) : ""} {opened.note.body_part ? `· ${sentenceCase(opened.note.body_part)}` : ""}
-              </h2>
-              <p>
-                {opened.note.text.slice(0, opened.citation.start)}
-                <mark>{opened.note.text.slice(opened.citation.start, opened.citation.end)}</mark>
-                {opened.note.text.slice(opened.citation.end)}
-              </p>
-              <button type="button" className="secondary" onClick={closeNote}>
-                Close
-              </button>
-            </section>
-          )}
-
-          {opening === index && <p className="thinking">Opening the note…</p>}
-
-          {turn.error && (
-            <p className="error" role="alert">
-              {turn.error}{" "}
-              {!turn.done && (
-                <button type="button" className="secondary retry" disabled={running} onClick={() => void ask(turn.question)}>
-                  Try again
-                </button>
-              )}
-            </p>
-          )}
-
-
-          {turn.steps.length > 0 && (
-            <details className="steps">
-              <summary>Show steps ({turn.steps.length})</summary>
-              {turn.done && (
-                <p className="totals">
-                  <b>{turn.decided && turn.outcome ? DECIDED_LABELS[turn.outcome] : STOP_LABELS[turn.done.stop_reason]}</b> ·{" "}
-                  {turn.done.model_calls} LLM{" "}
-                  {turn.done.model_calls === 1 ? "call" : "calls"} · {turn.done.seconds.toFixed(1)} s ·{" "}
-                  {turn.steps.filter((step) => step.type === "tool").length} tool steps
-                </p>
-              )}
-              <ol className="trace">
-                {turn.steps.map((step, stepIndex) => (
-                  <TraceRow key={stepIndex} step={step} />
-                ))}
+                  );
+                })}
               </ol>
-            </details>
-          )}
-        </section>
-      ))}
+            )}
 
-      <form onSubmit={handleSubmit} className="search-row">
-        <input
-          ref={input}
-          type="search"
-          placeholder="Ask about your injuries, search your records, or log a new note…"
-          value={question}
-          maxLength={MAX_QUESTION_LENGTH}
-          onChange={(event) => setQuestion(event.target.value)}
-        />
-        <button type="submit" disabled={!question.trim() || running}>
-          Ask
-        </button>
-      </form>
-
-      <Facts version={factsSaved} />
-
-      {turns.length === 0 && (
-        <>
-          <p className="eyebrow">Things you can ask</p>
-          <ul className="examples">
-            {EXAMPLES.map((example) => (
-              <li key={example}>
+            {opened?.turn === shownIndex && (
+              <section className="note">
+                <h3>
+                  Note {opened.note.note_date ? shortDate(opened.note.note_date) : ""} {opened.note.body_part ? `· ${sentenceCase(opened.note.body_part)}` : ""}
+                </h3>
+                <p>
+                  {opened.note.text.slice(0, opened.citation.start)}
+                  <mark ref={highlight}>{opened.note.text.slice(opened.citation.start, opened.citation.end)}</mark>
+                  {opened.note.text.slice(opened.citation.end)}
+                </p>
                 <button
                   type="button"
                   className="secondary"
                   onClick={() => {
-                    setQuestion(example);
-                    input.current?.focus();
+                    closeNote();
+                    panel.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus(); // this button goes away
                   }}
                 >
-                  {example}
+                  Close
                 </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </PageLayout>
+              </section>
+            )}
+            {opening === shownIndex && <p className="thinking">Opening the note…</p>}
+            {noteProblem?.turn === shownIndex && (
+              <p className="error" role="alert">
+                {noteProblem.message}
+              </p>
+            )}
+          </aside>
+        )}
+      </div>
+    </main>
   );
 }
 

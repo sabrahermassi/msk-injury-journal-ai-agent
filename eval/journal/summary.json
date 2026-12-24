@@ -1,0 +1,230 @@
+{
+  "about": "Synthetic injuries for the doctor sheet's topics: where it hurts, what helped, what did not. Every sentence is made up. Labels were written with the sentences by Claude, so the score is likely higher than on real notes.",
+  "injuries": [
+    {
+      "body_part": "lower back",
+      "notes": [
+        {
+          "date": "2026-01-12",
+          "text": "I lifted a box of books at home. The pain is low on the left side of my back. I took ibuprofen that evening."
+        },
+        {
+          "date": "2026-01-20",
+          "text": "The ibuprofen did nothing for me. A hot shower loosened my back a lot. I cannot bend to tie my shoes."
+        }
+      ],
+      "labels": [
+        {
+          "note": 0,
+          "category": "where",
+          "sentence": "The pain is low on the left side of my back."
+        },
+        {
+          "note": 0,
+          "category": "treatment",
+          "sentence": "I took ibuprofen that evening."
+        },
+        {
+          "note": 1,
+          "category": "not_helped",
+          "sentence": "The ibuprofen did nothing for me."
+        },
+        {
+          "note": 1,
+          "category": "helped",
+          "sentence": "A hot shower loosened my back a lot."
+        },
+        {
+          "note": 1,
+          "category": "limit",
+          "sentence": "I cannot bend to tie my shoes."
+        }
+      ]
+    },
+    {
+      "body_part": "leg",
+      "notes": [
+        {
+          "date": "2026-02-03",
+          "text": "A burning pain runs down the back of my left leg. We had friends over for dinner. Sitting on a hard chair made it much worse."
+        },
+        {
+          "date": "2026-02-15",
+          "text": "I started walking twenty minutes a day. The walking eased the burning."
+        }
+      ],
+      "labels": [
+        {
+          "note": 0,
+          "category": "where",
+          "sentence": "A burning pain runs down the back of my left leg."
+        },
+        {
+          "note": 0,
+          "category": "not_helped",
+          "sentence": "Sitting on a hard chair made it much worse."
+        },
+        {
+          "note": 1,
+          "category": "treatment",
+          "sentence": "I started walking twenty minutes a day."
+        },
+        {
+          "note": 1,
+          "category": "helped",
+          "sentence": "The walking eased the burning."
+        }
+      ]
+    },
+    {
+      "body_part": "shoulder",
+      "notes": [
+        {
+          "date": "2026-03-01",
+          "text": "It aches deep at the front of my right shoulder. I wore a sling for two days. The sling made the shoulder stiffer."
+        },
+        {
+          "date": "2026-03-18",
+          "text": "Gentle band exercises helped me lift my arm higher. I still cannot sleep on that side."
+        }
+      ],
+      "labels": [
+        {
+          "note": 0,
+          "category": "where",
+          "sentence": "It aches deep at the front of my right shoulder."
+        },
+        {
+          "note": 0,
+          "category": "treatment",
+          "sentence": "I wore a sling for two days."
+        },
+        {
+          "note": 0,
+          "category": "not_helped",
+          "sentence": "The sling made the shoulder stiffer."
+        },
+        {
+          "note": 1,
+          "category": "helped",
+          "sentence": "Gentle band exercises helped me lift my arm higher."
+        },
+        {
+          "note": 1,
+          "category": "limit",
+          "sentence": "I still cannot sleep on that side."
+        }
+      ]
+    },
+    {
+      "body_part": "neck",
+      "notes": [
+        {
+          "date": "2026-04-02",
+          "text": "The pain starts at the base of my skull and spreads into one shoulder. I bought a flatter pillow."
+        },
+        {
+          "date": "2026-04-09",
+          "text": "The new pillow made no difference. Massage gave me relief for a whole day."
+        }
+      ],
+      "labels": [
+        {
+          "note": 0,
+          "category": "where",
+          "sentence": "The pain starts at the base of my skull and spreads into one shoulder."
+        },
+        {
+          "note": 0,
+          "category": "treatment",
+          "sentence": "I bought a flatter pillow."
+        },
+        {
+          "note": 1,
+          "category": "not_helped",
+          "sentence": "The new pillow made no difference."
+        },
+        {
+          "note": 1,
+          "category": "helped",
+          "sentence": "Massage gave me relief for a whole day."
+        }
+      ]
+    },
+    {
+      "body_part": "knee",
+      "notes": [
+        {
+          "date": "2026-05-05",
+          "text": "The sore spot is just under my kneecap. I iced it after work. The ice took the swelling down."
+        },
+        {
+          "date": "2026-05-20",
+          "text": "I tried a short jog. The jog set the pain off again. I cannot squat in the garden."
+        }
+      ],
+      "labels": [
+        {
+          "note": 0,
+          "category": "where",
+          "sentence": "The sore spot is just under my kneecap."
+        },
+        {
+          "note": 0,
+          "category": "treatment",
+          "sentence": "I iced it after work."
+        },
+        {
+          "note": 0,
+          "category": "helped",
+          "sentence": "The ice took the swelling down."
+        },
+        {
+          "note": 1,
+          "category": "not_helped",
+          "sentence": "The jog set the pain off again."
+        },
+        {
+          "note": 1,
+          "category": "limit",
+          "sentence": "I cannot squat in the garden."
+        }
+      ]
+    },
+    {
+      "body_part": "wrist",
+      "notes": [
+        {
+          "date": "2026-06-01",
+          "text": "There is a sharp pinch on the thumb side of my wrist. I used a splint at night."
+        },
+        {
+          "date": "2026-06-12",
+          "text": "The night splint helped with the morning pain. Stretching it hard only made it throb."
+        }
+      ],
+      "labels": [
+        {
+          "note": 0,
+          "category": "where",
+          "sentence": "There is a sharp pinch on the thumb side of my wrist."
+        },
+        {
+          "note": 0,
+          "category": "treatment",
+          "sentence": "I used a splint at night."
+        },
+        {
+          "note": 1,
+          "category": "helped",
+          "sentence": "The night splint helped with the morning pain."
+        },
+        {
+          "note": 1,
+          "category": "not_helped",
+          "sentence": "Stretching it hard only made it throb."
+        }
+      ]
+    }
+  ]
+}
