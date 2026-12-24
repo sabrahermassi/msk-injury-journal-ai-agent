@@ -109,7 +109,7 @@ One run on 2026-12-24, M4 with 24 GB, `AGENT_ROUTER=hybrid`, to compare a server
 | PDF reading | 15 read, 3 refused, slowest 6.7 s, at most 4.8 s a page |
 | Models in memory | 8.0 GB: guard 5.0, answers 2.6, search vectors 0.3 |
 | Database | 4 connections a question. 11 at once: p95 100 ms, no error |
-| Crisis guard | Answered every time within 5 s |
+| Crisis guard | 0 failures recorded |
 
 - **A server may be about 1.6 times slower than the Mac and still pass**: 95 of these answers would then still take under 15 s.
 - The Mac runs the models on its graphics chip. The free server has only two processor cores, so **expect it to fail on speed** (a guess, not measured).
