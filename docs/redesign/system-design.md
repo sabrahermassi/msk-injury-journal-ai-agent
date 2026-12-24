@@ -674,3 +674,5 @@ Approved on 2026-12-24, with the rest of this design:
 ### Still open
 
 **The hosting.** The server test decides it. The Mac passes with 97 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
+
+**The model's licence.** `qwen2.5:3b` is under the Qwen Research License, for "research or evaluation purposes only" (#217). The owner decides, with the server test, whether the live app fits that. If not: ask Alibaba, or choose another model and run every eval again.
