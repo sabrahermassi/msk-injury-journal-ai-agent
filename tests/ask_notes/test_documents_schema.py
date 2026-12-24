@@ -39,7 +39,8 @@ def add_document(conn: psycopg.Connection, file_hash: str | None = None, user_id
 
 def add_note(conn: psycopg.Connection) -> int:
     row = conn.execute(
-        "INSERT INTO notes (content_hash, text) VALUES (%s, %s) RETURNING id", (f"test-{uuid.uuid4()}", "knee pain")
+        "INSERT INTO notes (user_id, content_hash, text) VALUES (%s, %s, %s) RETURNING id",
+        ("test-user", f"test-{uuid.uuid4()}", "knee pain"),
     ).fetchone()
     assert row is not None
     return int(row[0])

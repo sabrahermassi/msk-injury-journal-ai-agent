@@ -7,7 +7,7 @@ Written by hand from the SQL files in the repo and the [system design](system-de
 ## Overview
 
 - **One database:** Postgres 17 with the pgvector extension (Docker, `pgvector/pgvector:pg17`), database `injury_ai`.
-- **Six tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, and the view `journal`. A seventh table, `schema_migrations`, only records which [schema changes](#schema-changes) were applied.
+- **Nine tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, and the view `journal`. A tenth table, `schema_migrations`, only records which [schema changes](#schema-changes) were applied.
 - **A second database for evals:** `injury_eval` has the same schema. The golden runner loads the 80 synthetic notes there. Every eval that opens a database refuses any whose name does not end in `_eval`, except `measure_data`, which the owner runs on the real notes.
 - **A third database for the Python tests:** `injury_test` has the same schema. The tests refuse any database whose name does not end in `_test`, and use their own reader, `injury_reader_test`, because Postgres users are shared by all databases on a server.
 - **No real note text in git.** The notes and facts hold real health text, so `data/` and `.env` are git-ignored. `query_log` and `write_requests` hold ids, numbers and fingerprints only.
@@ -17,9 +17,11 @@ Written by hand from the SQL files in the repo and the [system design](system-de
 erDiagram
     notes ||--o{ chunks : "has"
     documents ||--o{ chunks : "has"
+    users ||--o{ sessions : "has"
+    users |o--o{ login_links : "has"
 ```
 
-- `notes`, `documents` and `chunks` are the only tables joined by a foreign key (from `chunks`). The other three tables stand alone, tied to a person only by `user_id`.
+- Foreign keys join `chunks` to `notes` and `documents`, and `sessions` and `login_links` to `users`. The other tables stand alone, tied to a person only by `user_id`.
 - `journal` is a view over `notes` and holds no data of its own.
 
 ## Tables
@@ -31,7 +33,7 @@ The SQL is in `app/core/migrations/`, one numbered file per change.
 | Column | Type | Rules |
 | --- | --- | --- |
 | `id` | `BIGSERIAL` | Primary key. |
-| `user_id` | `TEXT` | Not null, default `'demo'`. Whose note it is. |
+| `user_id` | `TEXT` | Not null, no default. Whose note it is. |
 | `content_hash` | `TEXT` | Not null. Fingerprint (SHA-256) of the text. |
 | `text` | `TEXT` | Not null. The note as written. |
 | `injury`, `body_part`, `cause` | `TEXT` | Extracted at save time. Null when the note does not say. |
@@ -133,7 +135,45 @@ FROM notes WHERE user_id = 'demo';
 - **Why:** login (Project 4.2) then needs no new column: it exists and every query already filters on it.
 - **Not enough for the SQL tool:** the `journal` view filters on the fixed value `'demo'`, not on the signed-in user. Project 4.2 must change the view to filter on the signed-in user before `askDatabase` can answer for anyone else.
 - **Today:** there is no login, so the value is `'demo'`. The code sets it once (`ONLY_USER` in `app/core/users.py`), and only where a request enters the app: the routers, the terminal programs and the MCP server. Every other function must be given the user, and `tests/test_user_id.py` refuses a default. The agent's tools are made for one user, and the model never sees or picks it.
-- **Still fixed in the database:** the `journal` view, and the default on `notes.user_id`. Both change with login.
+- **Still fixed in the database:** the `journal` view. It changes with login. `notes.user_id` has no default, so a save that names no user is refused.
+
+### Accounts: `users`, `sessions`, `login_links`
+
+Made by migration 002. **No code uses them yet:** login is #220.
+
+```sql
+CREATE TABLE users (
+    id              TEXT PRIMARY KEY,                 -- random
+    email           TEXT UNIQUE CHECK (email = lower(email)),
+    password_hash   TEXT,                             -- Argon2id
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    consent_at      TIMESTAMPTZ,                      -- #239
+    consent_version TEXT
+);
+CREATE TABLE sessions (
+    id_hash      TEXT PRIMARY KEY,                    -- SHA-256 of the cookie's value
+    user_id      TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at   TIMESTAMPTZ NOT NULL                 -- 30 days after it was made
+);
+CREATE INDEX ON sessions (user_id);
+CREATE TABLE login_links (
+    code_hash  TEXT PRIMARY KEY,
+    kind       TEXT NOT NULL CHECK (kind IN ('invite', 'reset')),
+    user_id    TEXT REFERENCES users (id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at    TIMESTAMPTZ,
+    CHECK ((kind = 'reset') = (user_id IS NOT NULL))
+);
+```
+
+- `sessions` and `login_links` hold hashes, never the session id or the code itself.
+- A reset link names a user. An invite link names none.
+- Deleting a user deletes their sessions and reset links.
+- Notes, documents, facts and logs have **no foreign key** to `users`: tests and evals use made-up users.
+- `email` and `password_hash` may be empty. #238 adds `is_demo` and `is_template` to `users`: only those may have no email and no password.
+- The service's user may read and change all three. The read-only user cannot reach them.
 
 ## Vectors
 
@@ -229,7 +269,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 | Role | Where it comes from | What it can do | Used by |
 | --- | --- | --- | --- |
 | `injury` | `POSTGRES_USER` in `docker-compose.yml`, a superuser | Everything. Owns the tables. | `setup_db` and the benchmark's role setup (`ADMIN_DATABASE_URL`). Also the AI service, until `ADMIN_DATABASE_URL` is set. |
-| `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the six tables; use their sequences. Nothing else. | The AI service for every read and write. |
+| `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the nine tables; use their sequences. Nothing else. | The AI service for every read and write. |
 | `injury_reader` | `READER_DATABASE_URL`, made by `setup_db` | Log in, and `SELECT` on the `journal` view. Nothing else. | The agent's SQL tool (`askDatabase`). |
 | `redesign_eval` | Made by `app/redesign/compare.py`, `NOLOGIN` | Reads one temporary copy of one user's rows. | The re-architecture benchmark, for the model's untrusted SQL. |
 
@@ -243,7 +283,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 **`injury_writer` in detail** (built in `setup_writer`, `app/ask_notes/setup_db.py`)
 
 - Two connection URLs. `ADMIN_DATABASE_URL` is the database owner (`injury`): only `setup_db` and the benchmark's role setup use it (`connect(admin=True)`). `DATABASE_URL` is the writer: the service uses it for everything else.
-- Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts` and `write_requests` (the `WRITER_TABLES` list), and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
+- Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions` and `login_links` (the `WRITER_TABLES` list), and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
 - It has no right on `schema_migrations`.
 - `setup_db` then checks what the role can really do, through role membership or `PUBLIC` too, and stops with an error if it owns a table, can truncate, can create a schema or an object anywhere, or belongs to any other role. A role it can `SET ROLE` to counts, even with `INHERIT FALSE`, because it lends that role's rights (owning a table, making roles).
 - It cannot be the admin, the reader or a superuser, and `DATABASE_URL` must name the same database as `ADMIN_DATABASE_URL`.
@@ -262,7 +302,7 @@ the migration may differ in detail, and its pull request lists each difference.
 | Table | Holds | Owner column | Issue |
 | --- | --- | --- | --- |
 | `schema_migrations` | Applied migrations | none | #218, built |
-| `users`, `sessions`, `login_links` | Accounts | `users.id`, `user_id` | #219 |
+| `users`, `sessions`, `login_links` | Accounts | `users.id`, `user_id` | #219, built |
 | `proposals` | Saves waiting for Confirm | `user_id` | #221 |
 | `audit_log` | Who did what | `user_id`, may be null | #221 |
 | `jobs` | PDF jobs | `user_id` | #222 |
@@ -276,38 +316,6 @@ the migration may differ in detail, and its pull request lists each difference.
 
 - Deleting an account removes every row with its `user_id`. A test finds every table with that column.
 - Notes, documents, facts and logs have **no foreign key** to `users`: tests and evals use made-up users.
-
-### Accounts
-
-```sql
-CREATE TABLE users (
-    id              TEXT PRIMARY KEY,                 -- random
-    email           TEXT UNIQUE CHECK (email = lower(email)),
-    password_hash   TEXT,                             -- Argon2id
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    consent_at      TIMESTAMPTZ,                      -- #239
-    consent_version TEXT
-);
-CREATE TABLE sessions (
-    id_hash      TEXT PRIMARY KEY,                    -- SHA-256 of the cookie's value
-    user_id      TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    last_used_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at   TIMESTAMPTZ NOT NULL                 -- 30 days after it was made
-);
-CREATE INDEX ON sessions (user_id);
-CREATE TABLE login_links (
-    code_hash  TEXT PRIMARY KEY,
-    kind       TEXT NOT NULL CHECK (kind IN ('invite', 'reset')),
-    user_id    TEXT REFERENCES users (id) ON DELETE CASCADE,
-    expires_at TIMESTAMPTZ NOT NULL,
-    used_at    TIMESTAMPTZ,
-    CHECK ((kind = 'reset') = (user_id IS NOT NULL))
-);
-ALTER TABLE notes ALTER COLUMN user_id DROP DEFAULT;
-```
-
-#238 adds `is_demo` and `is_template` to `users`: only those may have no email and no password.
 
 ### Proposals and the audit log
 

@@ -88,6 +88,25 @@ def test_the_writer_can_change_documents_and_their_chunks(two_users: str) -> Non
 
 
 @needs_db
+def test_the_writer_can_change_the_account_tables(two_users: str) -> None:
+    user = f"test-{uuid.uuid4()}"
+    with connect() as conn:  # DATABASE_URL, now the writer
+        conn.execute("INSERT INTO users (id) VALUES (%s)", (user,))
+        conn.execute("INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (%s, %s, now())", (user, user))
+        conn.execute(
+            "INSERT INTO login_links (code_hash, kind, user_id, expires_at) VALUES (%s, 'reset', %s, now())", (user, user)
+        )
+        conn.execute("UPDATE users SET consent_at = now() WHERE id = %s", (user,))
+        conn.execute("UPDATE sessions SET last_used_at = now() WHERE user_id = %s", (user,))
+        conn.execute("UPDATE login_links SET used_at = now() WHERE user_id = %s", (user,))
+        assert conn.execute("SELECT count(*) FROM sessions WHERE user_id = %s", (user,)).fetchone() == (1,)
+        conn.execute("DELETE FROM login_links WHERE user_id = %s", (user,))
+        conn.execute("DELETE FROM sessions WHERE user_id = %s", (user,))
+        conn.execute("DELETE FROM users WHERE id = %s", (user,))
+        conn.rollback()
+
+
+@needs_db
 @pytest.mark.parametrize("statement", [
     "DROP TABLE notes",
     "DROP TABLE documents",
