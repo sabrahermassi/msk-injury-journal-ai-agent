@@ -276,6 +276,15 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
     assert made["git_commit"] == "abc123" and made["model_digests"]["judge"] == "sha" and made["model_digests"]["llm"] == "sha"
     assert list(made["rerankers"].values()) == ["version not recorded"]
 
+    assert result["questions"] == "golden.json"
+
+    run.main(["--limit", "2", "--questions", "eval/redesign/documents/golden-2.json"])
+    [second] = list(tmp_path.glob("pdf-golden-2-*.json"))  # its own file, so the two sets are never mixed
+    result = json.loads(second.read_text(encoding="utf-8"))
+    assert result["questions"] == "golden-2.json" and [r["id"] for r in result["rows"]] == ["q41", "q42"]
+    assert "eval/redesign/documents/golden-2.json" in result["made_with"]["question_files"]
+    assert "eval/redesign/documents/golden.json" not in result["made_with"]["question_files"]
+
     deleted.clear()
 
     def explode(question: run.Question, *args: object) -> run.Row:

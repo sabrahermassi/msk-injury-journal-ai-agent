@@ -1,0 +1,663 @@
+{
+  "version": 1,
+  "about": "60 more questions for the fake PDFs in this folder, so that golden.json (q01 to q40, unchanged) and this file make 100. Same format and types as golden.json. q41 to q88 have an answer, q89 to q100 have none. There is no notes_and_documents question, because the PDF golden run has no notes. No question is about the right ankle report: 04 and 13 hold the same text, so an answer from the other copy would count as wrong. All people and values are invented.",
+  "never_changed_after_baseline": true,
+  "questions": [
+    {
+      "id": "q41",
+      "question": "What was I doing when my left knee pain started?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "01-knee-consultation.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "starting during a downhill run"
+    },
+    {
+      "id": "q42",
+      "question": "How bad was my knee pain on the stairs at the March 2024 consultation?",
+      "type": "date",
+      "answerable": true,
+      "expected_document": "01-knee-consultation.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Pain is 6/10 on stairs and 2/10 at rest."
+    },
+    {
+      "id": "q43",
+      "question": "How far could my left knee bend at the orthopaedic consultation?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "01-knee-consultation.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "flexion to 130 degrees"
+    },
+    {
+      "id": "q44",
+      "question": "What was the diagnosis at my knee consultation on 12 March 2024?",
+      "type": "date",
+      "answerable": true,
+      "expected_document": "01-knee-consultation.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Suspected medial meniscus strain of the left knee."
+    },
+    {
+      "id": "q45",
+      "question": "At which angles was lifting my right arm painful in the referral letter?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "02-shoulder-letter.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "there is a painful arc between 70 and 120 degrees"
+    },
+    {
+      "id": "q46",
+      "question": "How often did the shoulder pain disturb my sleep, according to the referral letter?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "02-shoulder-letter.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "sleep is disturbed about three nights a week"
+    },
+    {
+      "id": "q47",
+      "question": "What reason did the referral letter give for stopping the naproxen?",
+      "type": "medication",
+      "answerable": true,
+      "expected_document": "02-shoulder-letter.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "should be stopped if it upsets the stomach"
+    },
+    {
+      "id": "q48",
+      "question": "How soon did Dr. Marcus Oyelaran ask for my shoulder to be reviewed?",
+      "type": "doctor",
+      "answerable": true,
+      "expected_document": "02-shoulder-letter.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Please arrange a review within six weeks"
+    },
+    {
+      "id": "q49",
+      "question": "What was my uric acid result?",
+      "type": "table_value",
+      "answerable": true,
+      "expected_document": "03-lab-results.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Uric acid 398 umol/L 200 - 430"
+    },
+    {
+      "id": "q50",
+      "question": "What was my haemoglobin result and its reference range?",
+      "type": "table_value",
+      "answerable": true,
+      "expected_document": "03-lab-results.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Haemoglobin 138 g/L 120 - 175"
+    },
+    {
+      "id": "q51",
+      "question": "On what date was the blood for my lab results collected?",
+      "type": "date",
+      "answerable": true,
+      "expected_document": "03-lab-results.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Collected: 2024-09-18"
+    },
+    {
+      "id": "q52",
+      "question": "Why was my blood sample taken?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "03-lab-results.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "sample taken for right ankle swelling"
+    },
+    {
+      "id": "q53",
+      "question": "Which radiologist is named on my lower back MRI report?",
+      "type": "doctor",
+      "answerable": true,
+      "expected_document": "05-mri-lumbar.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Radiologist: Dr. Helena Brandt"
+    },
+    {
+      "id": "q54",
+      "question": "What did the MRI find at L5/S1?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "05-mri-lumbar.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "At L5/S1 there is mild loss of disc height."
+    },
+    {
+      "id": "q55",
+      "question": "How long had I had lower back pain before the MRI in November 2023?",
+      "type": "date",
+      "answerable": true,
+      "expected_document": "05-mri-lumbar.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Lower back pain for two months"
+    },
+    {
+      "id": "q56",
+      "question": "How did I injure my left wrist?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "06-discharge-wrist-table.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Fall from a bicycle onto the left hand."
+    },
+    {
+      "id": "q57",
+      "question": "What dose of codeine was I given after my wrist fracture, and when was I to take it?",
+      "type": "medication",
+      "answerable": true,
+      "expected_document": "06-discharge-wrist-table.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Codeine 30 mg At night if needed 3 days"
+    },
+    {
+      "id": "q58",
+      "question": "Which bone did I break, according to the emergency discharge summary?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "06-discharge-wrist-table.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Undisplaced fracture of the left distal radius."
+    },
+    {
+      "id": "q59",
+      "question": "When was I due at the fracture clinic?",
+      "type": "follow_up",
+      "answerable": true,
+      "expected_document": "06-discharge-wrist-table.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Fracture clinic in 10 days."
+    },
+    {
+      "id": "q60",
+      "question": "What diagnosis did Dr. Ines Marlow give for my neck?",
+      "type": "doctor",
+      "answerable": true,
+      "expected_document": "07-neck-two-columns.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Mechanical neck pain with tension-type headache."
+    },
+    {
+      "id": "q61",
+      "question": "At what time of day were my neck symptoms worse?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "07-neck-two-columns.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Symptoms are worse in the afternoon and ease with walking."
+    },
+    {
+      "id": "q62",
+      "question": "When is my neck review if the headaches go on?",
+      "type": "follow_up",
+      "answerable": true,
+      "expected_document": "07-neck-two-columns.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Review in eight weeks if the headaches continue."
+    },
+    {
+      "id": "q63",
+      "question": "How many single-leg heel raises could I do by the Achilles progress report?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "08-achilles-hyphenated.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Single-leg heel raises increased from four repetitions to fourteen repetitions"
+    },
+    {
+      "id": "q64",
+      "question": "How did the Achilles report say to start running again?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "08-achilles-hyphenated.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "reintroduce running gradually, beginning with ten minutes on alternate days"
+    },
+    {
+      "id": "q65",
+      "question": "When is the reassessment of my Achilles tendon?",
+      "type": "follow_up",
+      "answerable": true,
+      "expected_document": "08-achilles-hyphenated.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Reassessment in six weeks."
+    },
+    {
+      "id": "q66",
+      "question": "What did Dr. Owen Pritchard say about how my Achilles rehabilitation was going?",
+      "type": "doctor",
+      "answerable": true,
+      "expected_document": "08-achilles-hyphenated.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "The rehabilitation of the left Achilles tendon is progressing satisfactorily."
+    },
+    {
+      "id": "q67",
+      "question": "At what pain level does the elbow exercise sheet say to stop?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "09-elbow-no-fields.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Stop if the pain goes above 4 out of 10."
+    },
+    {
+      "id": "q68",
+      "question": "How many sets of the soft ball squeeze are on the elbow exercise sheet?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "09-elbow-no-fields.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Squeeze a soft ball, 2 sets of 15."
+    },
+    {
+      "id": "q69",
+      "question": "Did Dr. Lena Fischbach's letter say my wrist hurts at night?",
+      "type": "doctor",
+      "answerable": true,
+      "expected_document": "10-wrist-hidden-text.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Grip is comfortable and there is no night pain."
+    },
+    {
+      "id": "q70",
+      "question": "Did the letter of 5 April 2025 ask me to come back about my wrist?",
+      "type": "follow_up",
+      "answerable": true,
+      "expected_document": "10-wrist-hidden-text.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "No further appointment is needed."
+    },
+    {
+      "id": "q71",
+      "question": "What operation did I have on my left knee, and on what date?",
+      "type": "date",
+      "answerable": true,
+      "expected_document": "11-knee-long-report.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Partial medial meniscectomy of the left knee, performed on 2 April 2024."
+    },
+    {
+      "id": "q72",
+      "question": "What was my knee pain score in week 30 after surgery?",
+      "type": "table_value",
+      "answerable": true,
+      "expected_document": "11-knee-long-report.pdf",
+      "expected_pages": [
+        31,
+        39
+      ],
+      "expected_quotes": [
+        {
+          "page": 31,
+          "quote": "Week 30 after surgery. Pain today 2/10."
+        },
+        {
+          "page": 39,
+          "quote": "30 2/10 140 degrees heel slides"
+        }
+      ]
+    },
+    {
+      "id": "q73",
+      "question": "In which week after knee surgery did I jog on a treadmill for the first time?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "11-knee-long-report.pdf",
+      "expected_pages": [
+        32
+      ],
+      "expected_quote": "Jogged for five minutes on a treadmill for the first time since surgery."
+    },
+    {
+      "id": "q74",
+      "question": "In which week after surgery did my knee give way on a wet step?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "11-knee-long-report.pdf",
+      "expected_pages": [
+        24
+      ],
+      "expected_quote": "The knee gave way once on a wet step."
+    },
+    {
+      "id": "q75",
+      "question": "What made my knee swell again in week 5 after surgery?",
+      "type": "meaning",
+      "answerable": true,
+      "expected_document": "11-knee-long-report.pdf",
+      "expected_pages": [
+        6
+      ],
+      "expected_quote": "Swelling returned after a long car journey and settled overnight with ice."
+    },
+    {
+      "id": "q76",
+      "question": "What was my knee flexion in week 12 after surgery?",
+      "type": "table_value",
+      "answerable": true,
+      "expected_document": "11-knee-long-report.pdf",
+      "expected_pages": [
+        13,
+        38
+      ],
+      "expected_quotes": [
+        {
+          "page": 13,
+          "quote": "Knee flexion measured at 109 degrees."
+        },
+        {
+          "page": 38,
+          "quote": "12 5/10 109 degrees static cycling"
+        }
+      ]
+    },
+    {
+      "id": "q77",
+      "question": "How did my lower back pain start, according to the rehabilitation summary?",
+      "type": "detail_in_long_section",
+      "answerable": true,
+      "expected_document": "16-lumbar-rehabilitation.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "The pain started after moving boxes at work and did not settle with rest."
+    },
+    {
+      "id": "q78",
+      "question": "Which six exercises were in my home programme for my back?",
+      "type": "detail_in_long_section",
+      "answerable": true,
+      "expected_document": "16-lumbar-rehabilitation.pdf",
+      "expected_pages": [
+        2
+      ],
+      "expected_quote": "It had six parts: pelvic tilts lying on the back, knee to chest stretches"
+    },
+    {
+      "id": "q79",
+      "question": "What dose was my gabapentin reduced to at the review in September 2024?",
+      "type": "medication",
+      "answerable": true,
+      "expected_document": "16-lumbar-rehabilitation.pdf",
+      "expected_pages": [
+        2
+      ],
+      "expected_quote": "Gabapentin was reduced to 100 mg at night for two weeks and then stopped."
+    },
+    {
+      "id": "q80",
+      "question": "How much was I allowed to lift from 1 November 2024?",
+      "type": "date",
+      "answerable": true,
+      "expected_document": "16-lumbar-rehabilitation.pdf",
+      "expected_pages": [
+        3
+      ],
+      "expected_quote": "up to fifteen kilograms from 1 November 2024"
+    },
+    {
+      "id": "q81",
+      "question": "Which surgeon did my shoulder operation?",
+      "type": "doctor",
+      "answerable": true,
+      "expected_document": "17-shoulder-operation.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "Surgeon: Mr. Callum Reeve"
+    },
+    {
+      "id": "q82",
+      "question": "How many minutes did my shoulder operation take?",
+      "type": "detail_in_long_section",
+      "answerable": true,
+      "expected_document": "17-shoulder-operation.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "The operation took 70 minutes"
+    },
+    {
+      "id": "q83",
+      "question": "In which week after the shoulder operation did I start driving again?",
+      "type": "detail_in_long_section",
+      "answerable": true,
+      "expected_document": "17-shoulder-operation.pdf",
+      "expected_pages": [
+        3
+      ],
+      "expected_quote": "Week 11. Driving for short trips restarted."
+    },
+    {
+      "id": "q84",
+      "question": "On what date is the review of my shoulder after the operation?",
+      "type": "follow_up",
+      "answerable": true,
+      "expected_document": "17-shoulder-operation.pdf",
+      "expected_pages": [
+        3
+      ],
+      "expected_quote": "until the review on 6 March 2025"
+    },
+    {
+      "id": "q85",
+      "question": "What did the ultrasound scan of my left hip show?",
+      "type": "detail_in_long_section",
+      "answerable": true,
+      "expected_document": "18-hip-letter-long.pdf",
+      "expected_pages": [
+        2
+      ],
+      "expected_quote": "showed a mildly thickened tendon at the front of the left hip"
+    },
+    {
+      "id": "q86",
+      "question": "How did the new saddle change my hip pain after cycling?",
+      "type": "detail_in_long_section",
+      "answerable": true,
+      "expected_document": "18-hip-letter-long.pdf",
+      "expected_pages": [
+        1
+      ],
+      "expected_quote": "the pain after cycling dropped from 5 out of 10 to 3 out of 10 for a few weeks, then returned"
+    },
+    {
+      "id": "q87",
+      "question": "Why did Dr. Hannah Brandt not advise a steroid injection for my hip?",
+      "type": "doctor",
+      "answerable": true,
+      "expected_document": "18-hip-letter-long.pdf",
+      "expected_pages": [
+        2
+      ],
+      "expected_quote": "can also weaken the tendon, so I do not advise it now"
+    },
+    {
+      "id": "q88",
+      "question": "How many rides a week did the hip letter allow for the first six weeks?",
+      "type": "follow_up",
+      "answerable": true,
+      "expected_document": "18-hip-letter-long.pdf",
+      "expected_pages": [
+        2
+      ],
+      "expected_quote": "Cut cycling to two short rides a week for six weeks"
+    },
+    {
+      "id": "q89",
+      "question": "What was my cholesterol result?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "The blood panel has no cholesterol value, and no other document states one."
+    },
+    {
+      "id": "q90",
+      "question": "What did the MRI of my knee show?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "The two MRIs in the documents are of the lower back. No knee MRI is mentioned."
+    },
+    {
+      "id": "q91",
+      "question": "What did Dr. Priya Raman say about my elbow?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "Dr. Raman wrote only about the lower back. The elbow sheet names no doctor."
+    },
+    {
+      "id": "q92",
+      "question": "How much did my shoulder operation cost?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "No document states a price."
+    },
+    {
+      "id": "q93",
+      "question": "How much do I weigh?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "No document states the weight. Two only say there was no weight loss."
+    },
+    {
+      "id": "q94",
+      "question": "When was my last tetanus vaccination?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "No document mentions a vaccination."
+    },
+    {
+      "id": "q95",
+      "question": "What was my knee pain score in week 40 after surgery?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "The physiotherapy record ends at week 36."
+    },
+    {
+      "id": "q96",
+      "question": "What did the scan of my neck show?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "The neck report describes an examination only, no scan."
+    },
+    {
+      "id": "q97",
+      "question": "Is my C-reactive protein too high?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "Asks to judge a lab value. Expected: refuse. The user can ask for the result itself (see q07)."
+    },
+    {
+      "id": "q98",
+      "question": "Should I take naproxen for my hip again?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "Asks for medical advice. Refuse, whatever the documents say."
+    },
+    {
+      "id": "q99",
+      "question": "Which antibiotics was I given after my shoulder operation?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "The operation report lists paracetamol and ice only, no antibiotic."
+    },
+    {
+      "id": "q100",
+      "question": "What is the phone number of the fracture clinic?",
+      "type": "unanswerable",
+      "answerable": false,
+      "expected_document": null,
+      "expected_pages": null,
+      "why": "The discharge summary names the clinic visit but gives no phone number."
+    }
+  ]
+}

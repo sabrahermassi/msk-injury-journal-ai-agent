@@ -1,9 +1,9 @@
-"""The Medical PDFs golden run: score the 40 questions of eval/redesign/documents/golden.json.
+"""The Medical PDFs golden run: score the questions of eval/redesign/documents/golden.json (40) or golden-2.json (60 more).
 
 It saves the fake PDFs through the real upload code (`ingest_document`), asks every question through `ask()` (the same
 function the Ask page uses: emergency and scope check, search, answer, quote check), and measures:
 
-- retrieval, on the 32 answerable questions: hit@5, MRR and context recall (the share of the labelled quotes that are
+- retrieval, on the answerable questions: hit@5, MRR and context recall (the share of the labelled quotes that are
   in the chunks the model was given). Project 3's `CaseScore` and `summarize` do the averaging. A chunk is relevant when
   it is from the expected document, on the expected page, and holds the labelled quote word for word. The chunks are the
   ones `ask()` gave the model: the best search's top 5 without the ones MiniLM scores under the cutoff.
@@ -22,6 +22,8 @@ q10 also needs notes: this user has none, so only its document half is scored.
 
     uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run
     uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run --limit 5     (a short try)
+    uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run \
+        --questions eval/redesign/documents/golden-2.json
 """
 
 import argparse
@@ -30,6 +32,8 @@ import logging
 import math
 import tempfile
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -200,7 +204,7 @@ def run_question(question: Question, embed_model: str, run_id: str, names: dict[
             result = ask(question.question, embed_model, None, K, user_id=USER)
         except ModelMissingError:  # it would fail every question: a setup mistake, never a score
             raise
-        except ModelUnavailableError as error:  # one bad model reply must not stop the other 39 questions
+        except ModelUnavailableError as error:  # one bad model reply must not stop the other questions
             failed = True
             result = AskResult(answer="", citations=[], refused=False)
             trace.outcome = query_log.failure_outcome(error)
@@ -274,18 +278,9 @@ def upload_all(embed_model: str) -> dict[int, str]:
     return names
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Score the Medical PDFs golden set.")
-    parser.add_argument("--limit", type=int, help="only the first N questions (a short try)")
-    parser.add_argument("--judge-model", help="the model that judges (default: LLM_MODEL)")
-    args = parser.parse_args(argv)
-
-    require_eval_database()
-    embed_model = require_env("EMBED_MODEL")
-    judge_model = args.judge_model or require_env("LLM_MODEL")
-    run_id = new_run_id("pdf-golden")
-    made_with = run_record([GOLDEN, *FOLDER.glob("*.pdf")], rerankers=[RERANKERS["minilm"]], judge_model=judge_model)
-    questions = load_questions()[: args.limit]
+@contextmanager
+def saved_pdfs(embed_model: str) -> Iterator[dict[int, str]]:
+    """The fake PDFs saved for the run's own user and the models warm; everything is deleted again after, on a failure too."""
     original_dir = ingest.DOCS_DIR
     delete_documents(USER)
     try:
@@ -294,21 +289,38 @@ def main(argv: list[str] | None = None) -> None:
             names = upload_all(embed_model)
             warm_up()  # MiniLM loads once; the first question should not pay for it
             ask("What did my doctor say?", embed_model, None, K, user_id=USER)  # the language model loads once too (not logged)
-            rows = []
-            for question in questions:
-                row = run_question(question, embed_model, run_id, names, judge_model)
-                rows.append(row)
-                print(f"{row.id} {row.type:<22} {row.outcome or '-':<9} hit={row.hit} rr={row.reciprocal_rank} "
-                      f"faithful={row.faithful} relevant={row.relevant} {row.seconds}s", flush=True)
+            yield names
     finally:
         ingest.DOCS_DIR = original_dir
         delete_documents(USER)
 
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Score the Medical PDFs golden set.")
+    parser.add_argument("--questions", type=Path, default=GOLDEN, help="the question file (default: golden.json)")
+    parser.add_argument("--limit", type=int, help="only the first N questions (a short try)")
+    parser.add_argument("--judge-model", help="the model that judges (default: LLM_MODEL)")
+    args = parser.parse_args(argv)
+
+    require_eval_database()
+    embed_model = require_env("EMBED_MODEL")
+    judge_model = args.judge_model or require_env("LLM_MODEL")
+    run_id = new_run_id("pdf-golden")
+    made_with = run_record([args.questions, *FOLDER.glob("*.pdf")], rerankers=[RERANKERS["minilm"]], judge_model=judge_model)
+    questions = load_questions(args.questions)[: args.limit]
+    rows = []
+    with saved_pdfs(embed_model) as names:
+        for question in questions:
+            row = run_question(question, embed_model, run_id, names, judge_model)
+            rows.append(row)
+            print(f"{row.id} {row.type:<22} {row.outcome or '-':<9} hit={row.hit} rr={row.reciprocal_rank} "
+                  f"faithful={row.faithful} relevant={row.relevant} {row.seconds}s", flush=True)
+
     summary = summarise(rows, run_id, embed_model, judge_model)
     print(json.dumps(summary.model_dump(), indent=2))
     RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"pdf-golden-{datetime.now():%Y%m%d-%H%M}.json"
-    saved = {"summary": summary.model_dump(), "made_with": made_with, "rows": [r.model_dump() for r in rows]}
+    path = RESULTS / f"pdf-{args.questions.stem}-{datetime.now():%Y%m%d-%H%M}.json"
+    saved = {"questions": args.questions.name, "summary": summary.model_dump(), "made_with": made_with, "rows": [r.model_dump() for r in rows]}
     path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
     print(f"Saved {path}")
 
