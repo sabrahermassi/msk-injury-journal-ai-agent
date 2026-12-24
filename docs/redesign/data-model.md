@@ -407,8 +407,10 @@ arguments. Traces and the query log are deleted after 30 days, except eval rows.
 | `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; read `schema_migrations` | #218 to #236 |
 | `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | #220 |
 | `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add. Reports: all. Query log and steps: also read, for the alerts, and delete old rows. `backup_runs`: read, for the late-backup alert | #222, #225, #229, #230, #234, #236 |
-| `injury_backup` | `BACKUP_DATABASE_URL` | Read every table. Write backup records only | #236 |
+| `injury_backup` | `BACKUP_DATABASE_URL` | Read every table and every sequence, run `set_config`. Write backup records only | #236 |
 
+- A right on a table does not cover its id sequence. A user that adds rows also needs `USAGE` on that table's sequence.
+- The backup rights were tried on an empty Postgres 17 with all these tables: `pg_dump` as `injury_backup`, then a restore, both worked. Without the sequences or `set_config`, `pg_dump` stops.
 - The `journal` view becomes `WHERE user_id = current_setting('app.user_id', true)`: with no user set it shows nothing.
 - `EXECUTE` on `set_config` is taken from `PUBLIC`, so the model's SQL cannot change that setting. Only the admin and `injury_backup` have it: `pg_dump` calls it when it connects. The check in `setup_db` (#220) allows those two and no one else.
 
