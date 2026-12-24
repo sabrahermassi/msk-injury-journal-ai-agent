@@ -78,13 +78,15 @@ tmux new -s test
 uv run --env-file .env.eval python -m app.agent.server_check
 ```
 
+Run one test at a time: two on the same database delete each other's PDFs.
+
 ## What the test does
 
 - Saves the made-up notes, then reads every fake PDF and times each one. Three are refused on purpose.
 - Asks 100 simple questions, one at a time, through the same code the web page uses.
 - Samples the machine's memory once a second, lists the loaded models, and times database connections.
 - **Passes when at least 95 of the 100 finish within 15 seconds.** An error, a run out of time or an answer that failed its checks does not count, however fast.
-- **Also fails** when a good PDF could not be read, or when the crisis guard gave no answer in 5 s even once. Without these, a server too slow for them could pass.
+- **Also fails** when a good PDF could not be read, or when the crisis guard gave no answer even once. The test waits for it as long as the app does, 5 s; it does not time the call itself. Without these, a server too slow for them could pass.
 - Deletes the PDFs, and writes `eval/redesign/results/server-check-<time>.json`: ids and numbers only.
 
 The last lines look like this (the numbers are yours):

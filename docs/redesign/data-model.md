@@ -436,7 +436,9 @@ days. Only the admin reads them. A backup holds them until it is deleted, after 
 
 ### Moving the owner's data from `demo`
 
-1. The owner backs up the database.
+1. The owner stops the app, so nothing new is written, and backs up the database.
 2. Runs the migrations, makes an invite, accepts it: the owner now has a user id.
 3. Runs the move command (#220): every table with a `user_id` goes from `demo` to that id, in one transaction. It prints counts only.
 4. PDF files are named by their hash, so no file moves.
+5. Before writing anything new, the owner logs in and checks that the notes, documents and facts are there, and that the counts match.
+6. If they are not: restore the backup and start the old version again. Nothing is lost, because nothing was written since the backup.

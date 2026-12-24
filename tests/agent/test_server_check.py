@@ -9,6 +9,7 @@ import psycopg
 import pytest
 
 from app.agent import server_check
+from app.ask_notes.evaluation.pdf_golden_run import FOLDER
 from app.agent.golden_run import SIMPLE_TYPES, GoldenCase, Row
 from app.ask_notes import guard
 
@@ -21,7 +22,7 @@ def row(total_ms: int | None = 1000, stop_reason: str = "answered", error: str |
                input_tokens=1, output_tokens=1, outcome="answered", request_id="r", error=error, answer="", run_ms=run_ms)
 
 
-GOOD_READS = [server_check.PdfRead(name="a.pdf", pages=4, seconds=8.0),
+GOOD_READS = [*(server_check.PdfRead(name=name, pages=4, seconds=8.0) for name in sorted(server_check.GOOD_PDFS)),
               *(server_check.PdfRead(name=name, pages=None, seconds=0.5, refused=code)
                 for name, code in sorted(server_check.EXPECTED_REFUSALS))]
 
@@ -60,6 +61,16 @@ def test_fast_answers_do_not_pass_when_a_good_pdf_was_not_read() -> None:
     slow_read = server_check.PdfRead(name="b.pdf", pages=None, seconds=120, refused="model_down")
     assert server_check.summarize(rows, [*GOOD_READS, slow_read])["passed"] is False
     assert server_check.summarize(rows, [])["passed"] is False
+
+
+def test_a_missing_good_pdf_fails() -> None:
+    reads = [read for read in GOOD_READS if read.name != "03-lab-results.pdf"]
+    assert server_check.summarize([row()] * 100, reads)["passed"] is False
+
+
+def test_every_fake_pdf_is_named_as_good_or_refused() -> None:
+    refused = {name for name, _ in server_check.EXPECTED_REFUSALS}
+    assert {path.name for path in FOLDER.glob("*.pdf")} == server_check.GOOD_PDFS | refused
 
 
 def test_fast_answers_do_not_pass_when_the_guard_did_not_answer() -> None:

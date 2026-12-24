@@ -58,6 +58,12 @@ BROKEN_RUNS = ("error", "time_budget", "max_steps", "empty_reply", "failed_check
 # A scan, a locked file and one over the page limit. Any other refusal means the server could not read a good PDF.
 EXPECTED_REFUSALS = {("12-scanned.pdf", "no_text"), ("14-password-protected.pdf", "unreadable"),
                      ("15-over-page-limit.pdf", "too_many_pages")}
+# Named here, so a good PDF missing from the folder fails the test.
+GOOD_PDFS = frozenset(f"{stem}.pdf" for stem in (
+    "01-knee-consultation", "02-shoulder-letter", "03-lab-results", "04-physio-ankle-caps", "05-mri-lumbar",
+    "06-discharge-wrist-table", "07-neck-two-columns", "08-achilles-hyphenated", "09-elbow-no-fields",
+    "10-wrist-hidden-text", "11-knee-long-report", "13-partly-scanned", "16-lumbar-rehabilitation",
+    "17-shoulder-operation", "18-hip-letter-long"))
 USERS_AT_ONCE = 11  # 10 users and the worker
 CONNECTIONS_EACH = 20
 MEMORY_FILE = Path("/proc/meminfo")
@@ -249,7 +255,8 @@ def counted_guard_failures() -> Iterator[list[int]]:
 
 
 def pdfs_as_expected(reads: list[PdfRead]) -> bool:
-    return bool(reads) and {(read.name, read.refused) for read in reads if read.refused} == EXPECTED_REFUSALS
+    refused = {(read.name, read.refused) for read in reads if read.refused}
+    return refused == EXPECTED_REFUSALS and {read.name for read in reads if not read.refused} == GOOD_PDFS
 
 
 def answer_times(rows: list[Row]) -> dict[str, int | None]:

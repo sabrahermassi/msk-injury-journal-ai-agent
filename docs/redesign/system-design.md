@@ -568,7 +568,7 @@ small query and close:
 
 - Upload keeps the cheap checks, saves a job as `uploading`, writes the file, sets the job to `waiting`, and answers `202`.
 - The worker takes the oldest `waiting` job (`FOR UPDATE SKIP LOCKED`), with a 2-minute lease renewed every 30 seconds.
-- Each take raises a **fencing token**. The final save first locks the job row (`SELECT ... FOR UPDATE`) and compares the token, then saves, all in one transaction. A slow old worker finds another token and rolls back.
+- Each take raises a **fencing token**. The final save first locks the job row (`SELECT ... FOR UPDATE`) and checks three things: the token is its own, the job is still `running`, and the lease has not ended. Then it saves, all in one transaction. A slow old worker fails a check and rolls back, also after the job became `dead`.
 - Document, chunks, active generation and `done` are one transaction.
 - `model_down`, `fields_failed`, `save_failed` and a stopped worker are tried again: 4 tries, waits of 30 s, 2 min and 10 min, each ±20%.
 - After the 4th: `dead`, kept 30 days, restartable by an owner command. Every other refusal is `failed` at once.
