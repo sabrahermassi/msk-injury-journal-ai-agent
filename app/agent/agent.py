@@ -1033,10 +1033,14 @@ def main() -> None:
     parser.add_argument("--user", metavar="EMAIL", help="the email of your account")
     parser.add_argument("question")
     args = parser.parse_args()
-    user_id = terminal_user(args.user, "--user")
     started = time.monotonic()
-    if emergency_level(args.question) == "medical":  # the warning first, then the normal answer
+    level = emergency_level(args.question)
+    if level == "crisis":
+        print(CRISIS)
+        return
+    if level == "medical":  # the warning first, then the normal answer
         print(f"Warning: {MEDICAL}")
+    user_id = terminal_user(args.user, "--user")  # after the emergency check: a wrong user or no database must not hide it
     try:
         result = run_agent(args.question, default_registry(user_id))
     except Exception as error:

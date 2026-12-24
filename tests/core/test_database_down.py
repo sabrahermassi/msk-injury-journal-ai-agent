@@ -16,6 +16,7 @@ from ollama import Message  # noqa: TID251 - the type of a message
 from app.agent import agent, chat, database, hybrid
 from app.agent import router as agent_router
 from app.agent.agent import run_agent
+from app.ask_notes.input_check import CRISIS, MEDICAL
 from app.agent.database import UnsafeQueryError, run_query
 from app.agent.hybrid import Decision, run_hybrid
 from app.agent.tools import SearchNotesArgs, Tool, ToolRegistry
@@ -39,7 +40,7 @@ def no_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(name, f"postgresql://someone:secret@127.0.0.1:{port}/injury_test")
 
 
-def failing(error: Exception) -> Callable[..., Any]:
+def failing(error: BaseException) -> Callable[..., Any]:
     def fail(*args: Any, **kwargs: Any) -> Any:
         raise error
 
@@ -219,3 +220,17 @@ def test_the_one_question_command_does_not_hide_a_slow_query(monkeypatch: pytest
     monkeypatch.setattr(agent, "run_agent", failing(SLOW[0]))
     with pytest.raises(psycopg.errors.QueryCanceled):
         agent.main()
+
+
+@pytest.mark.parametrize("reason", [DATABASE_DOWN, "No account has the email in --user."])
+def test_the_one_question_command_shows_an_emergency_before_it_looks_up_the_user(
+    reason: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(agent, "terminal_user", failing(SystemExit(reason)))
+    monkeypatch.setattr("sys.argv", ["agent", "--user", "me@example.com", "I want to kill myself"])
+    agent.main()
+    assert capsys.readouterr().out == f"{CRISIS}\n"
+    monkeypatch.setattr("sys.argv", ["agent", "--user", "me@example.com", "I have chest pain right now"])
+    with pytest.raises(SystemExit, match=reason.split("?")[0]):
+        agent.main()
+    assert MEDICAL in capsys.readouterr().out
