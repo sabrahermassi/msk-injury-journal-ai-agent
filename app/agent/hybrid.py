@@ -389,7 +389,8 @@ def run_hybrid(
             if is_database_down(error) or isinstance(error, ModelMissingError):
                 raise
             logger.warning("direct %s failed (%s), sending to the agent", name, type(error).__name__)
-            fallback = agent(question, registry, on_event=on_event, tool_timeout=tool_timeout, **agent_options)
+            fallback = agent(question, registry, on_event=on_event, tool_timeout=tool_timeout, notes_failed=True,
+                             **agent_options)
             return HybridResult(fallback, decision, route_seconds, [f"{name} failed, sent to the agent"])
         step = ToolStep(tool=name, arguments=arguments, result=text, status="ran",
                         seconds=round(time.monotonic() - tool_started, 3))

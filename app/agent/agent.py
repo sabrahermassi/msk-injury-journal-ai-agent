@@ -327,6 +327,8 @@ REPAIR = (
     "Your answer failed these checks:\n{problems}\n"
     "Write the answer again and fix only these. Use only numbers from the tool results and messages above."
 )
+NOTES_TOOLS = ("searchNotes", "askNotes", "askDatabase")
+NOTES_UNSEARCHED = "I couldn't search your notes just now, so I can't answer. Try again in a moment."
 FAILED_CHECK = (
     "I couldn't give an answer that passed my checks, so I won't guess. "
     "Try asking again, or more specifically."
@@ -413,6 +415,8 @@ class PausedRun:
     ran: str = ""  # results of the tools that ran before the pause, so a note can still use them
     history: str = ""  # the memory the run started with: numbers from it are not made up
     medical: bool = False  # the run started under a medical warning: the reply ("Today") keeps it
+    notes_failed: bool = False  # a notes tool failed before the pause
+    notes_ran: bool = False  # a notes tool succeeded before the pause
 
 
 # The model copies ids such as "(note 7422, dated 2026-04-06)" into its answer, and the user never needs them.
@@ -488,6 +492,16 @@ def notes_refusal(steps: list[ToolStep], draft: str, remembered: str) -> str | N
     if not refused or others or (words and words <= content_stems(remembered)):
         return None
     return refused[-1].result.removeprefix(NOT_ANSWERED)
+
+
+def notes_unsearched(steps: list[ToolStep], draft: str, remembered: str, failed: bool, ran: bool) -> bool:
+    """A notes tool was tried and none succeeded: only an answer from the chat's memory can stand.
+    failed and ran: the same two facts from before this part of the run (the router's try, or before a pause)."""
+    tried = [s.status for s in steps if s.tool in NOTES_TOOLS]
+    if ran or "ran" in tried or not (failed or tried):
+        return False
+    words = content_stems(draft)
+    return not (words and words <= content_stems(remembered))
 
 
 @dataclass
@@ -730,6 +744,7 @@ def run_agent(
     history: Sequence[Mapping[str, Any]] = (),
     on_event: EventFn | None = None,
     resume: PausedRun | None = None,
+    notes_failed: bool = False,
     stream: StreamChatFn | None = None,
 ) -> AgentResult:
     """history: earlier messages of this conversation (memory), placed between the rules
@@ -766,6 +781,8 @@ def run_agent(
         said, asked = question, 0
         remembered = "\n".join(str(m.get("content") or "") for m in history)
     result = AgentResult(answer=GAVE_UP, stop_reason="max_steps", model_calls=0, messages=messages)
+    notes_failed = notes_failed or (resume is not None and resume.notes_failed)
+    notes_ran = resume is not None and resume.notes_ran
     earlier: dict[str, str] = {}  # call key -> result, to catch repeated calls
     emit = on_event or (lambda event: None)
     drafted = False  # text of the current model call was sent to the page, not yet checked
@@ -813,6 +830,12 @@ def run_agent(
         chosen = (step.arguments.get("min_severity") for step in result.steps
                   if step.tool == "searchNotes" and step.status == "ran")
         return " ".join(str(value) for value in chosen if str(value).isdigit())
+
+    def pause(by_code: bool = False) -> PausedRun:
+        tried = [s.status for s in result.steps if s.tool in NOTES_TOOLS]
+        return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), history=remembered,
+                         medical=under_warning, notes_failed=notes_failed or any(status != "ran" for status in tried),
+                         notes_ran=notes_ran or "ran" in tried)
 
     def add_step(step: ToolStep) -> None:
         result.steps.append(step)
@@ -916,6 +939,12 @@ def run_agent(
             continue
         if not calls:  # no tool asked: the model is done, if its answer passes the checks
             draft = reply.content or ""
+            # reads_notes: code still runs askNotes below, one more try
+            if not reads_notes and notes_unsearched(result.steps, draft, remembered, notes_failed, notes_ran):
+                clear_draft()
+                result.answer = NOTES_UNSEARCHED
+                result.stop_reason = "answered"
+                return result
             refusal = notes_refusal(result.steps, draft, remembered)
             if refusal is not None:  # askNotes refused and nothing else answered: the refusal is the answer, never the draft
                 clear_draft()
@@ -990,8 +1019,7 @@ def run_agent(
                 if under_warning and undoes_warning(clarifying):  # shown under the warning too
                     add_step(ToolStep(name, arguments, KEEPS_WARNING, "error", 0.0))
                     continue
-                result.paused = PausedRun(said, list(result.messages), asked + 1, ran=ran_so_far(),
-                                          history=remembered, medical=under_warning)
+                result.paused = pause()
                 result.answer = shown(clarifying)
                 result.stop_reason = "needs_clarification"
                 return result
@@ -1008,8 +1036,7 @@ def run_agent(
                 if writes and not said_it(arguments, f"{said}\n{ran_so_far()}"):  # asked to save, never said what
                     add_step(ToolStep(name, arguments, NOT_SAID.format(name=name), "error", 0.0))
                     if call is calls[-1] and asked < MAX_CLARIFICATIONS:  # every call has its result: ask now
-                        result.paused = PausedRun(said, list(result.messages), asked + 1, by_code=True,
-                                                  ran=ran_so_far(), history=remembered, medical=under_warning)
+                        result.paused = pause(by_code=True)
                         result.answer = WHAT_TO_SAVE.get(name, "What exactly should I save?")
                         result.stop_reason = "needs_clarification"
                         return result
