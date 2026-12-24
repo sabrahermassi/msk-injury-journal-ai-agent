@@ -1549,8 +1549,21 @@ def test_the_draft_of_a_failed_search_is_cleared_from_the_page() -> None:
 def test_a_search_that_failed_before_a_clarifying_question_is_not_forgotten() -> None:
     registry = broken_notes_registry()
     registry.register(TOOLS.get("askUser"))
-    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("askUser", question="Which knee?"),
-                      text("Your knee is fine."), text("Your knee is fine."))
-    first = run_agent("How is my knee?", registry, chat=model)
+    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("askUser", question="Which one?"),
+                      text("It was fine."))
+    # a question the code does not run askNotes for by itself: only the remembered failure can stop the draft
+    first = run_agent("Was it bad?", registry, chat=model)
     assert first.paused is not None and first.paused.notes_failed and not first.paused.notes_ran
-    assert run_agent("The left one", registry, chat=model, resume=first.paused).answer == NOTES_UNSEARCHED
+    result = run_agent("The left one", registry, chat=model, resume=first.paused)
+    assert result.answer == NOTES_UNSEARCHED and len(result.steps) == 0
+
+
+def test_a_search_that_worked_before_a_clarifying_question_still_counts() -> None:
+    registry = broken_notes_registry(working="searchNotes")
+    registry.register(TOOLS.get("askUser"))
+    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("askUser", question="Which one?"),
+                      tool_call("askDatabase", sql="SELECT count(*) FROM journal"), text("It was a pinch."))
+    first = run_agent("Was it bad?", registry, chat=model)
+    assert first.paused is not None and first.paused.notes_ran
+    result = run_agent("The left one", registry, chat=model, resume=first.paused)
+    assert result.answer == "It was a pinch."
