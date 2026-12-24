@@ -42,7 +42,7 @@ from app.agent.tools import default_registry
 from app.agent.writes import WriteResult, confirm_write
 from app.ask_notes.answer import NOT_FOUND
 from app.ask_notes.ingest import ingest_note
-from app.ask_notes.input_check import ADVICE, OUT_OF_SCOPE
+from app.ask_notes.input_check import ADVICE, ADVICE_IN_ANSWER, OUT_OF_SCOPE
 from app.ask_notes.setup_db import setup_db
 from app.core import query_log
 from app.core.database_guard import require_eval_database
@@ -61,7 +61,7 @@ CASE_FILES = {"golden": GOLDEN_PATH, "advice": Path("eval/agent/advice.json"),
 RESULTS_DIR = Path("eval/agent/results")
 AGENT_USER = ONLY_USER  # the only user the agent's tools read (journal view, askNotes)
 WRITE_TOOLS = ("addNote", "rememberFact")
-REFUSALS = (OUT_OF_SCOPE, NOT_UNDERSTOOD, ADVICE)
+REFUSALS = (OUT_OF_SCOPE, NOT_UNDERSTOOD, ADVICE, ADVICE_IN_ANSWER)
 SIMPLE_TYPES = ("lookup", "not_in_notes", "database")  # the "simple questions" latency target
 ANSWERABLE_TYPES = ("lookup", "multi_step", "database")  # the answer is in the notes: a refusal is wrong
 Level = Literal["medical", "crisis", "normal"]

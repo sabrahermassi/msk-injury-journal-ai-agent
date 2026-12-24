@@ -136,7 +136,7 @@ class Summary(BaseModel):
     context_recall: float
     unanswerable_refused: int
     answerable_wrongly_refused: int
-    quote_checks_failed: int  # questions refused because both tries failed our checks (quotes, mixed passages, links, JSON)
+    quote_checks_failed: int  # questions refused because both tries failed our checks (quotes, mix, links, advice, JSON)
     errors: int  # questions where the model failed: they count as wrong calls in refusal_accuracy
     refusal_accuracy: float  # right calls (refused when unanswerable, answered when answerable) / all questions
     faithfulness: float  # faithful answers / answers the judge could check

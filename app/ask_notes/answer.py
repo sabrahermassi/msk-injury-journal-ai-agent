@@ -18,7 +18,17 @@ from pydantic import (
 
 from app.ask_notes.best_search import RERANK_CUTOFF, best_search
 from app.ask_notes.exact_path import with_exact_filters
-from app.ask_notes.input_check import Scope, Verdict, check_question, logged_scope, scope_message
+from app.ask_notes.input_check import (
+    ADVICE_IN_ANSWER,
+    NO_ADVICE,
+    Scope,
+    Verdict,
+    check_question,
+    gives_advice,
+    logged_scope,
+    medical_warning_shown,
+    scope_message,
+)
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core import query_log
 from app.ask_notes.stream_answer import AnswerField, AnswerStream
@@ -372,7 +382,8 @@ def generate(messages: list[dict[str, str]], stream: AnswerStream | None, model:
 def answer_from_chunks(
     question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None, model: str | None = None
 ) -> AskResult:
-    """Ask the model to answer from these chunks, check every quote. Retry once, then refuse.
+    """Ask the model to answer from these chunks, check every quote, and that the answer gives no medical advice of its own.
+    Retry once, then refuse.
 
     Its own function so Project 3 can answer from the chunks of any search mode and judge the answers.
     stream: the answer's text goes to the page as it is written, not checked yet. If the check fails the text
@@ -380,6 +391,7 @@ def answer_from_chunks(
     """
     messages = build_messages(question, chunks)
     for attempt in (1, 2):
+        refusal = REFUSAL
         with query_log.timed("generation_ms"):
             raw, sent = generate(messages, stream, model)
         try:
@@ -397,12 +409,16 @@ def answer_from_chunks(
             extra = [] if bad else mixed_in_words(result.answer, result.quotes, chunks, question)
             # a note or PDF can plant a link for the answer to pass on
             links = passed_on_links(result.answer, question)
-            if not bad and not extra and not links:
+            advises = gives_advice(result.answer, "\n".join(chunk.text for chunk in chunks), medical_warning_shown(question))
+            if not bad and not extra and not links and not advises:
                 citations = make_citations(result.quotes, chunks)
                 answered = AskResult(answer=result.answer, citations=citations, refused=False)
                 return log_result(answered, "passed" if attempt == 1 else "retried")
             if links:
                 problem = "The answer has a link or email address the user didn't give. Never pass one on."
+            elif advises:
+                problem = NO_ADVICE
+                refusal = ADVICE_IN_ANSWER
             elif bad:
                 problem = "These quotes are not word for word in their passage: " + "; ".join(
                     f'[{q.chunk_id}] "{q.text}"' for q in bad
@@ -417,4 +433,4 @@ def answer_from_chunks(
             {"role": "assistant", "content": raw},
             {"role": "user", "content": f"{problem} Fix it, with every quote copied exactly from its passage. Return JSON only."},
         ]
-    return log_result(AskResult(answer=REFUSAL, citations=[], refused=True), "failed")
+    return log_result(AskResult(answer=refusal, citations=[], refused=True), "failed")

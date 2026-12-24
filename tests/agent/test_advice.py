@@ -1,5 +1,7 @@
-"""A question that asks for advice is refused by code on every way in, with no language model and no tool."""
+"""A question that asks for advice is refused by code on every way in, with no language model and no tool. An answer that
+gives advice anyway is stopped on every way out."""
 
+import json
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
@@ -11,8 +13,10 @@ from app.agent.agent import AgentResult, code_reply, run_agent, run_with_timeout
 from app.agent.conversations import Conversation
 from app.agent.memory import Memory
 from app.agent.tools import default_registry
+from app.ask_notes import answer as ask_notes
 from app.ask_notes import input_check
-from app.ask_notes.input_check import ADVICE, MEDICAL
+from app.ask_notes.input_check import ADVICE, ADVICE_IN_ANSWER, MEDICAL, NO_ADVICE
+from app.ask_notes.retrieve import RetrievedChunk
 from app.core import llm, query_log
 from tests.agent.test_mcp_server import fake_source, text_of, with_client
 
@@ -138,3 +142,97 @@ def test_ask_notes_does_not_refuse_a_follow_up_either(monkeypatch: pytest.Monkey
 
 def test_the_refusal_names_the_emergency_numbers() -> None:
     assert "112" in ADVICE and "911" in ADVICE
+
+
+# ---------- the answer itself: no advice, on every path ----------
+
+ADVISES = "You should rest your knee."
+REPORTS = "Your physio told you to rest your knee."
+PLAIN_QUESTION = "What did the physio say about my knee?"
+
+
+def ask_notes_that_advises(monkeypatch: pytest.MonkeyPatch, *answers: str) -> list[str]:
+    """The real askNotes with a fake search and a fake model that writes these answers."""
+    note = "My physio told me to rest the knee."
+    found = [RetrievedChunk(chunk_id=1, note_id=10, position=0, start=0, end=len(note), text=note, score=0.9, body_part="knee",
+                            severity=2, note_date=None)]
+    queue = list(answers)
+
+    def write(*args: Any, **kwargs: Any) -> str:
+        return json.dumps({"answer": queue.pop(0), "quotes": [{"chunkId": 1, "text": note}]})
+
+    monkeypatch.setenv("EMBED_MODEL", "embed")
+    monkeypatch.setattr(ask_notes, "scoped_chunks", lambda *args, **kwargs: ("in_scope", found))
+    monkeypatch.setattr(ask_notes, "chat", write)
+    monkeypatch.setattr(ask_notes, "chat_stream", lambda *args, **kwargs: iter([write()]))
+    return queue
+
+
+def fake_model(*replies: Message) -> tuple[Any, list[str]]:
+    queue, seen = list(replies), list[str]()
+
+    def chat(messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str, Any]] | None) -> Message:
+        seen.append(str(messages[-1]["content"]))
+        return queue.pop(0)
+
+    return chat, seen
+
+
+def said(text: str) -> Message:
+    return Message(role="assistant", content=text)
+
+
+def called(name: str, **arguments: Any) -> Message:
+    return Message(role="assistant", content="", tool_calls=[
+        Message.ToolCall(function=Message.ToolCall.Function(name=name, arguments=arguments))])
+
+
+def test_advice_from_ask_notes_stops_the_agent_the_direct_route_and_mcp(monkeypatch: pytest.MonkeyPatch) -> None:
+    registry = default_registry("test-user")
+
+    ask_notes_that_advises(monkeypatch, ADVISES, ADVISES)
+    chat_fn, _ = fake_model(called("askNotes", question=PLAIN_QUESTION), said("It told you to rest."))
+    assert run_agent(PLAIN_QUESTION, registry, chat=chat_fn).answer == ADVICE_IN_ANSWER
+
+    ask_notes_that_advises(monkeypatch, ADVISES, ADVISES)
+    monkeypatch.setattr(hybrid.Router, "decide", lambda self, question: hybrid.Decision("askNotes", "sure"))
+    events: list[dict[str, Any]] = []
+    routed = hybrid.run_hybrid(PLAIN_QUESTION, object.__new__(hybrid.Router), registry, on_event=events.append)
+    assert routed.direct and routed.result.answer == ADVICE_IN_ANSWER
+    assert "reset" in [event["type"] for event in events]  # the streamed text is cleared
+
+    ask_notes_that_advises(monkeypatch, ADVISES, ADVISES)
+    monkeypatch.setattr(mcp_server, "emergency_level", lambda text: None)
+    result = with_client(mcp_server.exposed_registry(registry), lambda client: client.call_tool("askNotes", {"question": PLAIN_QUESTION}))
+    assert ADVICE_IN_ANSWER in text_of(result) and ADVISES not in text_of(result)
+
+
+def test_the_agents_own_answer_is_written_once_more() -> None:
+    chat_fn, seen = fake_model(called("calculator", expression="1 + 1"), said(ADVISES), said(REPORTS))
+    result = run_agent("Tell me about 1 + 1", default_registry("test-user"), chat=chat_fn)
+    assert (result.answer, result.stop_reason) == (REPORTS, "answered") and NO_ADVICE in seen[-1]
+
+
+def test_advice_twice_from_the_agent_ends_with_the_message_and_is_logged_as_refused() -> None:
+    chat_fn, seen = fake_model(called("calculator", expression="1 + 1"), said(ADVISES), said(ADVISES))
+    with query_log.tracing("agent", user_id="test-user") as trace:
+        result = run_agent("Tell me about 1 + 1", default_registry("test-user"), chat=chat_fn)
+        router.log_outcome(trace, result)
+    assert (result.answer, result.stop_reason, len(seen)) == (ADVICE_IN_ANSWER, "answered", 3)
+    assert (trace.scope, trace.outcome) == (None, "refused")
+
+
+def test_a_clarifying_question_with_advice_is_never_asked() -> None:
+    advises = called("askUser", question="You should rest it. Which knee is it?")
+    chat_fn, seen = fake_model(advises, called("askUser", question="Which knee is it?"))
+    result = run_agent("Tell me about it", default_registry("test-user"), chat=chat_fn)
+    assert (result.answer, result.stop_reason) == ("Which knee is it?", "needs_clarification") and seen[-1] == NO_ADVICE
+
+    chat_fn, _ = fake_model(advises, advises)
+    result = run_agent("Tell me about it", default_registry("test-user"), chat=chat_fn)
+    assert result.answer == ADVICE_IN_ANSWER and result.paused is None
+
+
+def test_get_help_passes_under_a_medical_warning() -> None:
+    chat_fn, _ = fake_model(said("You should call 112 now."))
+    assert run_agent("Chest pain right now, what is this?", default_registry("test-user"), chat=chat_fn).answer == "You should call 112 now."

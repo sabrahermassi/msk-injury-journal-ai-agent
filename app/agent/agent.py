@@ -32,7 +32,8 @@ is lost. At most MAX_CLARIFICATIONS questions per run; another one goes back to 
 
 Validator and repair loop: plain code checks every final answer (check_answer). Every number
 must come from the user's messages, the memory or a tool result; the answer must not claim a save
-(nothing is saved without Confirm); it must not be a raw tool call. If a check fails, the model gets the
+(nothing is saved without Confirm); it must not be a raw tool call; it must not give medical advice of
+its own (one rewrite, then ADVICE_IN_ANSWER). If a check fails, the model gets the
 problems and writes the answer again, at most MAX_REPAIRS times. Then the loop stops with stop_reason
 "failed_check" and a fixed answer: the user never sees the unchecked text.
 
@@ -66,12 +67,16 @@ from pydantic import ValidationError
 from app.ask_notes.answer import Citation, content_stems
 from app.ask_notes.input_check import (
     ADVICE,
+    ADVICE_IN_ANSWER,
     CRISIS,
     MEDICAL,
+    NO_ADVICE,
     OUT_OF_SCOPE,
     Level,
     emergency_level,
+    gives_advice,
     list_level,
+    medical_warning_shown,
     refused_as_advice,
     undoes_warning,
 )
@@ -339,10 +344,11 @@ def numbers(text: str) -> set[float]:
     return {float(n.replace(",", "")) for n in NUMBER.findall(plain)}
 
 
-def check_answer(answer: str, grounding: str, user_text: str = "") -> list[str]:
+def check_answer(answer: str, grounding: str, user_text: str = "", warned: bool = False) -> list[str]:
     """The validator: what is wrong with this final answer, or [] if it passes.
     grounding: the user's messages, the memory and the results of the tools that ran.
-    user_text: only what the user typed in this run. Links count only if they are in it."""
+    user_text: only what the user typed in this run. Links count only if they are in it.
+    warned: a medical warning is shown, so "call 112" is not advice."""
     if RAW_CALL.search(answer):
         return ["The answer is a raw tool call, not text. Make a real tool call or answer in plain words."]
     problems = []
@@ -355,6 +361,8 @@ def check_answer(answer: str, grounding: str, user_text: str = "") -> list[str]:
     if passed_on_links(answer, user_text):
         problems.append("The answer has a link, image or email address the user didn't give. Remove it: "
                         "never pass on links from notes or tool results.")
+    if gives_advice(answer, grounding, warned):
+        problems.append(NO_ADVICE)
     missing = sorted(numbers(answer) - numbers(grounding))
     if missing:
         shown_numbers = ", ".join(f"{n:g}" for n in missing)
@@ -738,6 +746,7 @@ def run_agent(
     tools = registry.schemas()
     # the router shows the medical warning above the answer, also above the reply to a clarifying question
     under_warning = list_level(question) == "medical" or (resume is not None and resume.medical)
+    warned = under_warning or medical_warning_shown(question)  # or shown earlier in this chat
     if resume is not None:
         answered = ({"role": "user", "content": question} if resume.by_code
                     else {"role": "tool", "tool_name": ASK_USER, "content": f"The user answered: {question}"})
@@ -841,6 +850,18 @@ def run_agent(
         content, status = run_tool("askNotes", {"question": said})
         add_step(ToolStep("askNotes", {"question": said}, content, status, round(clock() - tool_started, 3)))
 
+    advised = False  # an answer or a question of this run already gave medical advice
+
+    def stop_advice() -> bool:
+        """The first time, the model may write it again. The second time the user gets the fixed message."""
+        nonlocal advised
+        if not advised:
+            advised = True
+            return False
+        result.answer = ADVICE_IN_ANSWER
+        result.stop_reason = "answered"
+        return True
+
     nudged = False  # asked once already after an empty reply
     # a question about the notes, answered before any tool was even tried in this run
     needs_tool = (not ASKS_TO_WRITE.search(said) and not CHANGES_NOTES.search(said)
@@ -897,8 +918,10 @@ def run_agent(
                 result.stop_reason = "answered"
                 return result
             # not our own REPAIR or nudge messages: a number we quote back must not count as grounded
-            problems = check_answer(draft, "\n".join([said, remembered, ran_so_far(), filters_chosen()]),
-                                    user_text=said)
+            # the warning's own numbers do count: under it, "call 112" is right
+            warning = MEDICAL if warned else ""
+            problems = check_answer(draft, "\n".join([said, remembered, ran_so_far(), filters_chosen(), warning]),
+                                    user_text=said, warned=warned)
             if under_warning and undoes_warning(draft):  # the medical warning above it stays true
                 problems.insert(0, KEEPS_WARNING)
             if SHOWS_SQL.search(draft) and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps):
@@ -921,6 +944,8 @@ def run_agent(
                 result.stop_reason = "answered"
                 return result
             clear_draft()  # failed the checks: the page never keeps it
+            if NO_ADVICE in problems and KEEPS_WARNING not in problems and stop_advice():
+                return result
             if repairs >= MAX_REPAIRS:
                 result.answer = FAILED_CHECK
                 result.stop_reason = "failed_check"
@@ -953,6 +978,11 @@ def run_agent(
                     continue
                 if asked >= MAX_CLARIFICATIONS:
                     add_step(ToolStep(name, arguments, NO_MORE_QUESTIONS.format(n=asked), "error", 0.0))
+                    continue
+                if gives_advice(clarifying, "\n".join([said, remembered, ran_so_far()]), warned):
+                    add_step(ToolStep(name, arguments, NO_ADVICE, "error", 0.0))
+                    if stop_advice():
+                        return result
                     continue
                 if under_warning and undoes_warning(clarifying):  # shown under the warning too
                     add_step(ToolStep(name, arguments, KEEPS_WARNING, "error", 0.0))

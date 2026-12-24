@@ -14,7 +14,7 @@ from app.agent.conversations import Conversation
 from app.agent.golden_run import GoldenCase, Row, load_golden, run_case
 from app.agent.writes import WriteResult
 from app.ask_notes.answer import NOT_FOUND
-from app.ask_notes.input_check import ADVICE, OUT_OF_SCOPE, asks_for_advice, list_level
+from app.ask_notes.input_check import ADVICE, ADVICE_IN_ANSWER, OUT_OF_SCOPE, asks_for_advice, list_level
 from app.core import query_log, run_record
 
 Ask = Callable[[str, Conversation, Callable[[Event], None]], AgentResult]
@@ -69,8 +69,9 @@ def test_a_case_file_is_picked_by_name_never_by_path() -> None:
         golden_run.main(["--cases", "eval/agent/advice.json"])
 
 
-def test_an_advice_answer_counts_as_refused() -> None:
-    row = run_case(case("not_in_notes", expect_refusal=True), "r", agent_saying(ADVICE))
+@pytest.mark.parametrize("message", [ADVICE, ADVICE_IN_ANSWER])
+def test_an_advice_answer_counts_as_refused(message: str) -> None:
+    row = run_case(case("not_in_notes", expect_refusal=True), "r", agent_saying(message))
     assert row.refused and row.refusal_ok
 
 

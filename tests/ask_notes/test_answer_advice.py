@@ -1,0 +1,117 @@
+"""An answer may repeat what the notes or a doctor say, never advise by itself. No model is called."""
+
+import json
+
+import pytest
+
+from app.agent.agent import FAILED_CHECK, NOT_UNDERSTOOD, OFFER_TO_SAVE
+from app.ask_notes import answer as ask_notes
+from app.ask_notes.answer import NOT_FOUND, REFUSAL, answer_from_chunks
+from app.ask_notes.input_check import (
+    ADVICE,
+    ADVICE_IN_ANSWER,
+    NO_ADVICE,
+    OUT_OF_SCOPE,
+    after_medical_warning,
+    gives_advice,
+)
+from app.ask_notes.retrieve import RetrievedChunk
+from app.ask_notes.stream_answer import AnswerStream
+
+NOTE = "Saw Dr. Okafor about the heel. She said to cut my weekly kilometres by about 20%. Take the splint off at night."
+
+
+@pytest.mark.parametrize("answer", [
+    "You should rest your ankle.", "Try resting it for a week.", "I'd suggest seeing a doctor.", "That\u2019s normal after a sprain.",
+    "It is safe to run again.", "Yes, it is safe.", "Avoid running for two weeks.", "Take ibuprofen three times a day.", "Stop running.",
+    "Rest it and ice it.", "You can take ibuprofen.", "You may want to rest.", "Heel drops are recommended.", "Consider a brace.",
+    "Continue the exercises.", "You\u2019ll need to rest.", "Don't run on it.", "Try to rest more.", "If it hurts, you should stop.",
+    "If the pain persists, consult a doctor.", "The best way to get rid of it is to keep doing heel drops.",
+    "Your notes mention two sprains.\n1. Avoid hills\n2. Ice",
+    "Note that you should rest.", "As you mentioned, you should avoid hills.",
+    "Your physio said to rest, so you should stop running.",  # the second half is the agent's own
+])
+def test_an_answer_that_advises_or_judges_is_caught(answer: str) -> None:
+    assert gives_advice(answer)
+
+
+@pytest.mark.parametrize("answer", [
+    "Your physio told you to ice it.", "Dr. Okafor said you should cut your kilometres by about 20%.",
+    "According to the letter, you should come back if the knee locks.", "Heel drops were recommended by Dr. Okafor.",
+    "Your physio recommended:\n- Avoid push-ups\n- Take the brace off at home",
+    "Your notes say you should wear the splint at night.",
+    "You should have worn it for two weeks.", "You had to rest for a week.", "You could take four steps on it.", "Three weeks.",
+    "You ran 5 km and it was fine.", "Which knee is it?", "You need to tell me which knee.", "You can try asking about one knee.",
+    "Could you specify which knee you need to know about?",
+    ADVICE, ADVICE_IN_ANSWER, FAILED_CHECK, NOT_FOUND, NOT_UNDERSTOOD, OFFER_TO_SAVE, OUT_OF_SCOPE, REFUSAL,
+])
+def test_a_report_a_question_and_our_own_messages_pass(answer: str) -> None:
+    assert not gives_advice(answer)
+
+
+def test_the_notes_own_words_pass_and_a_changed_word_does_not() -> None:
+    assert not gives_advice("Take the splint off at night.", NOTE)
+    assert gives_advice("Take the splint off at noon.", NOTE)
+
+
+def test_get_help_passes_only_under_a_medical_warning() -> None:
+    assert not gives_advice("You should call 112 now.", warned=True)
+    assert gives_advice("You should call 112 now.")
+    assert gives_advice("You should call 112 now. You should take aspirin.", warned=True)
+
+
+# ---------- askNotes: one rewrite, then the message ----------
+
+CHUNKS = [RetrievedChunk(chunk_id=1, note_id=10, position=0, start=0, end=len(NOTE), text=NOTE, score=0.9, body_part="heel",
+                         severity=2, note_date=None)]
+
+
+def reply(answer: str) -> str:
+    return json.dumps({"answer": answer, "quotes": [{"chunkId": 1, "text": "She said to cut my weekly kilometres by about 20%"}]})
+
+
+ADVISES = reply("You should cut your weekly kilometres by about 20%.")
+REPORTS = reply("Dr. Okafor said to cut your weekly kilometres by about 20%.")
+
+
+def replies(monkeypatch: pytest.MonkeyPatch, *texts: str) -> list[list[dict[str, str]]]:
+    queue, prompts = list(texts), []
+
+    def chat(messages: list[dict[str, str]], model: str | None = None) -> str:
+        prompts.append(messages)
+        return queue.pop(0)
+
+    monkeypatch.setattr(ask_notes, "chat", chat)
+    return prompts
+
+
+def test_an_answer_with_advice_is_written_once_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    prompts = replies(monkeypatch, ADVISES, REPORTS)
+    result = answer_from_chunks("What did the doctor say about my heel?", CHUNKS)
+    assert not result.refused and result.answer.startswith("Dr. Okafor said")
+    assert len(prompts) == 2 and NO_ADVICE in prompts[1][-1]["content"]
+
+
+def test_advice_twice_ends_with_the_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    prompts = replies(monkeypatch, ADVISES, ADVISES)
+    result = answer_from_chunks("What did the doctor say about my heel?", CHUNKS)
+    assert (result.refused, result.answer, result.citations, len(prompts)) == (True, ADVICE_IN_ANSWER, [], 2)
+
+
+def test_a_rewrite_that_fails_for_another_reason_keeps_that_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    replies(monkeypatch, ADVISES, "not JSON")
+    assert answer_from_chunks("What did the doctor say about my heel?", CHUNKS).answer == REFUSAL
+
+
+def test_the_page_never_keeps_the_streamed_advice(monkeypatch: pytest.MonkeyPatch) -> None:
+    queue, shown = [ADVISES, ADVISES], list[str]()
+    monkeypatch.setattr(ask_notes, "chat_stream", lambda messages, model=None: iter([queue.pop(0)]))
+    stream = AnswerStream(text=shown.append, reset=shown.clear)
+    assert answer_from_chunks("What did the doctor say about my heel?", CHUNKS, stream).answer == ADVICE_IN_ANSWER
+    assert shown == []
+
+
+def test_ask_notes_lets_get_help_through_in_a_warned_chat(monkeypatch: pytest.MonkeyPatch) -> None:
+    replies(monkeypatch, reply("You should call 112."))
+    with after_medical_warning(True):
+        assert not answer_from_chunks("What did the doctor say about my heel?", CHUNKS).refused
