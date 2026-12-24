@@ -334,7 +334,7 @@ CREATE TABLE jobs (
     document_id   BIGINT REFERENCES documents (id) ON DELETE CASCADE,
     chunk_count   INTEGER,
     blank_pages   INTEGER[],
-    hidden_text   BOOLEAN NOT NULL DEFAULT false,     -- #280: warn, do not refuse
+    hidden_pages  INTEGER[],                          -- #280: warn, do not refuse
     tries         SMALLINT NOT NULL DEFAULT 0 CHECK (tries BETWEEN 0 AND 4),
     next_try_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     lease_until   TIMESTAMPTZ,

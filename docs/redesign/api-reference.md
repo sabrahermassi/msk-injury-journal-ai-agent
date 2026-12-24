@@ -442,7 +442,7 @@ Error events in the answer stream have the same three fields.
 ### PDF jobs (#222, #224)
 
 - `POST /api/documents`: `202` `{job_id}`. A file saved before still answers `200` as today; one with an unfinished job answers `202` with that job's id. Cheap refusals (`415`, `413`, `422` `empty`) as today; `409` `library_full`; `429`.
-- `GET /api/documents/jobs`: `200` `{jobs: [{id, title, state, code, document_id, chunks, blank_pages, hidden_text, tries, created_at}]}`. `hidden_text` true: the page says "This PDF has hidden text" (#280). This user's unfinished jobs, those of the last 24 hours, and dead ones (30 days).
+- `GET /api/documents/jobs`: `200` `{jobs: [{id, title, state, code, document_id, chunks, blank_pages, hidden_pages, tries, created_at}]}`. `hidden_pages` not empty: the page says "This PDF has hidden text on page N." (#280). This user's unfinished jobs, those of the last 24 hours, and dead ones (30 days).
 - **The page asks every 2 seconds** while a job is unfinished, and again after a reload. It shows Waiting, Waiting to try again, Reading, Saved, or Not saved with the reason.
 
 ### A changed PDF file (#280)
@@ -464,10 +464,10 @@ A switched-off route answers `503` with a fixed code and a message the page show
 
 | Off | Code | Refused |
 | --- | --- | --- |
-| Answers | `answers_off` | Questions and "Show treatments and effects". A crisis or medical warning is still sent |
-| Saves | `saves_off` | Every route that adds or changes a note or fact. A proposal stays. Deletes stay on |
+| Answers | `answers_off` | Questions and "Show treatments and effects". A crisis or medical warning is still sent, and no model writes an answer |
+| Saves | `saves_off` | Adding or editing a note or its fields, a PDF's fields, and confirming a save. A waiting save is kept. Cancel, confirming a database question and deletes still work |
 | Uploads | `uploads_off` | PDF upload |
-| Demo | `demo_off` | Starting a demo |
+| Demo (#238) | `demo_off` | Starting a demo: "The demo is closed for now." |
 
 ### Health (#234)
 

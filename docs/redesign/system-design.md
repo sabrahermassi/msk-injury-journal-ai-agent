@@ -630,23 +630,27 @@ flowchart TB
 
 ### Off switches (#278)
 
-Four settings, all on by default: answers, saves, uploads, demo. A restart applies them.
+Three settings, all on by default: answers, saves, uploads. A restart applies them. #238 adds one for the demo: off
+means the public link shows "The demo is closed for now."
 
-- Python refuses, not only the page ([routes](api-reference.md#planned-for-project-42)).
-- **Always on:** log in, reading notes, download my data, delete my account, and the emergency check. A crisis message still gets its warning with answers off.
+- Python refuses, not only the page ([routes](api-reference.md#planned-for-project-42)), and the message says what still works.
+- **Always on:** log in, reading and deleting, download my data, delete my account, and the emergency check.
+- Answers off: a crisis or medical message still gets its warning, and no model writes an answer.
+- Saves off: cancel still works, so does confirming a database question, and a waiting save is kept.
 - Uploads off: the worker takes no new job, and waiting jobs stay.
-- Saves off: a waiting proposal is kept.
 
 ### Reports of a wrong answer (#245)
 
 "Report this answer" shows the exact question and answer first. The user can remove parts, and nothing is sent
 without "Send". The report is the only kept copy of an answer: no log or trace holds one. It is deleted after 30 days
-or with the account, and only the owner reads it, with a command. The button needs the owner's OK (#245).
+or with the account, and only the owner reads it, with a command. It comes before the first invite (#245). After launch, the owner
+turns useful reports into test questions with made-up words (#282). Claude gets only the text the owner gives it.
 
 ### Checks on PDFs (#280)
 
 - **A changed file:** opening or reading a saved PDF compares it with its saved hash. A changed one is refused, an audit row records the document's id, and the owner gets an alert (#230). Uploading the same PDF again writes the file again.
-- **Hidden text:** the upload looks for invisible characters, and for white or tiny text. The page says "This PDF has hidden text". Nothing is removed, and the upload is not refused.
+- **Hidden text:** the upload looks for invisible characters, text under 3 points, and white text with no dark shape
+  behind it. The page says "This PDF has hidden text on page N." Nothing is removed, and the upload is not refused.
 
 ### Alerts (#230)
 
@@ -697,7 +701,7 @@ Search and storage do not break: 10 times the data is still small for pgvector.
 
 Approved on 2026-12-24, with the rest of this design:
 
-1. **The worker reads untrusted PDFs and can reach the internet** for alerts (#238). The PDF child process gets no network.
+1. **The worker reads untrusted PDFs and can reach the internet** for alerts (#238). The PDF child process gets no network. #238 tries this first; if it needs root or extra rights, it asks the owner.
 2. **Demo visitors share the one line with real users**, first come, first served (#235). Lower the demo's limits if real users wait.
 3. **The crisis guard has a limit per user** (#235). Someone over it is checked by the phrase lists only, which miss some wordings. Without a limit, one person can weaken the check for everyone.
 4. **The router is on for the live app** (`AGENT_ROUTER=hybrid`), because the targets were measured with it.

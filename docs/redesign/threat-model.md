@@ -229,7 +229,7 @@ true until the named issue is built.
 | Someone changes a saved PDF on the disk | The hash is checked on every open and read; refused, audit row, alert | #280, #230 |
 | Hidden text in a PDF | The upload says so. It is still treated as data, as today | #280 |
 | Guessing across many accounts goes unnoticed | An alert on failed log ins, all accounts together | #230 |
-| Something goes wrong and the only choice is to close the site | Off switches for answers, saves, uploads and demo; the emergency check stays on | #278 |
+| Something goes wrong and the only choice is to close the site | Off switches for answers, saves, uploads and the demo; the emergency check stays on | #278, #238 |
 | A long prompt pushes out the rules or the question | Database rows and older messages are shortened first | #229 |
 | Nobody knows what is in the image or which model runs | The image scan lists the packages; a file lists each model with its fingerprint and licence | #238 |
 | Backup stolen | Encrypted with a public key; the private key never on the server | #236 |
