@@ -2,7 +2,8 @@
 
 It loads the made-up notes and fake PDFs, times each PDF read, asks 100 simple questions one at a time through
 the same code the web page uses, and reports memory, answer times and database connections. It passes when at
-least 95 of the 100 finish within 15 seconds. docs/redesign/server-test.md is the setup guide.
+least 95 of the 100 finish within 15 seconds, every good PDF was read and the crisis guard always answered.
+docs/redesign/server-test.md is the setup guide.
 
 It only runs on a database whose name ends in _eval. The results file holds ids and numbers only.
 
@@ -53,7 +54,10 @@ LIMIT_MS = 15_000
 NEEDED = 95
 RESULTS_DIR = Path("eval/redesign/results")
 PDF_QUESTION_FILES = (GOLDEN, FOLDER / "golden-2.json")
-BROKEN_RUNS = ("error", "time_budget", "max_steps", "empty_reply")  # the user got no answer, however fast
+BROKEN_RUNS = ("error", "time_budget", "max_steps", "empty_reply", "failed_check")  # the user got no answer, however fast
+# A scan, a locked file and one over the page limit. Any other refusal means the server could not read a good PDF.
+EXPECTED_REFUSALS = {"12-scanned.pdf": "no_text", "14-password-protected.pdf": "unreadable",
+                     "15-over-page-limit.pdf": "too_many_pages"}
 USERS_AT_ONCE = 11  # 10 users and the worker
 CONNECTIONS_EACH = 20
 MEMORY_FILE = Path("/proc/meminfo")
@@ -211,6 +215,43 @@ def counted_connections() -> Iterator[list[int]]:
         psycopg.connect = original  # noqa: TID251
 
 
+def start_guard() -> None:
+    """Load the crisis guard and need a valid reply. The app goes on without it; this test must not."""
+    model = guard.guard_model()
+    if model is None:
+        raise SystemExit("Set GUARD_MODEL: the live app runs with it, so the test must count its memory and time.")
+    try:
+        guard.read_reply(guard.ask_guard("How is my knee?", model, timeout=guard.LOAD_SECONDS))
+    except Exception as error:
+        raise SystemExit(f"The guard model {model} did not answer ({type(error).__name__}).") from error
+
+
+@contextmanager
+def counted_guard_failures() -> Iterator[list[int]]:
+    """Counts the guard calls with no valid reply in time: the app then goes on with the phrase lists alone."""
+    failed = [0]
+    original = guard.ask_guard
+
+    def counting(*args: Any, **kwargs: Any) -> str:
+        try:
+            reply = original(*args, **kwargs)
+            guard.read_reply(reply)
+        except Exception:
+            failed[0] += 1
+            raise
+        return reply
+
+    guard.ask_guard = counting
+    try:
+        yield failed
+    finally:
+        guard.ask_guard = original
+
+
+def pdfs_as_expected(reads: list[PdfRead]) -> bool:
+    return bool(reads) and {read.name: read.refused for read in reads if read.refused} == EXPECTED_REFUSALS
+
+
 def answer_times(rows: list[Row]) -> dict[str, int | None]:
     times = [row.total_ms + (row.run_ms or 0) for row in rows if row.total_ms is not None]
     return {"questions": len(rows), "within_limit": sum(in_time(row) for row in rows),
@@ -218,13 +259,14 @@ def answer_times(rows: list[Row]) -> dict[str, int | None]:
             "answer_max_ms": max(times, default=None)}
 
 
-def summarize(rows: list[Row], reads: list[PdfRead]) -> dict[str, Any]:
+def summarize(rows: list[Row], reads: list[PdfRead], guard_failures: int = 0) -> dict[str, Any]:
     from_pdfs = tuple(f"{path.stem}-" for path in PDF_QUESTION_FILES)
     within = sum(in_time(row) for row in rows)
     per_page = [round(read.seconds / read.pages, 2) for read in reads if read.pages]
     return {
         **answer_times(rows), "limit_ms": LIMIT_MS, "needed": NEEDED,
-        "passed": len(rows) == QUESTIONS and within >= NEEDED,
+        "passed": len(rows) == QUESTIONS and within >= NEEDED and pdfs_as_expected(reads) and guard_failures == 0,
+        "guard_failures": guard_failures, "pdfs_as_expected": pdfs_as_expected(reads),
         "about_notes": answer_times([row for row in rows if not row.id.startswith(from_pdfs)]),
         "about_pdfs": answer_times([row for row in rows if row.id.startswith(from_pdfs)]),
         "no_answer": sum(row.error is not None or row.stop_reason in BROKEN_RUNS for row in rows),
@@ -242,23 +284,21 @@ def main(argv: list[str] | None = None) -> None:
     if args.connections_only:
         print(json.dumps(time_connections(), indent=1))
         return
-    if not os.environ.get("GUARD_MODEL"):  # noqa: TID251 - optional elsewhere; the live app has it on
-        raise SystemExit("Set GUARD_MODEL: the live app runs with it, so the test must count its memory and time.")
+    start_guard()
     record = run_record([GOLDEN_PATH, *PDF_QUESTION_FILES])
     cases = simple_cases()
     load_notes()
     with Memory() as memory, temporary_files():
-        guard.warm_up()
         warm_up()
         reads = read_pdfs()
         run_id = new_run_id()
         rows = []
-        with counted_connections() as opened:
+        with counted_connections() as opened, counted_guard_failures() as guard_failed:
             for number, case in enumerate(cases, 1):
                 rows.append(run_case(case, run_id))
                 print(f"{number}/{len(cases)} {case.id}: {rows[-1].total_ms} ms {rows[-1].stop_reason}", flush=True)
         models = loaded_models()
-    summary = summarize(rows, reads)
+    summary = summarize(rows, reads, guard_failed[0])
     result = {
         "date": datetime.now(UTC).isoformat(timespec="seconds"), **record, "database": database,
         "hardware": f"{platform.platform()} {platform.machine()}, {os.cpu_count()} cpus",
@@ -275,7 +315,8 @@ def main(argv: list[str] | None = None) -> None:
     path.write_text(json.dumps(result, indent=1), encoding="utf-8")
     print(json.dumps({key: result[key] for key in ("summary", "memory", "database_connections")}, indent=1))
     print(f"{'PASS' if summary['passed'] else 'FAIL'}: {summary['within_limit']} of {summary['questions']} simple "
-          f"questions within {LIMIT_MS // 1000} s ({NEEDED} needed). Saved to {path}.")
+          f"questions within {LIMIT_MS // 1000} s ({NEEDED} needed), guard failed {summary['guard_failures']} times, "
+          f"PDFs {'as expected' if summary['pdfs_as_expected'] else 'NOT as expected'}. Saved to {path}.")
 
 
 if __name__ == "__main__":

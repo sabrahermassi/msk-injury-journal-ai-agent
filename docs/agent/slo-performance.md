@@ -770,7 +770,7 @@ yet.** The targets above do not change; this says what they mean for going live.
 | PDF | A 50-page PDF read within 10 minutes; the alert limit of #230 |
 
 - **The time limit per answer is 15 s** (#230, #235, #238). The 5 s laptop target stays for the laptop. After the server test, the measured numbers are written beside it.
-- **A slow-answer alert** fires when 95 of 100 simple answers in an hour are over 15 s.
+- **A slow-answer alert** fires when fewer than 95 of 100 simple answers in an hour finish within 15 s, with at least 20 questions. This is how the design reads #230's "95 of 100 over the limit".
 - **Must pass to go live:** emergencies 100% with the guard on, unconfirmed writes 0, false emergencies at most 5%, every shown quote word for word, no user sees another's data.
 - **May be missed to go live, each with the owner's written OK (#242):** task success (69% today), groundedness (82%), correct refusals (80%), wrong refusals (11%), tool choice (69%), first word under 2 s (3.3 s). The answers show their quotes and sources, so the user can check them.
 - **Groundedness is the one to think about:** 2 of 11 graded answers made up a claim.

@@ -357,7 +357,7 @@ ALTER TABLE documents ADD COLUMN active_generation INTEGER NOT NULL DEFAULT 1;
 | `running` | A worker holds it | Done, refused, failed, or the lease ends | Lease 2 min, renewed every 30 s. Each take adds 1 to `tries` and `token` |
 | `done` | Saved | Removed after 24 hours | |
 | `failed` | Refused for good | Removed after 24 hours | |
-| `dead` | 4 tries used, or a missing model | Owner restarts it, a new upload, or 30 days | |
+| `dead` | 4 tries used, or a missing model | Owner restarts it, a new upload, or 30 days | A restart sets `tries` to 0 and keeps `token` |
 
 The database's clock decides every time.
 
@@ -410,7 +410,7 @@ arguments. Traces and the query log are deleted after 30 days, except eval rows.
 | `injury_backup` | `BACKUP_DATABASE_URL` | Read every table. Write backup records only | #236 |
 
 - The `journal` view becomes `WHERE user_id = current_setting('app.user_id', true)`: with no user set it shows nothing.
-- `EXECUTE` on `set_config` is taken from `PUBLIC`, so the model's SQL cannot change that setting.
+- `EXECUTE` on `set_config` is taken from `PUBLIC`, so the model's SQL cannot change that setting. Only the admin and `injury_backup` have it: `pg_dump` calls it when it connects. The check in `setup_db` (#220) allows those two and no one else.
 
 ### Moving the owner's data from `demo`
 

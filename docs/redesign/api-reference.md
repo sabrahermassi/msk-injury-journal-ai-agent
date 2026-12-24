@@ -410,7 +410,7 @@ One list for the whole app. The page shows the `error` text as it is.
 
 - Every route needs a session, except: log in, the invite and reset links, the privacy text, the demo button and the health checks.
 - The session travels as a cookie to the TS API, and as `X-Session-Id` to Python.
-- No session or an ended one: `401`. Not agreed to the current privacy text: `403` `consent_required`.
+- No session or an ended one: `401`. Not agreed to the current privacy text: `403` `consent_required`, except on the privacy text, `GET /api/auth/me`, agreeing, log out, download and delete account.
 
 ### One error format (#241)
 

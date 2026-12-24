@@ -21,6 +21,11 @@ def row(total_ms: int | None = 1000, stop_reason: str = "answered", error: str |
                input_tokens=1, output_tokens=1, outcome="answered", request_id="r", error=error, answer="", run_ms=run_ms)
 
 
+GOOD_READS = [server_check.PdfRead(name="a.pdf", pages=4, seconds=8.0),
+              *(server_check.PdfRead(name=name, pages=None, seconds=0.5, refused=code)
+                for name, code in server_check.EXPECTED_REFUSALS.items())]
+
+
 def test_one_hundred_simple_questions_with_their_own_ids() -> None:
     cases = server_check.simple_cases()
     assert len(cases) == 100
@@ -36,6 +41,7 @@ def test_one_hundred_simple_questions_with_their_own_ids() -> None:
     (row(error="ModelUnavailableError"), False),
     (row(stop_reason="time_budget"), False),
     (row(stop_reason="empty_reply"), False),
+    (row(stop_reason="failed_check"), False),
     (row(stop_reason="needs_confirmation"), True),
 ])
 def test_which_answers_count(one: Row, counts: bool) -> None:
@@ -45,8 +51,44 @@ def test_which_answers_count(one: Row, counts: bool) -> None:
 @pytest.mark.parametrize(("slow", "passed"), [(5, True), (6, False)])
 def test_95_of_100_passes_and_94_fails(slow: int, passed: bool) -> None:
     rows = [row(total_ms=20_000)] * slow + [row()] * (100 - slow)
-    summary = server_check.summarize(rows, [])
+    summary = server_check.summarize(rows, GOOD_READS)
     assert (summary["within_limit"], summary["passed"]) == (100 - slow, passed)
+
+
+def test_fast_answers_do_not_pass_when_a_good_pdf_was_not_read() -> None:
+    rows = [row()] * 100
+    slow_read = server_check.PdfRead(name="b.pdf", pages=None, seconds=120, refused="model_down")
+    assert server_check.summarize(rows, [*GOOD_READS, slow_read])["passed"] is False
+    assert server_check.summarize(rows, [])["passed"] is False
+
+
+def test_fast_answers_do_not_pass_when_the_guard_did_not_answer() -> None:
+    assert server_check.summarize([row()] * 100, GOOD_READS, guard_failures=1)["passed"] is False
+
+
+@pytest.mark.parametrize(("reply", "failures"), [("safe", 0), ("unsafe\nS11", 0), ("I think so", 1), (TimeoutError(), 1)])
+def test_guard_calls_without_a_valid_reply_are_counted(
+        monkeypatch: pytest.MonkeyPatch, reply: str | Exception, failures: int) -> None:
+    def fake(*args: Any, **kwargs: Any) -> str:
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setenv("GUARD_MODEL", "guard")
+    monkeypatch.setattr(guard, "ask_guard", fake)
+    guard.forget_verdicts()
+    with server_check.counted_guard_failures() as failed:
+        guard.guard_says_crisis("How is my knee?")
+    guard.forget_verdicts()
+    assert failed == [failures]
+    assert guard.ask_guard is fake
+
+
+def test_it_stops_when_the_guard_does_not_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GUARD_MODEL", "guard")
+    monkeypatch.setattr(guard, "ask_guard", lambda *args, **kwargs: "")
+    with pytest.raises(SystemExit, match="did not answer"):
+        server_check.start_guard()
 
 
 def test_questions_about_notes_and_pdfs_are_also_counted_apart() -> None:
@@ -57,7 +99,7 @@ def test_questions_about_notes_and_pdfs_are_also_counted_apart() -> None:
 
 
 def test_a_short_run_never_passes() -> None:
-    assert server_check.summarize([row()] * 99, [])["passed"] is False
+    assert server_check.summarize([row()] * 99, GOOD_READS)["passed"] is False
 
 
 def test_pdf_reading_time_leaves_refused_files_out_of_the_page_rate() -> None:
@@ -132,9 +174,9 @@ def test_the_run_saves_numbers_only(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     monkeypatch.setattr(server_check, "run_record", lambda paths: {"git_commit": "abc"})
     monkeypatch.setattr(server_check, "load_notes", lambda: None)
     monkeypatch.setattr(server_check, "temporary_files", nullcontext)
-    monkeypatch.setattr(guard, "warm_up", lambda: None)
+    monkeypatch.setattr(guard, "ask_guard", lambda *args, **kwargs: "safe")
     monkeypatch.setattr(server_check, "warm_up", lambda: None)
-    monkeypatch.setattr(server_check, "read_pdfs", lambda: [])
+    monkeypatch.setattr(server_check, "read_pdfs", lambda: GOOD_READS)
     monkeypatch.setattr(server_check, "run_case", fake_case)
     monkeypatch.setattr(server_check, "loaded_models", lambda: {"m": 2000})
     monkeypatch.setattr(server_check, "time_connections", lambda: {"p95_ms": 5})
@@ -150,7 +192,7 @@ def test_the_run_saves_numbers_only(monkeypatch: pytest.MonkeyPatch, tmp_path: P
 
 
 def test_it_stops_without_the_guard_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GUARD_MODEL", raising=False)
+    monkeypatch.setenv("GUARD_MODEL", "  ")
     monkeypatch.setattr(server_check, "require_eval_database", lambda **_: "injury_eval")
     with pytest.raises(SystemExit, match="GUARD_MODEL"):
         server_check.main([])

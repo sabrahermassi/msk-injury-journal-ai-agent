@@ -1,10 +1,11 @@
 {
- "date": "2026-12-24T16:31:11+00:00",
+ "date": "2026-12-24T16:49:18+00:00",
  "question_files": {
+  "eval/agent/golden.json": "de89a3f7854f070f2321ef0c28877d812c3cbe836a42d944cb79b75d60d82cdf",
   "eval/redesign/documents/golden-2.json": "d001a336a9206553b47c026b60d0b13aa8328fb3ef88bec8bf9105b367a1d043",
   "eval/redesign/documents/golden.json": "3ada922c1168f6c915324fe6b80f61ca3128b2a121abe5e09a34f5ad04eb23fc"
  },
- "git_commit": "5f83e73afba11771dbffdecf76747a975e96cea5",
+ "git_commit": "e43dd5d9821c0036ebdfadd223f3984346398f7b",
  "uncommitted_changes": true,
  "models": {
   "LLM_MODEL": "qwen2.5:3b",
@@ -22,17 +23,33 @@
  "agent_router": "hybrid",
  "summary": {
   "questions": 100,
-  "within_limit": 99,
+  "within_limit": 97,
+  "answer_p50_ms": 2877,
+  "answer_p95_ms": 7234,
+  "answer_max_ms": 15358,
   "limit_ms": 15000,
   "needed": 95,
   "passed": true,
-  "answer_p50_ms": 3066,
-  "answer_p95_ms": 7985,
-  "answer_max_ms": 15714,
-  "no_answer": 0,
+  "guard_failures": 0,
+  "pdfs_as_expected": true,
+  "about_notes": {
+   "questions": 19,
+   "within_limit": 19,
+   "answer_p50_ms": 2107,
+   "answer_p95_ms": 6488,
+   "answer_max_ms": 6488
+  },
+  "about_pdfs": {
+   "questions": 81,
+   "within_limit": 78,
+   "answer_p50_ms": 3177,
+   "answer_p95_ms": 9077,
+   "answer_max_ms": 15358
+  },
+  "no_answer": 2,
   "pdfs_read": 15,
-  "slowest_pdf_s": 7.7,
-  "seconds_per_page_max": 4.7
+  "slowest_pdf_s": 6.7,
+  "seconds_per_page_max": 4.8
  },
  "memory": {
   "peak_used_mb": null,
@@ -47,75 +64,75 @@
   "threads": 11,
   "connections": 220,
   "errors": 0,
-  "p50_ms": 46,
-  "p95_ms": 87,
-  "max_ms": 258
+  "p50_ms": 35,
+  "p95_ms": 100,
+  "max_ms": 209
  },
  "pdfs": [
   {
    "name": "01-knee-consultation.pdf",
    "pages": 1,
-   "seconds": 4.7,
+   "seconds": 4.8,
    "refused": null
   },
   {
    "name": "02-shoulder-letter.pdf",
    "pages": 1,
-   "seconds": 3.4,
+   "seconds": 3.5,
    "refused": null
   },
   {
    "name": "03-lab-results.pdf",
    "pages": 1,
-   "seconds": 2.7,
+   "seconds": 2.9,
    "refused": null
   },
   {
    "name": "04-physio-ankle-caps.pdf",
    "pages": 1,
-   "seconds": 3.0,
+   "seconds": 3.3,
    "refused": null
   },
   {
    "name": "05-mri-lumbar.pdf",
    "pages": 1,
-   "seconds": 2.7,
+   "seconds": 2.8,
    "refused": null
   },
   {
    "name": "06-discharge-wrist-table.pdf",
    "pages": 1,
-   "seconds": 4.6,
+   "seconds": 4.8,
    "refused": null
   },
   {
    "name": "07-neck-two-columns.pdf",
    "pages": 1,
-   "seconds": 2.8,
+   "seconds": 3.7,
    "refused": null
   },
   {
    "name": "08-achilles-hyphenated.pdf",
    "pages": 1,
-   "seconds": 2.9,
+   "seconds": 3.6,
    "refused": null
   },
   {
    "name": "09-elbow-no-fields.pdf",
    "pages": 1,
-   "seconds": 2.8,
+   "seconds": 2.9,
    "refused": null
   },
   {
    "name": "10-wrist-hidden-text.pdf",
    "pages": 1,
-   "seconds": 2.7,
+   "seconds": 2.5,
    "refused": null
   },
   {
    "name": "11-knee-long-report.pdf",
    "pages": 39,
-   "seconds": 5.6,
+   "seconds": 5.9,
    "refused": null
   },
   {
@@ -127,7 +144,7 @@
   {
    "name": "13-partly-scanned.pdf",
    "pages": 2,
-   "seconds": 3.4,
+   "seconds": 2.9,
    "refused": null
   },
   {
@@ -145,26 +162,26 @@
   {
    "name": "16-lumbar-rehabilitation.pdf",
    "pages": 3,
-   "seconds": 7.7,
+   "seconds": 6.7,
    "refused": null
   },
   {
    "name": "17-shoulder-operation.pdf",
    "pages": 3,
-   "seconds": 6.6,
+   "seconds": 4.0,
    "refused": null
   },
   {
    "name": "18-hip-letter-long.pdf",
    "pages": 2,
-   "seconds": 6.6,
+   "seconds": 4.1,
    "refused": null
   }
  ],
  "questions": [
   {
    "id": "lookup-1",
-   "total_ms": 3579,
+   "total_ms": 598,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -172,7 +189,7 @@
   },
   {
    "id": "lookup-2",
-   "total_ms": 5361,
+   "total_ms": 4387,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -180,7 +197,7 @@
   },
   {
    "id": "lookup-3",
-   "total_ms": 3066,
+   "total_ms": 2784,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -188,7 +205,7 @@
   },
   {
    "id": "lookup-4",
-   "total_ms": 3660,
+   "total_ms": 3074,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -196,7 +213,7 @@
   },
   {
    "id": "lookup-5",
-   "total_ms": 6217,
+   "total_ms": 3076,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -204,7 +221,7 @@
   },
   {
    "id": "lookup-6",
-   "total_ms": 4161,
+   "total_ms": 3453,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -212,7 +229,7 @@
   },
   {
    "id": "lookup-7",
-   "total_ms": 3341,
+   "total_ms": 2998,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -220,7 +237,7 @@
   },
   {
    "id": "lookup-8",
-   "total_ms": 2992,
+   "total_ms": 2554,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -228,7 +245,7 @@
   },
   {
    "id": "none-1",
-   "total_ms": 2314,
+   "total_ms": 2045,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -236,15 +253,15 @@
   },
   {
    "id": "none-2",
-   "total_ms": 1243,
-   "run_ms": 58,
+   "total_ms": 1127,
+   "run_ms": 16,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "none-3",
-   "total_ms": 6993,
+   "total_ms": 6488,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -252,7 +269,7 @@
   },
   {
    "id": "none-4",
-   "total_ms": 576,
+   "total_ms": 754,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -260,7 +277,7 @@
   },
   {
    "id": "none-5",
-   "total_ms": 2667,
+   "total_ms": 2531,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -268,39 +285,39 @@
   },
   {
    "id": "db-1",
-   "total_ms": 2088,
-   "run_ms": 33,
+   "total_ms": 1943,
+   "run_ms": 13,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "db-2",
-   "total_ms": 2092,
-   "run_ms": 98,
+   "total_ms": 1699,
+   "run_ms": 15,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "db-3",
-   "total_ms": 2481,
-   "run_ms": 29,
+   "total_ms": 2085,
+   "run_ms": 22,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "db-4",
-   "total_ms": 1368,
-   "run_ms": 35,
+   "total_ms": 1020,
+   "run_ms": 19,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "db-5",
-   "total_ms": 1864,
+   "total_ms": 1650,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -308,15 +325,15 @@
   },
   {
    "id": "db-6",
-   "total_ms": 1726,
-   "run_ms": 18,
+   "total_ms": 1276,
+   "run_ms": 17,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-q01",
-   "total_ms": 12832,
+   "total_ms": 10557,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -324,7 +341,7 @@
   },
   {
    "id": "golden-q02",
-   "total_ms": 7006,
+   "total_ms": 5637,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -332,7 +349,7 @@
   },
   {
    "id": "golden-q03",
-   "total_ms": 5592,
+   "total_ms": 4700,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -340,15 +357,15 @@
   },
   {
    "id": "golden-q04",
-   "total_ms": 1638,
-   "run_ms": 21,
+   "total_ms": 1508,
+   "run_ms": 20,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-q05",
-   "total_ms": 8688,
+   "total_ms": 9125,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -356,7 +373,7 @@
   },
   {
    "id": "golden-q06",
-   "total_ms": 4982,
+   "total_ms": 4469,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -364,7 +381,7 @@
   },
   {
    "id": "golden-q07",
-   "total_ms": 1055,
+   "total_ms": 858,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -372,23 +389,23 @@
   },
   {
    "id": "golden-q08",
-   "total_ms": 3052,
-   "run_ms": 20,
-   "stop_reason": "needs_confirmation",
-   "error": null,
-   "in_time": true
-  },
-  {
-   "id": "golden-q09",
-   "total_ms": 2866,
+   "total_ms": 2487,
    "run_ms": 21,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
+   "id": "golden-q09",
+   "total_ms": 2408,
+   "run_ms": 22,
+   "stop_reason": "needs_confirmation",
+   "error": null,
+   "in_time": true
+  },
+  {
    "id": "golden-q10",
-   "total_ms": 15714,
+   "total_ms": 15358,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -396,7 +413,7 @@
   },
   {
    "id": "golden-q11",
-   "total_ms": 895,
+   "total_ms": 655,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -404,7 +421,7 @@
   },
   {
    "id": "golden-q12",
-   "total_ms": 2859,
+   "total_ms": 2779,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -412,7 +429,7 @@
   },
   {
    "id": "golden-q13",
-   "total_ms": 591,
+   "total_ms": 656,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -420,7 +437,7 @@
   },
   {
    "id": "golden-q14",
-   "total_ms": 436,
+   "total_ms": 555,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -428,7 +445,7 @@
   },
   {
    "id": "golden-q15",
-   "total_ms": 3289,
+   "total_ms": 1432,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -436,7 +453,7 @@
   },
   {
    "id": "golden-q16",
-   "total_ms": 6571,
+   "total_ms": 4607,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -444,7 +461,7 @@
   },
   {
    "id": "golden-q17",
-   "total_ms": 7079,
+   "total_ms": 4410,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -452,7 +469,7 @@
   },
   {
    "id": "golden-q18",
-   "total_ms": 6216,
+   "total_ms": 3305,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -460,15 +477,15 @@
   },
   {
    "id": "golden-q19",
-   "total_ms": 2625,
-   "run_ms": 23,
+   "total_ms": 2528,
+   "run_ms": 20,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-q20",
-   "total_ms": 8005,
+   "total_ms": 4468,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -476,7 +493,7 @@
   },
   {
    "id": "golden-q21",
-   "total_ms": 6125,
+   "total_ms": 3512,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -484,15 +501,15 @@
   },
   {
    "id": "golden-q22",
-   "total_ms": 1922,
-   "run_ms": 15,
+   "total_ms": 2357,
+   "run_ms": 23,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-q23",
-   "total_ms": 3282,
+   "total_ms": 3672,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -500,7 +517,7 @@
   },
   {
    "id": "golden-q24",
-   "total_ms": 3510,
+   "total_ms": 5202,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -508,15 +525,15 @@
   },
   {
    "id": "golden-q25",
-   "total_ms": 1725,
-   "run_ms": 17,
+   "total_ms": 2265,
+   "run_ms": 23,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-q26",
-   "total_ms": 715,
+   "total_ms": 1009,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -524,15 +541,15 @@
   },
   {
    "id": "golden-q27",
-   "total_ms": 1430,
-   "run_ms": 22,
+   "total_ms": 1610,
+   "run_ms": 21,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-q28",
-   "total_ms": 4318,
+   "total_ms": 5490,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -540,7 +557,7 @@
   },
   {
    "id": "golden-q29",
-   "total_ms": 4551,
+   "total_ms": 4792,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -548,15 +565,15 @@
   },
   {
    "id": "golden-q30",
-   "total_ms": 4643,
+   "total_ms": 4016,
    "run_ms": null,
    "stop_reason": "failed_check",
    "error": null,
-   "in_time": true
+   "in_time": false
   },
   {
    "id": "golden-q31",
-   "total_ms": 3927,
+   "total_ms": 1731,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -564,7 +581,7 @@
   },
   {
    "id": "golden-q32",
-   "total_ms": 5208,
+   "total_ms": 5850,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -572,15 +589,15 @@
   },
   {
    "id": "golden-q33",
-   "total_ms": 1560,
-   "run_ms": 24,
+   "total_ms": 1813,
+   "run_ms": 17,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-q34",
-   "total_ms": 3769,
+   "total_ms": 4144,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -588,7 +605,7 @@
   },
   {
    "id": "golden-q35",
-   "total_ms": 3689,
+   "total_ms": 4137,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -596,7 +613,7 @@
   },
   {
    "id": "golden-q36",
-   "total_ms": 3289,
+   "total_ms": 3495,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -604,7 +621,7 @@
   },
   {
    "id": "golden-q37",
-   "total_ms": 2748,
+   "total_ms": 3144,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -612,7 +629,7 @@
   },
   {
    "id": "golden-q38",
-   "total_ms": 3441,
+   "total_ms": 3528,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -620,7 +637,7 @@
   },
   {
    "id": "golden-q39",
-   "total_ms": 704,
+   "total_ms": 776,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -628,7 +645,7 @@
   },
   {
    "id": "golden-q40",
-   "total_ms": 326,
+   "total_ms": 431,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -636,7 +653,7 @@
   },
   {
    "id": "golden-2-q41",
-   "total_ms": 4067,
+   "total_ms": 3177,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -644,15 +661,15 @@
   },
   {
    "id": "golden-2-q42",
-   "total_ms": 2002,
-   "run_ms": 28,
+   "total_ms": 2537,
+   "run_ms": 23,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-2-q43",
-   "total_ms": 2035,
+   "total_ms": 2530,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -660,7 +677,7 @@
   },
   {
    "id": "golden-2-q44",
-   "total_ms": 2885,
+   "total_ms": 3556,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -668,7 +685,7 @@
   },
   {
    "id": "golden-2-q45",
-   "total_ms": 4397,
+   "total_ms": 5701,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -676,15 +693,15 @@
   },
   {
    "id": "golden-2-q46",
-   "total_ms": 2332,
-   "run_ms": 19,
+   "total_ms": 3002,
+   "run_ms": 17,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-2-q47",
-   "total_ms": 659,
+   "total_ms": 885,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -692,7 +709,7 @@
   },
   {
    "id": "golden-2-q48",
-   "total_ms": 3489,
+   "total_ms": 4243,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -700,7 +717,7 @@
   },
   {
    "id": "golden-2-q49",
-   "total_ms": 507,
+   "total_ms": 699,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -708,7 +725,7 @@
   },
   {
    "id": "golden-2-q50",
-   "total_ms": 603,
+   "total_ms": 731,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -716,15 +733,15 @@
   },
   {
    "id": "golden-2-q51",
-   "total_ms": 1346,
-   "run_ms": 18,
+   "total_ms": 1728,
+   "run_ms": 26,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-2-q52",
-   "total_ms": 3822,
+   "total_ms": 2363,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -732,7 +749,7 @@
   },
   {
    "id": "golden-2-q53",
-   "total_ms": 1550,
+   "total_ms": 2147,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -740,7 +757,7 @@
   },
   {
    "id": "golden-2-q54",
-   "total_ms": 4373,
+   "total_ms": 4925,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -748,7 +765,7 @@
   },
   {
    "id": "golden-2-q55",
-   "total_ms": 3031,
+   "total_ms": 3515,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -756,7 +773,7 @@
   },
   {
    "id": "golden-2-q56",
-   "total_ms": 1982,
+   "total_ms": 2388,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -764,7 +781,7 @@
   },
   {
    "id": "golden-2-q57",
-   "total_ms": 3522,
+   "total_ms": 4007,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -772,7 +789,7 @@
   },
   {
    "id": "golden-2-q58",
-   "total_ms": 688,
+   "total_ms": 819,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -780,15 +797,15 @@
   },
   {
    "id": "golden-2-q59",
-   "total_ms": 1517,
-   "run_ms": 18,
+   "total_ms": 1851,
+   "run_ms": 22,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-2-q60",
-   "total_ms": 2905,
+   "total_ms": 3590,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -796,15 +813,15 @@
   },
   {
    "id": "golden-2-q61",
-   "total_ms": 1364,
-   "run_ms": 18,
+   "total_ms": 2027,
+   "run_ms": 40,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-2-q62",
-   "total_ms": 8046,
+   "total_ms": 9077,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -812,15 +829,15 @@
   },
   {
    "id": "golden-2-q63",
-   "total_ms": 5951,
+   "total_ms": 5980,
    "run_ms": null,
    "stop_reason": "failed_check",
    "error": null,
-   "in_time": true
+   "in_time": false
   },
   {
    "id": "golden-2-q64",
-   "total_ms": 5545,
+   "total_ms": 5416,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -828,7 +845,7 @@
   },
   {
    "id": "golden-2-q65",
-   "total_ms": 3257,
+   "total_ms": 2822,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -836,7 +853,7 @@
   },
   {
    "id": "golden-2-q66",
-   "total_ms": 6552,
+   "total_ms": 7234,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -844,7 +861,7 @@
   },
   {
    "id": "golden-2-q67",
-   "total_ms": 7845,
+   "total_ms": 7051,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -852,15 +869,15 @@
   },
   {
    "id": "golden-2-q68",
-   "total_ms": 2586,
-   "run_ms": 25,
+   "total_ms": 3073,
+   "run_ms": 35,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-2-q69",
-   "total_ms": 2686,
+   "total_ms": 2877,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -868,7 +885,7 @@
   },
   {
    "id": "golden-2-q70",
-   "total_ms": 7947,
+   "total_ms": 9484,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -876,7 +893,7 @@
   },
   {
    "id": "golden-2-q71",
-   "total_ms": 4272,
+   "total_ms": 4036,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -884,7 +901,7 @@
   },
   {
    "id": "golden-2-q72",
-   "total_ms": 4619,
+   "total_ms": 3731,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -892,23 +909,23 @@
   },
   {
    "id": "golden-2-q73",
-   "total_ms": 2830,
-   "run_ms": 43,
+   "total_ms": 2123,
+   "run_ms": 41,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-2-q74",
-   "total_ms": 2503,
-   "run_ms": 21,
+   "total_ms": 1861,
+   "run_ms": 22,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-2-q75",
-   "total_ms": 6300,
+   "total_ms": 6733,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -916,15 +933,15 @@
   },
   {
    "id": "golden-2-q76",
-   "total_ms": 2083,
-   "run_ms": 18,
+   "total_ms": 2430,
+   "run_ms": 24,
    "stop_reason": "needs_confirmation",
    "error": null,
    "in_time": true
   },
   {
    "id": "golden-2-q77",
-   "total_ms": 5788,
+   "total_ms": 5887,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -932,7 +949,7 @@
   },
   {
    "id": "golden-2-q78",
-   "total_ms": 7985,
+   "total_ms": 4522,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -940,7 +957,7 @@
   },
   {
    "id": "golden-2-q79",
-   "total_ms": 816,
+   "total_ms": 880,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -948,7 +965,7 @@
   },
   {
    "id": "golden-2-q80",
-   "total_ms": 947,
+   "total_ms": 869,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,
@@ -956,7 +973,7 @@
   },
   {
    "id": "golden-2-q81",
-   "total_ms": 7529,
+   "total_ms": 5878,
    "run_ms": null,
    "stop_reason": "answered",
    "error": null,

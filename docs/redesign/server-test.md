@@ -83,31 +83,33 @@ uv run --env-file .env.eval python -m app.agent.server_check
 - Saves the made-up notes, then reads every fake PDF and times each one. Three are refused on purpose.
 - Asks 100 simple questions, one at a time, through the same code the web page uses.
 - Samples the machine's memory once a second, lists the loaded models, and times database connections.
-- **Passes when at least 95 of the 100 finish within 15 seconds.** An error or a run out of time does not count, however fast.
+- **Passes when at least 95 of the 100 finish within 15 seconds.** An error, a run out of time or an answer that failed its checks does not count, however fast.
+- **Also fails** when a good PDF could not be read, or when the crisis guard gave no answer in 5 s even once. Without these, a server too slow for them could pass.
 - Deletes the PDFs, and writes `eval/redesign/results/server-check-<time>.json`: ids and numbers only.
 
 The last lines look like this (the numbers are yours):
 
 ```text
-PASS: 97 of 100 simple questions within 15 s (95 needed). Saved to eval/redesign/results/server-check-....json.
+PASS: 97 of 100 simple questions within 15 s (95 needed), guard failed 0 times, PDFs as expected. Saved to eval/redesign/results/server-check-....json.
 ```
 
 ## The same test on the owner's Mac
 
 One run on 2026-12-24, M4 with 24 GB, `AGENT_ROUTER=hybrid`, to compare a server with
-(`eval/redesign/results/server-check-2026-12-24T16-31-12.json`):
+(`eval/redesign/results/server-check-2026-12-24T16-49-20.json`):
 
 | What | Result |
 | --- | --- |
-| Questions within 15 s | **99 of 100**: pass |
-| All answers | p50 3.1 s, p95 8.0 s, slowest 15.7 s |
-| 19 questions about notes | p95 7.0 s |
-| 81 questions about PDFs | p95 8.0 s |
-| PDF reading | 15 read, 3 refused, slowest 7.7 s, at most 4.7 s a page |
+| Questions within 15 s | **97 of 100**: pass. One was slower, two gave no answer that passed its checks |
+| All answers | p50 2.9 s, p95 7.2 s, slowest 15.4 s |
+| 19 questions about notes | p95 6.5 s |
+| 81 questions about PDFs | p95 9.1 s |
+| PDF reading | 15 read, 3 refused, slowest 6.7 s, at most 4.8 s a page |
 | Models in memory | 8.0 GB: guard 5.0, answers 2.6, search vectors 0.3 |
-| Database | 4 connections a question. 11 at once: p95 87 ms, no error |
+| Database | 4 connections a question. 11 at once: p95 100 ms, no error |
+| Crisis guard | Answered every time within 5 s |
 
-- **A server may be about 1.9 times slower than the Mac and still pass** (p95 8.0 s against 15 s).
+- **A server may be about 1.6 times slower than the Mac and still pass**: 95 of these answers would then still take under 15 s.
 - The Mac runs the models on its graphics chip. The free server has only two processor cores, so **expect it to fail on speed** (a guess, not measured).
 - The models alone take two thirds of the free server's 12 GB.
 

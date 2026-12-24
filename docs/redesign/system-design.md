@@ -531,7 +531,7 @@ reachable from the internet.
 - A session ends after 7 days without use, and after 30 days in any case.
 - A write with no `Origin` header is refused by the TS API, on top of `SameSite=Lax`.
 - The terminal chat and MCP are the owner's tools on the owner's machine: they name the user in a setting.
-- `askDatabase` reads the `journal` view of the user set for that query (`SET LOCAL app.user_id`), and no role but the admin can run `set_config`.
+- `askDatabase` reads the `journal` view of the user set for that query (`SET LOCAL app.user_id`), and only the admin and the backup user can run `set_config` (`pg_dump` needs it).
 
 ### Several people at once (#235)
 
@@ -543,6 +543,10 @@ reachable from the internet.
 - A crisis message never waits and is never limited. A medical warning is shown before the wait.
 - A place is freed when the run really ends, also after an error. A user who leaves is removed.
 - The worker and note saves are not in the line. Ollama itself queues their model calls, so **a question can wait behind a PDF**.
+- **The crisis guard must not wait.** It is its own model, and Ollama queues each model apart, so it waits only for other guard calls. That holds only while all three models stay loaded (`OLLAMA_MAX_LOADED_MODELS=3`). They still share the processor, and a guard slower than 5 s is skipped: the phrase lists decide alone, and catch 16 of 23. So:
+  - The server test fails if the guard misses its 5 s once in 100 questions.
+  - #238 checks the guard again while a PDF is being read. If it misses, the worker waits while a question runs.
+  - Every skipped guard check is a step in the trace, counted on the owner's dashboard (#229).
 
 **Database connections: no pool.** Every query opens its own connection. Measured on the Mac (M4, Postgres 17 in
 Docker, `python -m app.agent.server_check --connections-only`, 100 made-up notes, 183 chunks), connect, one
@@ -561,7 +565,7 @@ small query and close:
 
 - Upload keeps the cheap checks, saves a job as `uploading`, writes the file, sets the job to `waiting`, and answers `202`.
 - The worker takes the oldest `waiting` job (`FOR UPDATE SKIP LOCKED`), with a 2-minute lease renewed every 30 seconds.
-- Each take raises a **fencing token**. The final save checks it in the same transaction, so a slow old worker saves nothing.
+- Each take raises a **fencing token**. The final save first locks the job row (`SELECT ... FOR UPDATE`) and compares the token, then saves, all in one transaction. A slow old worker finds another token and rolls back.
 - Document, chunks, active generation and `done` are one transaction.
 - `model_down`, `fields_failed`, `save_failed` and a stopped worker are tried again: 4 tries, waits of 30 s, 2 min and 10 min, each ±20%.
 - After the 4th: `dead`, kept 30 days, restartable by an owner command. Every other refusal is `failed` at once.
@@ -657,7 +661,7 @@ Search and storage do not break: 10 times the data is still small for pgvector.
 
 ### Open points for the owner
 
-1. **The server test decides the hosting.** The Mac passes with 99 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
+1. **The server test decides the hosting.** The Mac passes with 97 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
 2. **The worker reads untrusted PDFs and can reach the internet** (#238 gives it that for alerts). My pick: build as the tickets say, and cut the network for the PDF child process in #238.
 3. **Demo visitors share the one line with real users**, first come, first served (#235). My pick: keep it, and lower the demo's limits if real users wait.
 4. **The router on the live app.** The targets were measured with `AGENT_ROUTER=hybrid`, which is not the default. My pick: set it on the server.
