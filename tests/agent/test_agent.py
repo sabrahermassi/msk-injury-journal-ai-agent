@@ -1567,3 +1567,10 @@ def test_a_search_that_worked_before_a_clarifying_question_still_counts() -> Non
     assert first.paused is not None and first.paused.notes_ran
     result = run_agent("The left one", registry, chat=model, resume=first.paused)
     assert result.answer == "It was a pinch."
+
+
+def test_asking_the_same_question_again_does_not_make_its_words_proof() -> None:
+    history = [{"role": "user", "content": "Is my knee fine?"}, {"role": "assistant", "content": NOTES_UNSEARCHED}]
+    model = FakeModel(tool_call("searchNotes", query="knee"), text("Yes, your knee is fine."))
+    result = run_agent("Is my knee fine?", broken_notes_registry(), chat=model, history=history)
+    assert result.answer == NOTES_UNSEARCHED

@@ -417,6 +417,7 @@ class PausedRun:
     medical: bool = False  # the run started under a medical warning: the reply ("Today") keeps it
     notes_failed: bool = False  # a notes tool failed before the pause
     notes_ran: bool = False  # a notes tool succeeded before the pause
+    past_answers: str = ""  # the agent's own earlier answers, out of history
 
 
 # The model copies ids such as "(note 7422, dated 2026-04-06)" into its answer, and the user never needs them.
@@ -494,14 +495,15 @@ def notes_refusal(steps: list[ToolStep], draft: str, remembered: str) -> str | N
     return refused[-1].result.removeprefix(NOT_ANSWERED)
 
 
-def notes_unsearched(steps: list[ToolStep], draft: str, remembered: str, failed: bool, ran: bool) -> bool:
-    """A notes tool was tried and none succeeded: only an answer from the chat's memory can stand.
+def notes_unsearched(steps: list[ToolStep], draft: str, past_answers: str, failed: bool, ran: bool) -> bool:
+    """A notes tool was tried and none succeeded: only an answer built from the agent's earlier answers can stand.
+    The user's own questions are not proof: asked again, "Is my knee fine?" would ground "Your knee is fine."
     failed and ran: the same two facts from before this part of the run (the router's try, or before a pause)."""
     tried = [s.status for s in steps if s.tool in NOTES_TOOLS]
     if ran or "ran" in tried or not (failed or tried):
         return False
     words = content_stems(draft)
-    return not (words and words <= content_stems(remembered))
+    return not (words and words <= content_stems(past_answers))
 
 
 @dataclass
@@ -775,11 +777,13 @@ def run_agent(
         said = f"{resume.question}\n{question}" if is_answer(question) else question
         asked = resume.asked
         remembered = resume.history
+        past_answers = resume.past_answers
     else:
         messages = [{"role": "system", "content": SYSTEM_PROMPT}, *[dict(m) for m in history],
                     {"role": "user", "content": question}]
         said, asked = question, 0
         remembered = "\n".join(str(m.get("content") or "") for m in history)
+        past_answers = "\n".join(str(m.get("content") or "") for m in history if m["role"] == "assistant")
     result = AgentResult(answer=GAVE_UP, stop_reason="max_steps", model_calls=0, messages=messages)
     notes_failed = notes_failed or (resume is not None and resume.notes_failed)
     notes_ran = resume is not None and resume.notes_ran
@@ -835,7 +839,7 @@ def run_agent(
         tried = [s.status for s in result.steps if s.tool in NOTES_TOOLS]
         return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), history=remembered,
                          medical=under_warning, notes_failed=notes_failed or any(status != "ran" for status in tried),
-                         notes_ran=notes_ran or "ran" in tried)
+                         notes_ran=notes_ran or "ran" in tried, past_answers=past_answers)
 
     def add_step(step: ToolStep) -> None:
         result.steps.append(step)
@@ -940,7 +944,7 @@ def run_agent(
         if not calls:  # no tool asked: the model is done, if its answer passes the checks
             draft = reply.content or ""
             # reads_notes: code still runs askNotes below, one more try
-            if not reads_notes and notes_unsearched(result.steps, draft, remembered, notes_failed, notes_ran):
+            if not reads_notes and notes_unsearched(result.steps, draft, past_answers, notes_failed, notes_ran):
                 clear_draft()
                 result.answer = NOTES_UNSEARCHED
                 result.stop_reason = "answered"

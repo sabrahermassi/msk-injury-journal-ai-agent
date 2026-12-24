@@ -529,7 +529,7 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 ### Fix: no answer when the notes search fails
 
 - **Problem:** when a notes tool crashed or timed out, the model could still answer from its own head ("Your knee is fine.").
-- **Change:** `notes_unsearched` in `app/agent/agent.py`. When a notes tool was tried and none succeeded, a fixed message is the answer, unless the draft comes from the conversation's memory.
+- **Change:** `notes_unsearched` in `app/agent/agent.py`. When a notes tool was tried and none succeeded, a fixed message is the answer, unless every content word of the draft is in the agent's earlier answers.
 - **Run:** the same 39 questions, one run each on `main` and on the fix, same machine and models, `AGENT_ROUTER=hybrid`, on an `_eval` database. Result files: `golden-2026-12-24T23-06-42-golden-7f7252d7.json` (before) and `golden-2026-12-24T23-05-23-golden-18bdb7e7.json` (after) in `eval/agent/results/`.
 
 | Target | Before | After |
