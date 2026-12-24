@@ -410,7 +410,7 @@ One list for the whole app. The page shows the `error` text as it is.
 
 - Every route needs a session, except: log in, the invite and reset links, the privacy text, the demo button and the health checks.
 - The session travels as a cookie to the TS API, and as `X-Session-Id` to Python.
-- No session or an ended one: `401` `no_session`. Only this code leads the page to log in. Not agreed to the current privacy text: `403` `consent_required`, except on the privacy text, `GET /api/auth/me`, agreeing, log out, download and delete account.
+- No session or an ended one: `401` `no_session`. Only this code leads the page to log in. Not agreed to the current privacy text: `403` `consent_required`, except on the privacy text, `GET /api/auth/me`, agreeing, log out, download and delete account. Demo accounts need no consent (`needs_consent` is false): the one exception (#238, #239).
 
 ### One error format (#241)
 
@@ -441,7 +441,7 @@ Error events in the answer stream have the same three fields.
 
 ### PDF jobs (#222, #224)
 
-- `POST /api/documents`: `202` `{job_id}`. A file saved before still answers `200` as today; one with an unfinished job answers `202` with that job's id. Cheap refusals (`415`, `413`, `422` `empty`) as today; `409` `library_full`; `429`.
+- `POST /api/documents`: `202` `{job_id}`. A file saved before still answers `200` as today; one with an unfinished job answers `202` with that job's id. Cheap refusals (`415`, `413`, `422` `empty`) as today; `409` `library_full`; `403` `demo` (uploads are off for demo accounts, #238); `429`.
 - `GET /api/documents/jobs`: `200` `{jobs: [{id, title, state, code, document_id, chunks, blank_pages, hidden_pages, tries, created_at}]}`. `hidden_pages` not empty: the page says "This PDF has hidden text on page N." (#280). This user's unfinished jobs, those of the last 24 hours, and dead ones (30 days).
 - **The page asks every 2 seconds** while a job is unfinished, and again after a reload. It shows Waiting, Waiting to try again, Reading, Saved, or Not saved with the reason.
 
