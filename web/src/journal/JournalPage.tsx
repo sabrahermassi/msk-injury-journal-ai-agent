@@ -4,7 +4,7 @@ import BodyPartsCard from "./BodyPartsCard";
 import Failed from "./Failed";
 import NoteList from "./NoteList";
 import RecordCard from "./RecordCard";
-import Timeline from "./Timeline";
+import { sentenceCase } from "./words";
 import { useRecord } from "./useRecord";
 import { fetchDocuments, type SavedDocument } from "../documents/api";
 import { messageFor } from "../server-message";
@@ -12,13 +12,13 @@ import { fetchBodyParts, fetchNotes, type JournalFilters, type JournalNote } fro
 import "./JournalPage.css";
 
 // No language model guesses the filters. PDFs have no severity and are not searched by text here (Ask does that), so either one
-// leaves them out. The page stays mounted while hidden, so the old chart shows until the new data arrives.
+// leaves them out. The page stays mounted while hidden, so the old results show until the next search.
 export default function JournalPage({
   visit,
   deleted,
   onDeleted,
 }: {
-  visit: number; // goes up each time the page is shown (0 = not shown yet): the chart and the dropdown reload
+  visit: number; // goes up each time the page is shown (0 = not shown yet): the counts and the dropdown reload
   deleted: ReadonlySet<number>; // deleted on any page: a search that started before a delete can still return one
   onDeleted: (noteId: number) => void;
 }) {
@@ -46,7 +46,7 @@ export default function JournalPage({
   const latestBodyParts = useRef(0); // the same for the body part list
   const latestDocuments = useRef(0); // the same for the document list
   const loadedBodyParts = useRef(false); // a list loaded once stays shown if a later refresh fails
-  const dataVersion = visit === 0 ? 0 : visit + deleted.size; // the chart and the counts reload when it changes
+  const dataVersion = visit === 0 ? 0 : visit + deleted.size; // the counts reload when it changes
   const record = useRecord(dataVersion);
   // The search last submitted: "Try again" repeats it.
   const lastSearch = useRef<{ text: string; filters: JournalFilters }>({ text: "", filters: {} });
@@ -100,7 +100,7 @@ export default function JournalPage({
       });
   }
 
-  // Each time the page is shown: reload the chart, the dropdown and the documents. The notes wait for a search.
+  // Each time the page is shown: reload the dropdown and the documents. The notes wait for a search.
   useEffect(() => {
     if (visit > 0) {
       loadBodyParts();
@@ -108,7 +108,7 @@ export default function JournalPage({
     }
   }, [visit]);
 
-  // A deleted note leaves the results, the chart and the dropdown.
+  // A deleted note leaves the results and the dropdown.
   function handleDeleted(noteId: number) {
     onDeleted(noteId);
     loadBodyParts();
@@ -117,7 +117,7 @@ export default function JournalPage({
   // The dropdown lists the body parts of the notes and of the documents.
   const allBodyParts = useMemo(
     () =>
-      [...new Set([...bodyParts, ...documents.flatMap((document) => (document.body_part ? [document.body_part] : []))])].sort((a, b) =>
+      [...new Set([...bodyParts, ...documents.flatMap((document) => (document.body_part ? [document.body_part.toLowerCase()] : []))])].sort((a, b) =>
         a.localeCompare(b),
       ),
     [bodyParts, documents],
@@ -172,8 +172,8 @@ export default function JournalPage({
 
   return (
     <PageLayout
-      title="Journal"
-      intro="See how you've been feeling, then search your notes. Type something to find the notes about it, best match first, or pick a filter for the newest notes that pass it. Body part also finds longer names, so knee finds right knee."
+      title="Search"
+      intro="Words search your notes. A body part or dates alone also show PDFs. Body part also finds longer names, so knee finds right knee."
       rail={
         <>
           <RecordCard {...record} />
@@ -185,10 +185,6 @@ export default function JournalPage({
         </>
       }
     >
-      <Timeline version={dataVersion} />
-
-      <h2 className="section-title">Search your notes</h2>
-
       <form onSubmit={handleSubmit} className="search">
         <div className="search-row">
           <input
@@ -210,7 +206,7 @@ export default function JournalPage({
               <option value="">Any</option>
               {allBodyParts.map((part) => (
                 <option key={part} value={part}>
-                  {part}
+                  {sentenceCase(part)}
                 </option>
               ))}
             </select>

@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fetchTimeline, type TimelinePoint } from "./api";
 import { messageFor } from "../server-message";
 import Failed from "./Failed";
+import { shortDate } from "../documents/api";
+import { sentenceCase } from "./words";
 
 // Notes without a date, a severity or a body part can't be placed, so they aren't on the chart.
-// `version` goes up each time the Journal is shown or a note is deleted: the chart reloads (0 = not shown yet, nothing loads).
 
 const HEIGHT = 240;
 const LEFT = 36; // room for the severity labels
@@ -13,7 +14,7 @@ const TOP = 12;
 const BOTTOM = 28; // room for the date labels
 const DAY = 24 * 60 * 60 * 1000;
 
-export default function Timeline({ version }: { version: number }) {
+export default function Timeline() {
   const [points, setPoints] = useState<TimelinePoint[] | null>(null);
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState(""); // "" = the body part with the most notes
@@ -21,7 +22,6 @@ export default function Timeline({ version }: { version: number }) {
   const [attempt, setAttempt] = useState(0); // "Try again" adds one: the timeline loads again
 
   useEffect(() => {
-    if (version === 0) return; // the page has not been shown yet
     let current = true; // false once a newer request started: a late, older answer is ignored
     fetchTimeline()
       .then((found) => {
@@ -35,7 +35,7 @@ export default function Timeline({ version }: { version: number }) {
     return () => {
       current = false;
     };
-  }, [version, attempt]);
+  }, [attempt]);
 
   function retry() {
     setError("");
@@ -65,7 +65,7 @@ export default function Timeline({ version }: { version: number }) {
       <div className="timeline-top">
         <div>
           <h2>How you've been feeling</h2>
-          <p className="sub">Severity over time{part ? ` · ${part}` : ""}</p>
+          <p className="sub">Severity over time{part ? ` · ${sentenceCase(part)}` : ""}</p>
         </div>
         {parts.length > 0 && (
           <label>
@@ -73,7 +73,7 @@ export default function Timeline({ version }: { version: number }) {
             <select value={part} onChange={(event) => setChosen(event.target.value)}>
               {parts.map((name) => (
                 <option key={name} value={name}>
-                  {name} ({counts.get(name)})
+                  {sentenceCase(name)} ({counts.get(name)})
                 </option>
               ))}
             </select>
@@ -99,7 +99,7 @@ export default function Timeline({ version }: { version: number }) {
               <tbody>
                 {shown.map((point) => (
                   <tr key={point.note_id}>
-                    <td>{point.note_date}</td>
+                    <td>{shortDate(point.note_date)}</td>
                     <td>{point.severity}</td>
                   </tr>
                 ))}
@@ -158,11 +158,11 @@ function Chart({
           </g>
         ))}
         <text className="axis" x={x(first)} y={HEIGHT - 8} textAnchor={first === last ? "middle" : "start"}>
-          {points[0].note_date}
+          {shortDate(points[0].note_date)}
         </text>
         {first !== last && (
           <text className="axis" x={x(last)} y={HEIGHT - 8} textAnchor="end">
-            {points[points.length - 1].note_date}
+            {shortDate(points[points.length - 1].note_date)}
           </text>
         )}
         {tip && (
@@ -185,7 +185,7 @@ function Chart({
               cy={y(point.severity)}
               r={14}
               tabIndex={0}
-              aria-label={`${point.note_date}: severity ${point.severity}`}
+              aria-label={`${shortDate(point.note_date)}: severity ${point.severity}`}
               onMouseEnter={() => onHover(point)}
               onMouseLeave={() => onHover(null)}
               onFocus={() => onHover(point)}
@@ -202,7 +202,7 @@ function Chart({
             top: `${(y(tip.severity) / HEIGHT) * 100}%`,
           }}
         >
-          <strong>{tip.severity}/10</strong> · {tip.note_date}
+          <strong>{tip.severity}/10</strong> · {shortDate(tip.note_date)}
         </div>
       )}
     </div>

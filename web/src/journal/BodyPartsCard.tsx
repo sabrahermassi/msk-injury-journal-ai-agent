@@ -1,4 +1,5 @@
 import type { InjurySummary } from "./api";
+import { sentenceCase } from "./words";
 
 export default function BodyPartsCard({
   title,
@@ -9,7 +10,9 @@ export default function BodyPartsCard({
   injuries: InjurySummary[];
   limit?: number;
 }) {
-  const named = injuries.filter((injury) => injury.body_part !== null).slice(0, limit);
+  const named = injuries
+    .filter((injury): injury is InjurySummary & { body_part: string } => injury.body_part !== null)
+    .slice(0, limit);
   if (named.length === 0) return null;
   return (
     <section className="card">
@@ -17,7 +20,7 @@ export default function BodyPartsCard({
       <ul>
         {named.map((injury) => (
           <li key={injury.body_part}>
-            <span className="name">{injury.body_part}</span> · {injury.note_count}{" "}
+            {sentenceCase(injury.body_part)} · {injury.note_count}{" "}
             {injury.note_count === 1 ? "note" : "notes"}
           </li>
         ))}

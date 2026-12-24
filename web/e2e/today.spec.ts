@@ -28,7 +28,7 @@ test("the app opens on Today, with the newest notes and the counts", async ({ pa
   // five at most, and without the date the note starts with
   await expect(page.locator(".recent .note-text")).toHaveText([6, 5, 4, 3, 2].map((id) => `Made-up note ${id}.`));
   await expect(page.locator(".page:not([hidden]) .record dd")).toHaveText(["6", "1", "0"]); // notes, body parts, PDFs
-  await expect(page.locator(".page:not([hidden]) .rail li")).toHaveText(["knee · 5 notes"]);
+  await expect(page.locator(".page:not([hidden]) .rail li")).toHaveText(["Knee · 5 notes"]);
 });
 
 test("an example question fills the box and sends nothing", async ({ page }) => {
@@ -63,6 +63,72 @@ test("a date that is part of a sentence, or is another day, stays in the note", 
   await page.goto("/");
 
   await expect(page.locator(".recent .note-text")).toHaveText(texts);
+});
+
+test("a repeated date with no full stop after it is hidden too", async ({ page }) => {
+  await answerEverything(page);
+  await page.route("**/api/journal", (route) => route.fulfill({ json: [note(1, "March 1, 2024 Made-up note.")] }));
+  await page.goto("/");
+
+  await expect(page.locator(".recent .note-text")).toHaveText("Made-up note.");
+});
+
+test("View all opens New entry, and a recent row opens its own note", async ({ page }) => {
+  await answerEverything(page);
+  await page.route("**/api/journal", (route) => route.fulfill({ json: [note(1, "March 1, 2024. Made-up note.")] }));
+  await page.goto("/");
+  const row = page.locator(".recent button");
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(row.locator(".note-text")).toHaveText("March 1, 2024. Made-up note.");
+  await row.click();
+  await expect(row.locator(".note-text")).toHaveText("Made-up note.");
+
+  await page.getByRole("button", { name: "View all" }).click();
+  await expect(page.getByRole("heading", { name: "Latest notes" })).toBeVisible();
+});
+
+test("half-typed PDF corrections and a draft note are still there after another page", async ({ page }) => {
+  await answerEverything(page);
+  const saved = {
+    id: 1, title: "made-up.pdf", page_count: 1, doc_date: "2024-03-01", doctor: null, clinic: null, diagnosis: null,
+    medications: null, follow_ups: null, body_part: "knee", doc_type: "report",
+  };
+  await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [saved] } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByLabel("New note").fill("Made-up draft.");
+  await page.getByRole("button", { name: "Upload a PDF" }).click();
+  await page.getByRole("button", { name: "Check fields" }).click();
+  await page.getByLabel("Doctor").fill("Dr. Made-up");
+
+  await page.getByRole("button", { name: "Write a note" }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Today" }).click();
+  await page.getByRole("button", { name: "New entry" }).click();
+  await expect(page.getByLabel("New note")).toHaveValue("Made-up draft.");
+  await page.getByRole("button", { name: "Upload a PDF" }).click();
+  await expect(page.getByLabel("Doctor")).toHaveValue("Dr. Made-up");
+});
+
+test("an upload started on New entry goes on while another page is shown", async ({ page }) => {
+  await answerEverything(page);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/documents", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { documents: [] } });
+    await held;
+    return route.fulfill({ status: 400, json: { error: "Made-up refusal." } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("button", { name: "Upload a PDF" }).click();
+  await page.locator(".file-input").setInputFiles({ name: "made-up.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+
+  await page.getByRole("navigation").getByRole("button", { name: "Today" }).click();
+  answer();
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("button", { name: "Upload a PDF" }).click();
+  await expect(page.locator(".upload-status")).toContainText("Made-up refusal.");
 });
 
 test("Today says what failed, and Try again loads it", async ({ page }) => {
