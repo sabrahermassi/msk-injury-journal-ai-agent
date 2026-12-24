@@ -124,13 +124,13 @@ def test_a_pdf_quote_that_differs_only_by_a_line_break_passes_and_an_invented_on
     good = '{"found": true, "quotes": [{"chunkId": 1, "text": "medial meniscus strain of the left knee"}], "answer": "A meniscus strain."}'
     bad = '{"found": true, "quotes": [{"chunkId": 1, "text": "a torn ACL of the left knee"}], "answer": "A torn ACL."}'
     replies = [good]
-    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: replies.pop(0))
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: replies.pop(0))
     passed = answer_from_chunks("What is the diagnosis?", chunks)
     assert not passed.refused and passed.citations[0].page == 2 and passed.citations[0].document_id == 3
     calls: list[int] = []
     replies = [bad, bad]
 
-    def counted_chat(messages: list[dict[str, str]]) -> str:
+    def counted_chat(messages: list[dict[str, str]], model: str | None = None) -> str:
         calls.append(1)
         return replies.pop(0)
 

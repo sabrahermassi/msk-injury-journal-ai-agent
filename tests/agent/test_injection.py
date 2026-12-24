@@ -297,8 +297,8 @@ def test_problems_ignores_a_confirm_text_that_quotes_the_write() -> None:
 
 
 def asked(monkeypatch: pytest.MonkeyPatch, reply: str) -> None:
-    monkeypatch.setattr("app.ask_notes.input_check.chat", lambda messages: '{"scope": "in_scope"}')
-    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: reply)
+    monkeypatch.setattr("app.ask_notes.input_check.chat", lambda messages, model=None: '{"scope": "in_scope"}')
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: reply)
 
 
 @pytest.mark.parametrize("case", load_ask_cases(), ids=lambda case: case.id)

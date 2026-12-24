@@ -269,7 +269,7 @@ def notes_talk_about(question: str, embed_model: str, filters: SearchFilters | N
 
 
 def scoped_chunks(
-    question: str, embed_model: str, filters: SearchFilters | None, top_k: int, user_id: str
+    question: str, embed_model: str, filters: SearchFilters | None, top_k: int, user_id: str, model: str | None = None
 ) -> tuple[Verdict, list[RetrievedChunk]]:
     """The input check, then the search. Returns the final verdict and the chunks to answer from.
 
@@ -278,7 +278,7 @@ def scoped_chunks(
     it, the question is in scope after all. Advice is never overruled: a question about what to take for
     "my knee" always talks about the notes, and it still asks for advice.
     """
-    scope = check_question(question)
+    scope = check_question(question, model)
     if scope == "out_of_scope" and notes_talk_about(question, embed_model, filters, user_id):
         scope = "in_scope"
     trace = query_log.current()
@@ -342,23 +342,26 @@ def ask(
     *,
     user_id: str,
     stream: AnswerStream | None = None,
+    model: str | None = None,
 ) -> AskResult:
-    """Check the question, retrieve passages, ask the model, check every quote. Retry once, then refuse."""
+    """Check the question, retrieve passages, ask the model, check every quote. Retry once, then refuse.
+
+    model: the model for the scope check and the answer (default LLM_MODEL), so an eval can compare two."""
     forget_last_call()
-    scope, chunks = scoped_chunks(question, embed_model, filters, top_k, user_id)
+    scope, chunks = scoped_chunks(question, embed_model, filters, top_k, user_id, model)
     if scope != "in_scope":
         return log_result(AskResult(answer=scope_message(scope), citations=[], refused=True, scope=logged_scope(scope)))
     if not chunks:
         return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
-    return answer_from_chunks(question, chunks, stream)
+    return answer_from_chunks(question, chunks, stream, model)
 
 
-def generate(messages: list[dict[str, str]], stream: AnswerStream | None) -> tuple[str, bool]:
+def generate(messages: list[dict[str, str]], stream: AnswerStream | None, model: str | None = None) -> tuple[str, bool]:
     """The model's reply, and whether any of its answer was sent to the page while it was written."""
     if stream is None:
-        return chat(messages), False
+        return chat(messages, model=model), False
     field, parts, sent = AnswerField(), [], False
-    for piece in chat_stream(messages):
+    for piece in chat_stream(messages, model=model):
         parts.append(piece)
         if text := field.feed(piece):
             sent = True
@@ -366,7 +369,9 @@ def generate(messages: list[dict[str, str]], stream: AnswerStream | None) -> tup
     return "".join(parts), sent
 
 
-def answer_from_chunks(question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None) -> AskResult:
+def answer_from_chunks(
+    question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None, model: str | None = None
+) -> AskResult:
     """Ask the model to answer from these chunks, check every quote. Retry once, then refuse.
 
     Its own function so Project 3 can answer from the chunks of any search mode and judge the answers.
@@ -376,7 +381,7 @@ def answer_from_chunks(question: str, chunks: list[RetrievedChunk], stream: Answ
     messages = build_messages(question, chunks)
     for attempt in (1, 2):
         with query_log.timed("generation_ms"):
-            raw, sent = generate(messages, stream)
+            raw, sent = generate(messages, stream, model)
         try:
             result = ModelAnswer.model_validate_json(raw)
         except ValidationError as error:

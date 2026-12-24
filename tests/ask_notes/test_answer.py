@@ -270,7 +270,7 @@ def test_answer_without_quotes_is_rejected(model: Prompts, monkeypatch: pytest.M
 
 def test_no_passages_means_refusal_without_calling_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.ask_notes.answer.best_search", lambda q, m, f, k, u: [])
-    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: pytest.fail("model should not be called"))
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: pytest.fail("model should not be called"))
     assert ask("Did I need an X-ray?", "nomic-embed-text", user_id="test-user").refused
 
 
@@ -339,7 +339,7 @@ def fake_stream(monkeypatch: pytest.MonkeyPatch, *replies: str, size: int = 7) -
             yield raw[i:i + size]
 
     monkeypatch.setattr("app.ask_notes.answer.chat_stream", fake_chat_stream)
-    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: pytest.fail("streamed: chat is not used"))
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: pytest.fail("streamed: chat is not used"))
 
 
 def test_a_checked_answer_is_streamed_whole_and_never_reset(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -378,7 +378,7 @@ def test_not_found_streams_nothing(model: Prompts, monkeypatch: pytest.MonkeyPat
 
 def test_without_a_stream_the_model_is_called_as_before(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_replies(monkeypatch, model, GOOD)
-    monkeypatch.setattr("app.ask_notes.answer.chat_stream", lambda messages: pytest.fail("no stream asked"))
+    monkeypatch.setattr("app.ask_notes.answer.chat_stream", lambda messages, model=None: pytest.fail("no stream asked"))
     assert ask("Did the doctor order an X-ray?", "nomic-embed-text", user_id="test-user").answer == "No, she said no X-ray was needed."
 
 

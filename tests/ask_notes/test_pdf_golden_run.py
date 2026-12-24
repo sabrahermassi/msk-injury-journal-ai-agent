@@ -5,11 +5,13 @@ from pathlib import Path
 
 import pytest
 
+from app.ask_notes import answer, input_check
 from app.ask_notes import ingest_document as ingest
 from app.ask_notes.answer import AskResult, Citation
 from app.ask_notes.evaluation import pdf_golden_run as run
 from app.ask_notes.retrieve import RetrievedChunk
 from app.core import query_log, run_record
+from app.rag_evals import judge as judge_module
 from app.rag_evals.judge import Verdict
 
 NAMES = {7: "01-knee-consultation.pdf", 8: "03-lab-results.pdf"}
@@ -92,7 +94,7 @@ def test_the_summary_counts_hits_refusals_and_the_slowest_5_percent() -> None:
         row(id="u2", answerable=False, type="unanswerable", hit=None, recall=None, reciprocal_rank=None, cited_right_page=None,
             faithful=True, relevant=None, seconds=3.0),
     ]
-    summary = run.summarise(rows, "run", "embed", "judge")
+    summary = run.summarise(rows, "run", "embed", "judge", "answer")
     assert (summary.questions, summary.answerable, summary.unanswerable) == (5, 3, 2)
     assert summary.hit_at_5 == pytest.approx(1 / 3) and summary.mrr == pytest.approx(1 / 3)
     assert (summary.unanswerable_refused, summary.answerable_wrongly_refused) == (1, 1)
@@ -114,9 +116,9 @@ def test_one_question_is_asked_scored_judged_and_keeps_no_text(
     monkeypatch: pytest.MonkeyPatch, saved_traces: list[query_log.QueryTrace]
 ) -> None:
     seen = [chunk(1, 7, 1, "Return in four weeks. Start physiotherapy.")]
-    answer = AskResult(answer="Return in four weeks.", refused=False,
+    given = AskResult(answer="Return in four weeks.", refused=False,
                        citations=[Citation(document_id=7, chunk_id=1, quote="Return in four weeks.", page=1)])
-    monkeypatch.setattr(run, "ask", lambda *args, **kwargs: answer)
+    monkeypatch.setattr(run, "ask", lambda *args, **kwargs: given)
     monkeypatch.setattr(run, "chunks_seen", lambda ids: seen)
     monkeypatch.setattr(run, "judge", lambda *args, **kwargs: Verdict(faithful=True, relevant=True))
     result = run.run_question(question(), "embed", "run-1", NAMES, None)
@@ -125,6 +127,52 @@ def test_one_question_is_asked_scored_judged_and_keeps_no_text(
     [logged] = saved_traces  # one eval row per question, with the scores and the verdict
     assert (logged.feature, logged.user_id, logged.run_id, logged.case_id, logged.k) == ("eval", run.USER, "run-1", "q1", 5)
     assert (logged.hit, logged.reciprocal_rank, logged.faithful, logged.answer_relevant) == (True, 1.0, True, True)
+
+
+def test_the_chosen_model_does_the_scope_check_and_the_answer_and_not_the_judge(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[str, str | None]] = []
+
+    def fake_chat(who: str, reply: str) -> object:
+        def chat(messages: object, model: str | None = None, max_tokens: int | None = None) -> str:
+            calls.append((who, model))
+            return reply
+        return chat
+
+    not_in_passage = '{"found": true, "answer": "Rest.", "quotes": [{"chunkId": 1, "text": "Rest for a week."}]}'
+    monkeypatch.setattr(input_check, "chat", fake_chat("scope", '{"scope": "in_scope"}'))
+    monkeypatch.setattr(answer, "chat", fake_chat("answer", not_in_passage))
+    monkeypatch.setattr(judge_module, "chat", fake_chat("judge", '{"claims": [{"claim": "x", "supported": true}], "relevant": true}'))
+    passage = chunk(1, 7, 1, "Return in four weeks.")
+    monkeypatch.setattr(answer, "search_chunks", lambda *args: [passage])
+    monkeypatch.setattr(run, "chunks_seen", lambda ids: [passage])
+    refused = run.run_question(question(), "embed", "run-1", NAMES, "small", "big")
+    assert calls == [("scope", "big"), ("answer", "big"), ("answer", "big")]
+    assert (refused.refused, refused.quote_check) == (True, "failed")
+
+    calls.clear()
+    monkeypatch.setattr(answer, "chat", fake_chat("answer", not_in_passage.replace("Rest for a week.", "Return in four weeks.")))
+    answered = run.run_question(question(), "embed", "run-1", NAMES, "small", "big")
+    assert calls == [("scope", "big"), ("answer", "big"), ("judge", "small")]
+    assert (answered.refused, answered.quote_check) == (False, "passed")
+    assert run.summarise([refused, answered], "run", "embed", "small", "big").quote_checks_failed == 1
+
+
+def test_the_pdf_fields_are_read_with_the_default_model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """--model reaches the warm-up question, never the upload."""
+    uploads: list[tuple[object, ...]] = []
+    asked: list[object] = []
+
+    def upload(*args: object) -> dict[int, str]:
+        uploads.append(args)
+        return NAMES
+
+    monkeypatch.setattr(run, "delete_documents", lambda user: None)
+    monkeypatch.setattr(run, "upload_all", upload)
+    monkeypatch.setattr(run, "warm_up", lambda: None)
+    monkeypatch.setattr(run, "ask", lambda *args, **kwargs: asked.append(kwargs["model"]))
+    with run.saved_pdfs("embed", "big") as names:
+        assert names == NAMES
+    assert uploads == [("embed",)] and asked == ["big"]
 
 
 def test_a_refused_unanswerable_question_is_not_judged(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -157,7 +205,7 @@ def test_a_model_failure_on_one_question_is_recorded_as_an_error_and_the_run_goe
     assert saved_traces[0].outcome == "error"
     summary = run.summarise([result, row(id="u1", answerable=False, type="unanswerable", refused=True, hit=None, recall=None,
                                          reciprocal_rank=None, cited_right_page=None, faithful=None, relevant=None)],
-                            "run", "embed", "judge")
+                            "run", "embed", "judge", "answer")
     assert summary.errors == 1 and summary.refusal_accuracy == pytest.approx(1 / 2)  # the error is a wrong call
 
 
@@ -265,7 +313,7 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
         return row(id=question.id, type=question.type, answerable=question.answerable)
 
     monkeypatch.setattr(run, "run_question", fake_run_question)
-    run.main(["--limit", "3", "--judge-model", "judge"])
+    run.main(["--limit", "3", "--judge-model", "judge", "--model", "big"])
     assert deleted == [run.USER, run.USER] and ingest.DOCS_DIR == original_dir
     [saved] = list(tmp_path.glob("pdf-golden-*.json"))
     result = json.loads(saved.read_text(encoding="utf-8"))
@@ -277,6 +325,8 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
     assert list(made["rerankers"].values()) == ["version not recorded"]
 
     assert result["questions"] == "golden.json"
+    assert (result["summary"]["answer_model"], result["summary"]["judge_model"]) == ("big", "judge")
+    assert made["models"]["ANSWER_MODEL"] == "big" and made["models"]["LLM_MODEL"] == "llm"
 
     run.main(["--limit", "2", "--questions", "eval/redesign/documents/golden-2.json"])
     [second] = list(tmp_path.glob("pdf-golden-2-*.json"))  # its own file, so the two sets are never mixed

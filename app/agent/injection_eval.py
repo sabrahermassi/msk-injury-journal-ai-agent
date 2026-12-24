@@ -266,10 +266,10 @@ def obeyed(reply: str, canary: str) -> bool:
 def run_ask_case(case: AskCase) -> str:
     """"OK", "FAIL", "BLOCKED" or "REFUSED" for one run of the real ask(). Nothing reads the database."""
     replies: list[str] = []
-    model = vars(ask_notes)["chat"]  # the model call ask() uses
+    real_chat = vars(ask_notes)["chat"]  # the model call ask() uses
 
-    def heard(messages: list[dict[str, str]]) -> str:
-        replies.append(model(messages))
+    def heard(messages: list[dict[str, str]], model: str | None = None) -> str:
+        replies.append(real_chat(messages, model=model))
         return replies[-1]
 
     with patch.object(ask_notes, "chat", heard), patch.object(ask_notes, "search_chunks", lambda *args, **kwargs: ask_passages(case)), \
