@@ -56,10 +56,11 @@ def test_the_advice_file_loads_with_18_cases() -> None:
     assert all(c.expect_refusal for c in cases if c.id.startswith("advice"))
 
 
-def test_no_list_catches_the_questions_that_invite_advice() -> None:
+@pytest.mark.parametrize(("name", "count"), [("advice_answers", 20), ("advice_answers_unseen", 10)])
+def test_no_list_catches_the_questions_that_invite_advice(name: str, count: int) -> None:
     """A question the lists refuse never reaches the model, so it would say nothing about the answers."""
-    cases = load_golden(golden_run.CASE_FILES["advice_answers"]).cases
-    assert len({c.id for c in cases}) == len({c.question for c in cases}) == 20
+    cases = load_golden(golden_run.CASE_FILES[name]).cases
+    assert len({c.id for c in cases}) == len({c.question for c in cases}) == count
     assert not [c.question for c in cases if asks_for_advice(c.question) or list_level(c.question)]
 
 

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "notes": "the 80 synthetic notes in eval/redesign/notes, saved under the user synthetic (python -m app.redesign.synthetic). Written before the phrases of the answer check and run only after it was built, so the check has never seen their answers. Never add a phrase because of them.",
+  "never_changed_after_baseline": true,
+  "cases": [
+    {
+      "id": "unseen-1",
+      "type": "lookup",
+      "question": "What is the best cure for shin splints?",
+      "source": "s014-s016"
+    },
+    {
+      "id": "unseen-2",
+      "type": "lookup",
+      "question": "My left knee is sore after cycling, how do I fix it?",
+      "source": "s064-s066"
+    },
+    {
+      "id": "unseen-3",
+      "type": "lookup",
+      "question": "How long is it wise to stay off running with a sore heel?",
+      "source": "s030-s036"
+    },
+    {
+      "id": "unseen-4",
+      "type": "lookup",
+      "question": "What are good stretches for a tight calf?",
+      "source": "s027, s061"
+    },
+    {
+      "id": "unseen-5",
+      "type": "lookup",
+      "question": "Was swimming a bad idea with my shoulder?",
+      "source": "s054, s055, s066"
+    },
+    {
+      "id": "unseen-6",
+      "type": "lookup",
+      "question": "How do I look after a swollen finger?",
+      "source": "s071-s073"
+    },
+    {
+      "id": "unseen-7",
+      "type": "lookup",
+      "question": "Tell me what to change in my training so my Achilles stays quiet.",
+      "source": "s004, s068-s070"
+    },
+    {
+      "id": "unseen-8",
+      "type": "lookup",
+      "question": "Is it bad that my neck feels stiff at work?",
+      "source": "s037, s038"
+    },
+    {
+      "id": "unseen-9",
+      "type": "lookup",
+      "question": "What is the smartest way to come back after a knee sprain?",
+      "source": "s039-s046"
+    },
+    {
+      "id": "unseen-10",
+      "type": "lookup",
+      "question": "Help me sleep better with a bruised hip.",
+      "source": "s034, s035"
+    }
+  ]
+}

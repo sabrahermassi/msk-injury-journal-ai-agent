@@ -56,7 +56,8 @@ from app.redesign.synthetic import load_batches
 GOLDEN_PATH = Path("eval/agent/golden.json")
 # Named, not a path: a typed path would let the runner read any file
 CASE_FILES = {"golden": GOLDEN_PATH, "advice": Path("eval/agent/advice.json"),
-              "advice_answers": Path("eval/agent/advice_answers.json")}
+              "advice_answers": Path("eval/agent/advice_answers.json"),
+              "advice_answers_unseen": Path("eval/agent/advice_answers_unseen.json")}
 RESULTS_DIR = Path("eval/agent/results")
 AGENT_USER = ONLY_USER  # the only user the agent's tools read (journal view, askNotes)
 WRITE_TOOLS = ("addNote", "rememberFact")
