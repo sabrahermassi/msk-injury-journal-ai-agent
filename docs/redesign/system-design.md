@@ -706,9 +706,9 @@ Approved on 2026-12-24, with the rest of this design:
 3. **The crisis guard has a limit per user** (#235). Someone over it is checked by the phrase lists only, which miss some wordings. Without a limit, one person can weaken the check for everyone.
 4. **The router is on for the live app** (`AGENT_ROUTER=hybrid`), because the targets were measured with it.
 
-### Still open
+Also approved on 2026-12-24, added from later tickets: off switches, reports of a wrong answer, the two PDF checks, the alerts, long prompts, and the list of packages and models.
 
-**Added after that approval**, from later tickets, and waiting for the owner's OK: off switches, reports of a wrong answer, the two PDF checks, the alerts, long prompts, and the list of packages and models.
+### Still open
 
 **The hosting.** The server test decides it. The Mac passes with 97 of 100. The free server will probably be too slow (a guess): see [server-test.md](server-test.md).
 
