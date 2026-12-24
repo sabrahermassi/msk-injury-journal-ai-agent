@@ -429,13 +429,15 @@ Error events in the answer stream have the same three fields.
 | `POST /api/auth/logout` | none | `204`, session ended | `401` | #220 |
 | `POST /api/auth/logout-all` | none | `204` | `401` | #220 |
 | `GET /api/auth/me` | none | `200` `{email, demo, needs_consent}` | `401` | #220, #239 |
-| `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `422` `weak_password`, `429` | #220, #239 |
+| `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `429` | #220, #239 |
 | `POST /api/auth/reset` | `{code, password}` | `204`, every session ended | `400` `bad_link`, `422`, `429` | #220 |
 | `POST /api/auth/consent` | `{version}` | `204` | `401`, `422` | #239 |
 | `POST /api/account/delete` | `{password}` | `204` | `403` `wrong_password`, `429` | #220 |
 | `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `403` `wrong_password`, `403` `demo`, `429` | #239 |
 | `GET /api/privacy` | none | `200` `{name, contact, version}` | | #239 |
 | `POST /api/demo` | none | `204` and the cookie | `429` | #238 |
+
+**An invite for an email that has an account** answers `409`: "This email already has an account. Log in, or ask for a reset link." The invite stays unused. Only someone holding a valid invite can learn this, and each try counts against the limit for links (#235).
 
 ### PDF jobs (#222, #224)
 
