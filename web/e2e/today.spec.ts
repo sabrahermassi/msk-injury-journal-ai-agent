@@ -56,6 +56,15 @@ test("a note with no saved date keeps the date written in it", async ({ page }) 
   await expect(page.locator(".recent .note-text")).toHaveText("March 1, 2024. Made-up note.");
 });
 
+test("a date that is part of a sentence, or is another day, stays in the note", async ({ page }) => {
+  await answerEverything(page);
+  const texts = ["March 2, 2024 was a made-up day.", "March 9, 2024. Made-up note."];
+  await page.route("**/api/journal", (route) => route.fulfill({ json: [note(2, texts[0]), note(1, texts[1])] }));
+  await page.goto("/");
+
+  await expect(page.locator(".recent .note-text")).toHaveText(texts);
+});
+
 test("Today says what failed, and Try again loads it", async ({ page }) => {
   await answerEverything(page);
   let working = false;

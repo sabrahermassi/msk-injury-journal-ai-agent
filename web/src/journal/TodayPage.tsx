@@ -10,9 +10,16 @@ import "./JournalPage.css";
 
 const RECENT = 5;
 const BODY_PARTS = 6;
-// Many notes start with their own date; the row already shows it.
-const LEADING_DATE =
-  /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\.?\s+/;
+const MONTHS = "January February March April May June July August September October November December".split(" ");
+
+// Hidden only when it stands alone and repeats the row's date, so a sentence about another day is never cut.
+function withoutDate(text: string, noteDate: string | null) {
+  const found = /^([A-Z][a-z]+) (\d{1,2}), (\d{4})\.\s+/.exec(text);
+  if (!found || !noteDate) return text;
+  const [prefix, month, day, year] = found;
+  const written = `${year}-${String(MONTHS.indexOf(month) + 1).padStart(2, "0")}-${day.padStart(2, "0")}`;
+  return written === noteDate ? text.slice(prefix.length) : text;
+}
 
 function greeting(hour: number) {
   if (hour < 12) return "Good morning";
@@ -46,7 +53,7 @@ export default function TodayPage() {
           {recent.map((note) => (
             <li key={note.id}>
               <span className="part">{note.body_part ?? "Note"}</span>
-              <span className="note-text">{note.note_date ? note.text.replace(LEADING_DATE, "") : note.text}</span>
+              <span className="note-text">{withoutDate(note.text, note.note_date)}</span>
               <span className="when">{note.note_date ? shortDate(note.note_date) : "No date"}</span>
             </li>
           ))}
