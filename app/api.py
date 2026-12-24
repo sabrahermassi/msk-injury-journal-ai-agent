@@ -16,6 +16,7 @@ from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
 from app.core.allowed_callers import AllowedCallersOnly
 from app.core import embed, llm
+from app.core.auth_router import router as auth_router
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import BodySizeLimit
@@ -47,6 +48,7 @@ app.state.forget_chats = forget_chats  # for the note and PDF delete routes: app
 app.add_middleware(BodySizeLimit, path_limits={"/documents": UPLOAD_LIMIT})
 # added last, so it runs first: a foreign website is refused before anything reads its body
 app.add_middleware(AllowedCallersOnly)
+app.include_router(auth_router)
 app.include_router(ask_notes_router)
 app.include_router(documents_router)
 app.include_router(agent_router)

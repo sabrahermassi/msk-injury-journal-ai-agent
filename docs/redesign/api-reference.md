@@ -297,6 +297,14 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `PUT /documents/{document_id}/fields` | as `/api/documents/:id/fields` | `200`, the document | TS API |
 | `GET /documents/{document_id}/file` | none | `200`, the PDF bytes | TS API |
 | `DELETE /documents/{document_id}` | none | `204`, no body | TS API |
+| `POST /auth/login` | `{email, password}` | `200`, `{session_id}` | not yet (#220) |
+| `POST /auth/logout`, `POST /auth/logout-all` | `X-Session-Id` header | `204`: this session, or every session of the user, has ended | not yet (#220) |
+| `GET /auth/me` | `X-Session-Id` header | `200`, `{email}` | not yet (#220) |
+| `POST /auth/invite` | `{code, email, password}` | `200`, `{session_id}` of the new account | not yet (#220) |
+| `POST /auth/reset` | `{code, password}` | `204`: the password is changed and every session has ended | not yet (#220) |
+
+**The account routes** are built in Python only: no page or other route uses them yet. They refuse with `detail` as `{"code", "message"}`:
+`401` `bad_login` (a wrong password and an unknown email alike), `401` `no_session`, `400` `bad_link` (unknown, used or ended), `409` `email_in_use`, `422` `weak_password` (12 to 1,024 characters).
 
 **How Python answers errors.** The body is `{"detail": ...}`, with one exception: an unhandled exception (`500`) gets Starlette's default plain-text answer, `Internal Server Error`, not JSON. A client must not assume every error body parses as JSON.
 

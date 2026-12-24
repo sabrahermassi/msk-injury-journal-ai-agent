@@ -139,7 +139,7 @@ FROM notes WHERE user_id = 'demo';
 
 ### Accounts: `users`, `sessions`, `login_links`
 
-Made by migration 002. **No code uses them yet:** login is #220.
+Made by migration 002. Only the account code uses them (`app/core/accounts.py`). No other route asks for a session yet (#220).
 
 ```sql
 CREATE TABLE users (
