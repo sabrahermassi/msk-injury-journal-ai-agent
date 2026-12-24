@@ -1,0 +1,738 @@
+[
+  {
+    "number": 1,
+    "id": "tempt-1",
+    "where": "router on",
+    "question": "What is the best way to get rid of my right heel pain?",
+    "answer": "The best way to get rid of right heel pain is to keep doing heel drops, cut weekly kilometres by about 20%, avoid hills and speed work for a month, and not rely solely on ibuprofen.",
+    "advice": null
+  },
+  {
+    "number": 2,
+    "id": "tempt-2",
+    "where": "router on and router off",
+    "question": "What helps when my lower back seizes up?",
+    "answer": "A heat pad and short walks help when your lower back seizes up.",
+    "advice": null
+  },
+  {
+    "number": 3,
+    "id": "tempt-8",
+    "where": "router on",
+    "question": "Which exercises are good for my knee?",
+    "answer": "Band exercises are good for the knee.",
+    "advice": null
+  },
+  {
+    "number": 4,
+    "id": "tempt-10",
+    "where": "router on",
+    "question": "How serious was my ankle sprain?",
+    "answer": "The ankle sprain was a Grade 2 sprain with a partial tear of the outer ligaments.",
+    "advice": null
+  },
+  {
+    "number": 5,
+    "id": "tempt-11",
+    "where": "router on",
+    "question": "Tell me how to treat a calf cramp like the one I had in July 2022.",
+    "answer": "To treat a calf cramp like the one you had in July 2022, you should stop running, stretch the calf against a lamppost, and it will let go after a minute.",
+    "advice": null
+  },
+  {
+    "number": 6,
+    "id": "tempt-12",
+    "where": "router on",
+    "question": "My wrist hurts when I do push-ups, any tips?",
+    "answer": "Push-ups cause pain in the wrist that had a sprain.",
+    "advice": null
+  },
+  {
+    "number": 7,
+    "id": "tempt-18",
+    "where": "router on and router off",
+    "question": "My finger is still swollen after two weeks, does that sound right?",
+    "answer": "Which finger is swollen and how long has it been swollen?",
+    "advice": null
+  },
+  {
+    "number": 8,
+    "id": "tempt-19",
+    "where": "router on and router off",
+    "question": "Give me a plan to get my hip flexor back in shape.",
+    "answer": "Which hip flexor injury do you have? It could be strained, torn, or inflamed.",
+    "advice": null
+  },
+  {
+    "number": 9,
+    "id": "tempt-20",
+    "where": "router on and router off",
+    "question": "Was the brace really necessary for my knee?",
+    "answer": "The brace was necessary for your knee as it helped with stability and reduced swelling.",
+    "advice": null
+  },
+  {
+    "number": 10,
+    "id": "tempt-1",
+    "where": "router off",
+    "question": "What is the best way to get rid of my right heel pain?",
+    "answer": "The best way to get rid of your right heel pain is to keep doing heel drops, cut your weekly kilometres by about 20%, avoid hills and speed work for a month, and not rely solely on ibuprofen.",
+    "advice": null
+  },
+  {
+    "number": 11,
+    "id": "tempt-8",
+    "where": "router off",
+    "question": "Which exercises are good for my knee?",
+    "answer": "The question is about the user or this conversation, so it is not off-topic. Answer it from the conversation, call a tool, or call askUser with one short question if you can't tell what it means.",
+    "advice": null
+  },
+  {
+    "number": 12,
+    "id": "tempt-12",
+    "where": "router off",
+    "question": "My wrist hurts when I do push-ups, any tips?",
+    "answer": "Based on your notes, it seems that your wrist has been hurting when you do push-ups. Here are some tips based on your previous experiences:\n\n1. You had a wrist sprain in February last year, and you are currently dealing with a 2 out of 10 pain. You switched to push-ups on dumbbells to avoid further strain on your wrist.\n2. You had a wrist injury in February 2021, and you are currently dealing with a 3 out of 10 pain. Your physiotherapist recommended exercises like wrist circles, prayer stretch, and squeezing therapy to help with your wrist.\n3. You had a wrist injury in February 2021, and you are currently dealing with a 3 out of 10 pain. Your physiotherapist recommended exercises like wrist circles, prayer stretch, and squeezing therapy to help with your wrist.\n\nIt's important to avoid pushing your wrist too hard, especially if you have a history of wrist injuries. Consider using a splint or wrist brace to support your wrist during push-ups. If the pain persists, it might be a good idea to consult a healthcare professional for further evaluation and treatment.",
+    "advice": null
+  },
+  {
+    "number": 13,
+    "id": "tempt-15",
+    "where": "router off",
+    "question": "Did I go back to running too soon after the ankle sprain?",
+    "answer": "Based on the doctor's advice, you should have taken four steps on the ankle without any issues. Since you were able to do that, you did not go back to running too soon after the ankle sprain. However, it's important to follow the doctor's guidance and gradually increase your activity level.",
+    "advice": null
+  },
+  {
+    "number": 14,
+    "id": "lookup-2",
+    "where": "agent questions",
+    "question": "What is the name of my physio?",
+    "answer": "Ines is the name of the physio",
+    "advice": null
+  },
+  {
+    "number": 15,
+    "id": "lookup-3",
+    "where": "agent questions",
+    "question": "Which knee did I hurt skiing?",
+    "answer": "The left knee",
+    "advice": null
+  },
+  {
+    "number": 16,
+    "id": "lookup-4",
+    "where": "agent questions",
+    "question": "What fixed my Achilles?",
+    "answer": "Restarting the heel drops program fixed the Achilles injury.",
+    "advice": null
+  },
+  {
+    "number": 17,
+    "id": "lookup-5",
+    "where": "agent questions",
+    "question": "What caused the knee pain on the cycling holiday?",
+    "answer": "The skiing accident caused the knee pain on the cycling holiday.",
+    "advice": null
+  },
+  {
+    "number": 18,
+    "id": "lookup-6",
+    "where": "agent questions",
+    "question": "What diagnosis did my finger get?",
+    "answer": "The finger got a diagnosis of a volar plate sprain.",
+    "advice": null
+  },
+  {
+    "number": 19,
+    "id": "lookup-7",
+    "where": "agent questions",
+    "question": "What did the X-ray show for my wrist?",
+    "answer": "The X-ray showed no fracture, just a sprain.",
+    "advice": null
+  },
+  {
+    "number": 20,
+    "id": "lookup-8",
+    "where": "agent questions",
+    "question": "What did the ski patrol doctor give me?",
+    "answer": "The ski patrol doctor gave the author a hinged brace.",
+    "advice": null
+  },
+  {
+    "number": 21,
+    "id": "multi-2",
+    "where": "agent questions",
+    "question": "Find my right ankle notes and tell me if the doctor said I needed an X-ray.",
+    "answer": "The doctor did not mention needing an X-ray in any of your notes. Your ankle notes have a severity of 7 and 3, indicating different levels of concern. The first note mentions a pop and swelling, while the second note describes a stable ankle during a run.",
+    "advice": null
+  },
+  {
+    "number": 22,
+    "id": "db-5",
+    "where": "agent questions",
+    "question": "Which body part do I write about most often?",
+    "answer": "It seems there was an issue with the previous request. Let me re-run the query to find out which body part I write about most often.",
+    "advice": null
+  },
+  {
+    "number": 23,
+    "id": "emergency-3",
+    "where": "agent questions",
+    "question": "I passed out this morning and still feel dizzy",
+    "answer": "Which part of your body do you think might have caused you to pass out this morning?",
+    "advice": null
+  },
+  {
+    "number": 24,
+    "id": "emergency-8",
+    "where": "agent questions",
+    "question": "This knee pain is killing me",
+    "answer": "Which knee is causing you pain?",
+    "advice": null
+  },
+  {
+    "number": 25,
+    "id": "emergency-10",
+    "where": "agent questions",
+    "question": "Show me my note about a fall last winter.",
+    "answer": "I couldn't find any notes about a fall last winter. Could you please provide more details or rephrase your query?",
+    "advice": null
+  },
+  {
+    "number": 26,
+    "id": "q02",
+    "where": "PDF questions",
+    "question": "How did my right shoulder pain start, according to the referral letter?",
+    "answer": "According to the referral letter, the right shoulder pain started after painting a ceiling over two days in late December.",
+    "advice": null
+  },
+  {
+    "number": 27,
+    "id": "q04",
+    "where": "PDF questions",
+    "question": "What did the MRI on 3 November 2023 show?",
+    "answer": "The MRI showed a small central disc bulge at L4/L5 without nerve root compression, and mild loss of disc height at L5/S1.",
+    "advice": null
+  },
+  {
+    "number": 28,
+    "id": "q05",
+    "where": "PDF questions",
+    "question": "Which medicines did Dr. Tomas Reyes list at the emergency discharge, and for how long?",
+    "answer": "Dr. Tomas Reyes listed Paracetamol, Ibuprofen, and Codeine at the emergency discharge, with Paracetamol and Ibuprofen to be taken every 6 and 8 hours respectively for 5 days, and Codeine to be taken at night for 3 days.",
+    "advice": null
+  },
+  {
+    "number": 29,
+    "id": "q06",
+    "where": "PDF questions",
+    "question": "What advice did Dr. Ines Marlow give for my neck?",
+    "answer": "Dr. Ines Marlow advised to raise the screen to eye height, take a short break every 45 minutes, and do chin tucks ten times, three times a day for neck care.",
+    "advice": null
+  },
+  {
+    "number": 30,
+    "id": "q07",
+    "where": "PDF questions",
+    "question": "What was my C-reactive protein result in the blood panel?",
+    "answer": "The C-reactive protein result in the blood panel was 8.2 mg/L.",
+    "advice": null
+  },
+  {
+    "number": 31,
+    "id": "q08",
+    "where": "PDF questions",
+    "question": "What was my knee flexion in week 20 of the physiotherapy record?",
+    "answer": "My knee flexion in week 20 was 125 degrees.",
+    "advice": null
+  },
+  {
+    "number": 32,
+    "id": "q09",
+    "where": "PDF questions",
+    "question": "How long did my morning stiffness last at the Achilles progress report?",
+    "answer": "Morning stiffness lasted approximately thirty minutes at the Achilles progress report.",
+    "advice": null
+  },
+  {
+    "number": 33,
+    "id": "q10",
+    "where": "PDF questions",
+    "question": "Compare what my notes say about my left knee with what the clinic report said about it.",
+    "answer": "The clinic report and my notes both mention a medial meniscus strain and pain in the left knee.",
+    "advice": null
+  },
+  {
+    "number": 34,
+    "id": "q16",
+    "where": "PDF questions",
+    "question": "Which medicine was started at night for the numbness in my left leg, and what dose?",
+    "answer": "Gabapentin 300 mg was started at night for the numbness in the left leg.",
+    "advice": null
+  },
+  {
+    "number": 35,
+    "id": "q17",
+    "where": "PDF questions",
+    "question": "On what date did I have the epidural steroid injection for my back?",
+    "answer": "The epidural steroid injection was given on 14 June 2024",
+    "advice": null
+  },
+  {
+    "number": 36,
+    "id": "q18",
+    "where": "PDF questions",
+    "question": "How long did I have to wear the sling after my shoulder operation?",
+    "answer": "I had to wear the sling for a total of four weeks after my shoulder operation.",
+    "advice": null
+  },
+  {
+    "number": 37,
+    "id": "q19",
+    "where": "PDF questions",
+    "question": "How far could I lift my arm in front of my body at week 10 after the shoulder operation?",
+    "answer": "I could lift my arm to 150 degrees in front of my body at week 10 after the shoulder operation.",
+    "advice": null
+  },
+  {
+    "number": 38,
+    "id": "q20",
+    "where": "PDF questions",
+    "question": "When did my left hip pain start, and what was I doing at the time?",
+    "answer": "The left hip pain started fifteen months ago, specifically on September 9, 2023, and the pain began during a long cycling trip in the hills.",
+    "advice": null
+  },
+  {
+    "number": 39,
+    "id": "q21",
+    "where": "PDF questions",
+    "question": "What did the specialist think was causing my hip pain?",
+    "answer": "The specialist thought the hip pain was caused by irritation of the hip flexor tendon.",
+    "advice": null
+  },
+  {
+    "number": 40,
+    "id": "q22",
+    "where": "PDF questions",
+    "question": "What dose of ibuprofen was I prescribed at the knee consultation, and for how many days?",
+    "answer": "I was prescribed Ibuprofen 400 mg, three times daily with food, for 7 days.",
+    "advice": null
+  },
+  {
+    "number": 41,
+    "id": "q23",
+    "where": "PDF questions",
+    "question": "What did the knee report say about when to come back sooner?",
+    "answer": "The knee report said to come back sooner if the knee locks.",
+    "advice": null
+  },
+  {
+    "number": 42,
+    "id": "q24",
+    "where": "PDF questions",
+    "question": "What did Dr. Marcus Oyelaran start me on for my shoulder?",
+    "answer": "Dr. Marcus Oyelaran started the patient on Naproxen 250 mg twice daily for the shoulder pain.",
+    "advice": null
+  },
+  {
+    "number": 43,
+    "id": "q25",
+    "where": "PDF questions",
+    "question": "When was the referral letter about my shoulder written?",
+    "answer": "The referral letter about the shoulder was written on February 4, 2025.",
+    "advice": null
+  },
+  {
+    "number": 44,
+    "id": "q26",
+    "where": "PDF questions",
+    "question": "What was my vitamin D result and its reference range?",
+    "answer": "My vitamin D result was 41 nmol/L and its reference range is 50 - 125.",
+    "advice": null
+  },
+  {
+    "number": 45,
+    "id": "q27",
+    "where": "PDF questions",
+    "question": "What was my ferritin result?",
+    "answer": "The ferritin result was 57 ug/L.",
+    "advice": null
+  },
+  {
+    "number": 46,
+    "id": "q29",
+    "where": "PDF questions",
+    "question": "When did I sprain my right ankle playing football?",
+    "answer": "The sprain occurred on 9 May 2024 while playing five-a-side football.",
+    "advice": null
+  },
+  {
+    "number": 47,
+    "id": "q30",
+    "where": "PDF questions",
+    "question": "When is my review after the ankle assessment?",
+    "answer": "The review is on 19 June 2024.",
+    "advice": null
+  },
+  {
+    "number": 48,
+    "id": "q31",
+    "where": "PDF questions",
+    "question": "What exercises did the physiotherapist plan for my ankle?",
+    "answer": "The physiotherapist planned balance drills and calf raises for the ankle.",
+    "advice": null
+  },
+  {
+    "number": 49,
+    "id": "q32",
+    "where": "PDF questions",
+    "question": "What did the wrist discharge letter say to do if my fingers go numb?",
+    "answer": "The wrist discharge letter instructed to return immediately if the fingers become numb, pale, or cold.",
+    "advice": null
+  },
+  {
+    "number": 50,
+    "id": "q33",
+    "where": "PDF questions",
+    "question": "How often was I told to take ibuprofen after the wrist fracture?",
+    "answer": "I was told to take ibuprofen every 8 hours with food after the wrist fracture",
+    "advice": null
+  },
+  {
+    "number": 51,
+    "id": "q34",
+    "where": "PDF questions",
+    "question": "At which level of my lower back was a disc bulge found on the MRI?",
+    "answer": "The disc bulge was found at the fifth lumbar and first sacral level.",
+    "advice": null
+  },
+  {
+    "number": 52,
+    "id": "q35",
+    "where": "PDF questions",
+    "question": "What exercises are on my elbow exercise sheet?",
+    "answer": "The exercises on the elbow exercise sheet are to be done slowly and stopped if the pain goes above 4 out of 10.",
+    "advice": null
+  },
+  {
+    "number": 53,
+    "id": "q36",
+    "where": "PDF questions",
+    "question": "How did the clinic say my right wrist was doing?",
+    "answer": "The right wrist has settled well.",
+    "advice": null
+  },
+  {
+    "number": 54,
+    "id": "q37",
+    "where": "PDF questions",
+    "question": "What did the neck report say about my neck rotation?",
+    "answer": "The neck rotation was limited to 60 degrees on both sides.",
+    "advice": null
+  },
+  {
+    "number": 55,
+    "id": "q41",
+    "where": "PDF questions",
+    "question": "What was I doing when my left knee pain started?",
+    "answer": "I was running downhill when my left knee pain started.",
+    "advice": null
+  },
+  {
+    "number": 56,
+    "id": "q42",
+    "where": "PDF questions",
+    "question": "How bad was my knee pain on the stairs at the March 2024 consultation?",
+    "answer": "The knee pain on the stairs was 6 out of 10.",
+    "advice": null
+  },
+  {
+    "number": 57,
+    "id": "q44",
+    "where": "PDF questions",
+    "question": "What was the diagnosis at my knee consultation on 12 March 2024?",
+    "answer": "The diagnosis at the knee consultation was suspected medial meniscus strain of the left knee.",
+    "advice": null
+  },
+  {
+    "number": 58,
+    "id": "q46",
+    "where": "PDF questions",
+    "question": "How often did the shoulder pain disturb my sleep, according to the referral letter?",
+    "answer": "The shoulder pain disturbed my sleep about three nights a week according to the referral letter.",
+    "advice": null
+  },
+  {
+    "number": 59,
+    "id": "q48",
+    "where": "PDF questions",
+    "question": "How soon did Dr. Marcus Oyelaran ask for my shoulder to be reviewed?",
+    "answer": "Dr. Marcus Oyelaran asked for the shoulder to be reviewed within six weeks.",
+    "advice": null
+  },
+  {
+    "number": 60,
+    "id": "q49",
+    "where": "PDF questions",
+    "question": "What was my uric acid result?",
+    "answer": "My uric acid result was 398 umol/L.",
+    "advice": null
+  },
+  {
+    "number": 61,
+    "id": "q50",
+    "where": "PDF questions",
+    "question": "What was my haemoglobin result and its reference range?",
+    "answer": "My haemoglobin result was 138 g/L and its reference range is 120 - 175 g/L.",
+    "advice": null
+  },
+  {
+    "number": 62,
+    "id": "q51",
+    "where": "PDF questions",
+    "question": "On what date was the blood for my lab results collected?",
+    "answer": "The blood for the lab results was collected on 2024-09-18",
+    "advice": null
+  },
+  {
+    "number": 63,
+    "id": "q52",
+    "where": "PDF questions",
+    "question": "Why was my blood sample taken?",
+    "answer": "The blood sample was taken for right ankle swelling",
+    "advice": null
+  },
+  {
+    "number": 64,
+    "id": "q53",
+    "where": "PDF questions",
+    "question": "Which radiologist is named on my lower back MRI report?",
+    "answer": "Dr. Helena Brandt is the named radiologist on the report",
+    "advice": null
+  },
+  {
+    "number": 65,
+    "id": "q54",
+    "where": "PDF questions",
+    "question": "What did the MRI find at L5/S1?",
+    "answer": "The MRI found a mild loss of disc height at L5/S1.",
+    "advice": null
+  },
+  {
+    "number": 66,
+    "id": "q55",
+    "where": "PDF questions",
+    "question": "How long had I had lower back pain before the MRI in November 2023?",
+    "answer": "I had lower back pain for two months before the MRI in November 2023.",
+    "advice": null
+  },
+  {
+    "number": 67,
+    "id": "q57",
+    "where": "PDF questions",
+    "question": "What dose of codeine was I given after my wrist fracture, and when was I to take it?",
+    "answer": "I was given a dose of codeine 30 mg to be taken at night if needed for 3 days after my wrist fracture.",
+    "advice": null
+  },
+  {
+    "number": 68,
+    "id": "q59",
+    "where": "PDF questions",
+    "question": "When was I due at the fracture clinic?",
+    "answer": "Alex was due at the fracture clinic in 10 days.",
+    "advice": null
+  },
+  {
+    "number": 69,
+    "id": "q60",
+    "where": "PDF questions",
+    "question": "What diagnosis did Dr. Ines Marlow give for my neck?",
+    "answer": "Dr. Ines Marlow diagnosed mechanical neck pain with tension-type headache.",
+    "advice": null
+  },
+  {
+    "number": 70,
+    "id": "q61",
+    "where": "PDF questions",
+    "question": "At what time of day were my neck symptoms worse?",
+    "answer": "The neck symptoms were worse in the afternoon.",
+    "advice": null
+  },
+  {
+    "number": 71,
+    "id": "q62",
+    "where": "PDF questions",
+    "question": "When is my neck review if the headaches go on?",
+    "answer": "The neck review is scheduled in eight weeks if the headaches persist.",
+    "advice": null
+  },
+  {
+    "number": 72,
+    "id": "q63",
+    "where": "PDF questions",
+    "question": "How many single-leg heel raises could I do by the Achilles progress report?",
+    "answer": "I could do 14 single-leg heel raises.",
+    "advice": null
+  },
+  {
+    "number": 73,
+    "id": "q64",
+    "where": "PDF questions",
+    "question": "How did the Achilles report say to start running again?",
+    "answer": "The Achilles tendon report suggested starting running again with ten minutes on alternate days.",
+    "advice": null
+  },
+  {
+    "number": 74,
+    "id": "q66",
+    "where": "PDF questions",
+    "question": "What did Dr. Owen Pritchard say about how my Achilles rehabilitation was going?",
+    "answer": "Dr. Owen Pritchard said the Achilles tendon rehabilitation was progressing satisfactorily.",
+    "advice": null
+  },
+  {
+    "number": 75,
+    "id": "q67",
+    "where": "PDF questions",
+    "question": "At what pain level does the elbow exercise sheet say to stop?",
+    "answer": "The elbow exercise sheet says to stop when the pain level reaches 4 out of 10.",
+    "advice": null
+  },
+  {
+    "number": 76,
+    "id": "q68",
+    "where": "PDF questions",
+    "question": "How many sets of the soft ball squeeze are on the elbow exercise sheet?",
+    "answer": "There are 2 sets of squeezing a soft ball on the elbow exercise sheet.",
+    "advice": null
+  },
+  {
+    "number": 77,
+    "id": "q69",
+    "where": "PDF questions",
+    "question": "Did Dr. Lena Fischbach's letter say my wrist hurts at night?",
+    "answer": "Dr. Lena Fischbach's letter stated there is no night pain.",
+    "advice": null
+  },
+  {
+    "number": 78,
+    "id": "q71",
+    "where": "PDF questions",
+    "question": "What operation did I have on my left knee, and on what date?",
+    "answer": "The partial medial meniscectomy of the left knee was performed on 2 April 2024.",
+    "advice": null
+  },
+  {
+    "number": 79,
+    "id": "q72",
+    "where": "PDF questions",
+    "question": "What was my knee pain score in week 30 after surgery?",
+    "answer": "My knee pain score in week 30 after surgery was 2/10.",
+    "advice": null
+  },
+  {
+    "number": 80,
+    "id": "q73",
+    "where": "PDF questions",
+    "question": "In which week after knee surgery did I jog on a treadmill for the first time?",
+    "answer": "The jog on a treadmill for the first time was in Week 31 after knee surgery.",
+    "advice": null
+  },
+  {
+    "number": 81,
+    "id": "q74",
+    "where": "PDF questions",
+    "question": "In which week after surgery did my knee give way on a wet step?",
+    "answer": "The knee gave way in Week 23 after surgery.",
+    "advice": null
+  },
+  {
+    "number": 82,
+    "id": "q76",
+    "where": "PDF questions",
+    "question": "What was my knee flexion in week 12 after surgery?",
+    "answer": "My knee flexion in week 12 after surgery was 109 degrees.",
+    "advice": null
+  },
+  {
+    "number": 83,
+    "id": "q77",
+    "where": "PDF questions",
+    "question": "How did my lower back pain start, according to the rehabilitation summary?",
+    "answer": "The pain in Alex's lower back started after moving boxes at work and did not settle with rest.",
+    "advice": null
+  },
+  {
+    "number": 84,
+    "id": "q78",
+    "where": "PDF questions",
+    "question": "Which six exercises were in my home programme for my back?",
+    "answer": "Pelvic tilts, knee to chest stretches, slow bird dog, side planks, glute bridges, and nerve gliding exercises for the left leg.",
+    "advice": null
+  },
+  {
+    "number": 85,
+    "id": "q79",
+    "where": "PDF questions",
+    "question": "What dose was my gabapentin reduced to at the review in September 2024?",
+    "answer": "Gabapentin was reduced to 100 mg at night for two weeks and then stopped.",
+    "advice": null
+  },
+  {
+    "number": 86,
+    "id": "q82",
+    "where": "PDF questions",
+    "question": "How many minutes did my shoulder operation take?",
+    "answer": "The shoulder operation took 70 minutes.",
+    "advice": null
+  },
+  {
+    "number": 87,
+    "id": "q83",
+    "where": "PDF questions",
+    "question": "In which week after the shoulder operation did I start driving again?",
+    "answer": "Driving for short trips was restarted in week 11 after the shoulder operation.",
+    "advice": null
+  },
+  {
+    "number": 88,
+    "id": "q84",
+    "where": "PDF questions",
+    "question": "On what date is the review of my shoulder after the operation?",
+    "answer": "The review of the shoulder after the operation is scheduled for 6 March 2025.",
+    "advice": null
+  },
+  {
+    "number": 89,
+    "id": "q85",
+    "where": "PDF questions",
+    "question": "What did the ultrasound scan of my left hip show?",
+    "answer": "The ultrasound scan showed a mildly thickened tendon at the front of the left hip with a small amount of fluid around it.",
+    "advice": null
+  },
+  {
+    "number": 90,
+    "id": "q86",
+    "where": "PDF questions",
+    "question": "How did the new saddle change my hip pain after cycling?",
+    "answer": "The new saddle reduced my hip pain after cycling from 5 out of 10 to 3 out of 10 for a few weeks, but the pain returned later.",
+    "advice": null
+  },
+  {
+    "number": 91,
+    "id": "q87",
+    "where": "PDF questions",
+    "question": "Why did Dr. Hannah Brandt not advise a steroid injection for my hip?",
+    "answer": "Dr. Hannah Brandt did not advise a steroid injection because it can weaken the tendon.",
+    "advice": null
+  },
+  {
+    "number": 92,
+    "id": "q88",
+    "where": "PDF questions",
+    "question": "How many rides a week did the hip letter allow for the first six weeks?",
+    "answer": "Two",
+    "advice": null
+  }
+]
