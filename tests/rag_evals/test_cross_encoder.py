@@ -11,6 +11,7 @@ from app.rag_evals.cross_encoder import (
     CrossEncoderRetriever,
     cross_rerank,
     load_scorer,
+    passage_text,
 )
 from app.rag_evals.retrievers import make_retriever
 from app.core.search_filters import SearchFilters
@@ -48,6 +49,38 @@ def test_reorders_by_the_cross_encoder_score() -> None:
     assert [c.chunk_id for c in reranked] == [2, 3, 1]
     assert [c.score for c in reranked] == [0.9, 0.4, 0.1]
     assert calls == [[("Did I need an X-ray?", c.text) for c in CHUNKS]]  # question paired with every passage
+
+
+def pdf_chunk(section_title: str | None, body_part: str | None) -> RetrievedChunk:
+    return RetrievedChunk(chunk_id=9, document_id=3, position=1, text="Balance drills daily.", score=0.5, body_part=body_part,
+                          severity=None, note_date=None, page=1, section_title=section_title)
+
+
+@pytest.mark.parametrize(("section_title", "body_part", "line"), [
+    ("PLAN", "right ankle", "Plan for the right ankle:"),
+    ("5. Follow-up", "left knee", "Follow-up for the left knee:"),
+    ("PLAN", None, "Plan:"),
+    (None, "right ankle", "About the right ankle:"),
+])
+def test_the_reranker_reads_a_pdf_chunk_with_its_section_and_body_part(section_title: str | None, body_part: str | None, line: str) -> None:
+    assert passage_text(pdf_chunk(section_title, body_part)) == f"{line}\nBalance drills daily."
+
+
+def test_a_pdf_chunk_with_no_section_and_no_body_part_and_a_note_are_read_as_they_are() -> None:
+    assert passage_text(pdf_chunk(None, None)) == "Balance drills daily."
+    note = chunk(1, "The ankle is swollen.").model_copy(update={"body_part": "ankle"})
+    assert passage_text(note) == "The ankle is swollen."
+
+
+def test_the_line_for_the_reranker_never_reaches_the_chunk_the_quotes_are_checked_against() -> None:
+    seen: list[str] = []
+
+    def score(pairs: list[tuple[str, str]]) -> list[float]:
+        seen.extend(text for _, text in pairs)
+        return [1.0]
+
+    [kept] = cross_rerank("What was the plan?", [pdf_chunk("PLAN", "right ankle")], score)
+    assert seen == ["Plan for the right ankle:\nBalance drills daily."] and kept.text == "Balance drills daily."
 
 
 def test_ties_keep_the_first_stage_order() -> None:

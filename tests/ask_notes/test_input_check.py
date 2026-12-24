@@ -20,7 +20,7 @@ def model_says(monkeypatch: pytest.MonkeyPatch, reply: str) -> list[str]:
     """The input check's model gives this reply. Returns the questions it was asked."""
     asked: list[str] = []
 
-    def fake_chat(messages: list[dict[str, str]]) -> str:
+    def fake_chat(messages: list[dict[str, str]], model: str | None = None) -> str:
         asked.append(messages[-1]["content"])
         return reply
 
@@ -90,7 +90,7 @@ def test_out_of_scope_is_overruled_when_the_notes_clearly_talk_about_it(monkeypa
     model_says(monkeypatch, '{"scope": "out_of_scope"}')
     notes_score(monkeypatch, MIN_SCORE + 0.1)
     reply = '{"found": true, "quotes": [{"chunkId": 1, "text": "I finished the 10 km in 54 minutes"}], "answer": "54 minutes."}'
-    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: reply)
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: reply)
     result = ask("What was my time in the 10 km race?", "nomic-embed-text", user_id="test-user")
     assert (result.scope, result.refused) == ("in_scope", False)
 
@@ -202,7 +202,7 @@ def test_in_scope_question_skips_the_cosine_check(monkeypatch: pytest.MonkeyPatc
     notes_score(monkeypatch, MIN_SCORE - 0.1)
     monkeypatch.setattr("app.ask_notes.answer.retrieve", lambda *args: pytest.fail("cosine check should not run"))
     reply = '{"found": true, "quotes": [{"chunkId": 1, "text": "I finished the 10 km in 54 minutes"}], "answer": "54 minutes."}'
-    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: reply)
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: reply)
     assert not ask("What was my time in the 10 km race?", "nomic-embed-text", user_id="test-user").refused
 
 

@@ -123,11 +123,11 @@ def test_a_note_saved_for_one_user_is_never_found_by_the_other(two_users: tuple[
 
     prompts: list[str] = []
 
-    def not_found(messages: list[dict[str, str]]) -> str:
+    def not_found(messages: list[dict[str, str]], model: str | None = None) -> str:
         prompts.append(messages[-1]["content"])
         return json.dumps({"found": False, "answer": "", "quotes": []})
 
-    monkeypatch.setattr(answer, "check_question", lambda question: "in_scope")
+    monkeypatch.setattr(answer, "check_question", lambda question, model: "in_scope")
     monkeypatch.setattr(answer, "chat", not_found)
     for registry in (ann, ben):
         prompts.append(registry.run("searchNotes", {"query": "knee"}))

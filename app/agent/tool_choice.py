@@ -94,7 +94,8 @@ def run_case(case: Case, hybrid: bool = False) -> Row:
     try:
         if hybrid:
             routed = run_hybrid(case.question, None, registry)
-            result, route = routed.result, routed.decision.route
+            result = routed.result
+            route = routed.decision.route if routed.direct else "agent"  # its tool may have failed: then the agent answered
         else:
             result = run_agent(case.question, registry)
     except Exception as error:  # noqa: BLE001 - a crashed run counts as a wrong choice, and the eval goes on
@@ -111,6 +112,11 @@ class Summary:
     errors: int
     average_seconds: float
     average_model_calls: float | None  # over the runs that finished; None if none did
+
+
+def wrong_routes(rows: list[Row]) -> list[str]:
+    """The cases the router answered directly with a tool that is not the expected one."""
+    return [row.case.id for row in rows if row.route != "agent" and row.case.expected != [row.route]]
 
 
 def summarize(rows: list[Row]) -> Summary:
@@ -134,6 +140,7 @@ def results(rows: list[Row], summary: Summary, mode: str = "agent") -> dict[str,
         "model": os.environ.get("LLM_MODEL"),  # noqa: TID251 - saved with the results; may be unset
         "mode": mode,
         "direct_routes": sum(row.route != "agent" for row in rows),
+        "wrong_routes": wrong_routes(rows),
         "right": summary.right,
         "total": summary.total,
         "right_percent": round(100 * summary.right / summary.total, 1),
@@ -190,6 +197,8 @@ def main(argv: list[str] | None = None) -> None:
     right = summary.right
     print(f"\nRight tools: {right}/{summary.total} ({100 * right / summary.total:.0f}%)")
     print(f"Crashed runs (model calls unknown): {summary.errors}")
+    if args.hybrid:
+        print(f"Wrong direct routes: {len(wrong_routes(rows))} {wrong_routes(rows)}")
     print(f"Average seconds: {summary.average_seconds:.1f}")
     calls = "n/a" if summary.average_model_calls is None else f"{summary.average_model_calls:.1f}"
     print(f"Average model calls (finished runs only): {calls}")

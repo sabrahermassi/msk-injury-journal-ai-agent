@@ -8,6 +8,7 @@ It runs locally through sentence-transformers (PyTorch underneath): the model do
 Hugging Face, then works offline, so notes never leave the machine.
 """
 
+import re
 from collections.abc import Callable
 from functools import lru_cache
 
@@ -35,11 +36,27 @@ def load_scorer(model_id: str) -> Scorer:
     return lambda pairs: [float(score) for score in model.predict(pairs)]
 
 
+def passage_text(chunk: RetrievedChunk) -> str:
+    """What the reranker reads: a note's text as it is, a PDF chunk's with its section and body part in front.
+
+    "Balance drills daily." says nothing about an ankle or a plan. Only the reranker sees this line: the chunk keeps its own
+    text, so the line can never be in a quote. A phrase works and a list does not ("PLAN | right ankle" stayed out of the
+    top 5: docs/redesign/pdf-ingestion-spec.md, "Section title in the search, measured")."""
+    if chunk.document_id is None:
+        return chunk.text
+    title = re.sub(r"^[\d.\s]+", "", chunk.section_title or "").strip().capitalize()  # "5. PLAN" -> "Plan"
+    if chunk.body_part:
+        about = f"{title} for the {chunk.body_part}" if title else f"About the {chunk.body_part}"
+    else:
+        about = title
+    return f"{about}:\n{chunk.text}" if about else chunk.text
+
+
 def cross_rerank(question: str, chunks: list[RetrievedChunk], scorer: Scorer) -> list[RetrievedChunk]:
     """The same chunks, best first by the cross-encoder's score; ties keep the first-stage order."""
     if not chunks:
         return []
-    scores = scorer([(question, chunk.text) for chunk in chunks])
+    scores = scorer([(question, passage_text(chunk)) for chunk in chunks])
     order = sorted(range(len(chunks)), key=lambda i: -scores[i])  # stable: ties keep order
     return [chunks[i].model_copy(update={"score": scores[i]}) for i in order]
 

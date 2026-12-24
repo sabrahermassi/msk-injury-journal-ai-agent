@@ -172,6 +172,24 @@ def test_hybrid_mode_records_the_route(monkeypatch: pytest.MonkeyPatch) -> None:
     assert (saved["mode"], saved["direct_routes"]) == ("hybrid", 1)
 
 
+def test_a_route_whose_tool_failed_is_the_agents_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    fallback = HybridResult(AgentResult("4 notes", "answered", 2, [step("askDatabase")]), Decision("searchNotes", "searchNotes 0.9"),
+                            notes=["searchNotes failed, sent to the agent"])
+    monkeypatch.setattr(tool_choice, "run_hybrid", lambda question, router, registry: fallback)
+    row = run_case(Case(id="db-x", question="how many notes?", expected=["askDatabase"]), hybrid=True)
+    assert (row.right, row.route, tool_choice.wrong_routes([row])) == (True, "agent", [])
+
+
+def test_a_wrong_route_is_a_direct_answer_by_another_tool_than_the_expected_one() -> None:
+    def row(name: str, expected: list[str], route: str) -> tool_choice.Row:
+        return tool_choice.Row(Case(id=name, question="?", expected=expected), set(), False, 1.0, 0, "answered", route)
+
+    rows = [row("search-1", ["searchNotes"], "searchNotes"), row("ask-1", ["askNotes"], "searchNotes"),
+            row("multi-1", ["askNotes", "searchNotes"], "askNotes"), row("db-1", ["askDatabase"], "agent")]
+    assert tool_choice.wrong_routes(rows) == ["ask-1", "multi-1"]
+    assert tool_choice.results(rows, tool_choice.summarize(rows), "hybrid")["wrong_routes"] == ["ask-1", "multi-1"]
+
+
 def test_comparison_shows_both_runs_and_the_cases_that_changed() -> None:
     saved = {"mode": "agent", "right_percent": 78.0, "average_seconds": 2.62, "average_model_calls": 1.98,
              "cases": [{"id": "search-1", "right": True}, {"id": "multi-1", "right": False}]}

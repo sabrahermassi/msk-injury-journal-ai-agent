@@ -38,7 +38,7 @@ def replies(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Fake retrieval (always CHUNKS) and a fake model; each test sets the replies."""
     queue: list[str] = []
     monkeypatch.setattr("app.ask_notes.answer.best_search", lambda q, m, f, k, u: CHUNKS)
-    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: queue.pop(0))
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: queue.pop(0))
     monkeypatch.setenv("EMBED_MODEL", "nomic-embed-text")
     return queue
 
@@ -91,7 +91,7 @@ def test_a_crisis_is_logged_without_retrieval(replies: list[str], saved_traces: 
 
 
 def test_model_down_is_logged_as_error(monkeypatch: pytest.MonkeyPatch, saved_traces: list[QueryTrace]) -> None:
-    def down(messages: object) -> str:
+    def down(messages: object, model: str | None = None) -> str:
         raise ModelUnavailableError("The language model is not responding.")
 
     monkeypatch.setattr("app.ask_notes.answer.best_search", lambda q, m, f, k, u: CHUNKS)

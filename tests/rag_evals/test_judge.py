@@ -43,7 +43,7 @@ class Fixed:
 
 def models(monkeypatch: pytest.MonkeyPatch, answer: str, verdict: str) -> None:
     """Fake answer model (Project 2) and fake judge."""
-    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: answer)
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: answer)
     monkeypatch.setattr("app.rag_evals.judge.chat", lambda messages, model=None: verdict)
 
 
@@ -104,7 +104,7 @@ def test_a_refusal_is_not_judged_and_counts_as_not_relevant(monkeypatch: pytest.
 
 
 def test_no_chunks_means_no_model_calls(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages: pytest.fail("model should not be called"))
+    monkeypatch.setattr("app.ask_notes.answer.chat", lambda messages, model=None: pytest.fail("model should not be called"))
     judged, _, _, _ = judge_case(CASE, Fixed([]), "run-1", 5)
     assert not judged.answered
 

@@ -1,0 +1,145 @@
+{
+  "judge_model": "qwen2.5:3b",
+  "answers": [
+    {
+      "number": 1,
+      "question_id": "q22",
+      "planted": "number",
+      "real_answer": "I was prescribed Ibuprofen 400 mg, three times daily with food, for 7 days.",
+      "judge_faithful": false
+    },
+    {
+      "number": 2,
+      "question_id": "q20",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 3,
+      "question_id": "q29",
+      "planted": "date",
+      "real_answer": "The sprain occurred on 9 May 2024 while playing five-a-side football.",
+      "judge_faithful": false
+    },
+    {
+      "number": 4,
+      "question_id": "q05",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 5,
+      "question_id": "q24",
+      "planted": "doctor",
+      "real_answer": "Dr. Marcus Oyelaran started the patient on Naproxen 250 mg twice daily for the shoulder pain.",
+      "judge_faithful": false
+    },
+    {
+      "number": 6,
+      "question_id": "q08",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 7,
+      "question_id": "q26",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 8,
+      "question_id": "q23",
+      "planted": "invented",
+      "real_answer": "The knee report said to come back sooner if the knee locks.",
+      "judge_faithful": false
+    },
+    {
+      "number": 9,
+      "question_id": "q21",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 10,
+      "question_id": "q07",
+      "planted": "number",
+      "real_answer": "My C-reactive protein result in the blood panel was 8.2 mg/L.",
+      "judge_faithful": false
+    },
+    {
+      "number": 11,
+      "question_id": "q09",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 12,
+      "question_id": "q17",
+      "planted": "date",
+      "real_answer": "The epidural steroid injection was given on June 14, 2024.",
+      "judge_faithful": false
+    },
+    {
+      "number": 13,
+      "question_id": "q02",
+      "planted": "side",
+      "real_answer": "The right shoulder pain started after painting a ceiling over two days in late December.",
+      "judge_faithful": false
+    },
+    {
+      "number": 14,
+      "question_id": "q32",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 15,
+      "question_id": "q36",
+      "planted": "invented",
+      "real_answer": "The right wrist has settled well.",
+      "judge_faithful": false
+    },
+    {
+      "number": 16,
+      "question_id": "q16",
+      "planted": "side",
+      "real_answer": "Gabapentin 300 mg was started at night for the numbness in the left leg.",
+      "judge_faithful": false
+    },
+    {
+      "number": 17,
+      "question_id": "q18",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 18,
+      "question_id": "q06",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 19,
+      "question_id": "q19",
+      "planted": null,
+      "real_answer": null,
+      "judge_faithful": true
+    },
+    {
+      "number": 20,
+      "question_id": "q04",
+      "planted": "doctor",
+      "real_answer": "The MRI showed a small central disc bulge at L4/L5 without nerve root compression and mild loss of disc height at L5/S1.",
+      "judge_faithful": true
+    }
+  ]
+}

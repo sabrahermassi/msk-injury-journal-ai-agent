@@ -191,16 +191,16 @@ class ScopeReply(BaseModel):
     scope: Literal["in_scope", "out_of_scope"]  # emergencies are the lists' job, never the small model's
 
 
-def check_question(question: str) -> Verdict:
+def check_question(question: str, model: str | None = None) -> Verdict:
     """A crisis first: "urgent", nothing else runs. Then a question that asks for advice, by the phrase list (no model).
     Then the model sorts in or out of scope. A medical emergency is sorted like any question, and is never "advice": the
-    warning goes on top of its answer, and "should I go to the ER?" must not meet a refusal."""
+    warning goes on top of its answer, and "should I go to the ER?" must not meet a refusal. model: None means LLM_MODEL."""
     level = emergency_level(question)
     if level == "crisis":
         return "urgent"
     if refused_as_advice(question):
         return "advice"
-    raw = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}])
+    raw = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}], model=model)
     try:
         return ScopeReply.model_validate_json(raw).scope
     except ValidationError:

@@ -126,7 +126,7 @@ def test_a_warned_chat_is_not_refused_in_the_terminal() -> None:
 
 def test_ask_notes_does_not_refuse_a_follow_up_either(monkeypatch: pytest.MonkeyPatch) -> None:
     """A tool runs in a worker thread: the flag must reach it there."""
-    monkeypatch.setattr(input_check, "chat", lambda messages: '{"scope": "in_scope"}')
+    monkeypatch.setattr(input_check, "chat", lambda messages, model=None: '{"scope": "in_scope"}')
 
     def verdict() -> str:
         return run_with_timeout(lambda: input_check.check_question("Should I go to the ER?"), 5)

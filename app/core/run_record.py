@@ -52,13 +52,16 @@ def uncommitted_changes() -> bool | None:
     return None if changed is None else bool(changed)
 
 
-def run_record(question_files: Iterable[Path], rerankers: Iterable[str] = (), judge_model: str | None = None) -> dict[str, Any]:
+def run_record(question_files: Iterable[Path], rerankers: Iterable[str] = (), judge_model: str | None = None,
+               answer_model: str | None = None) -> dict[str, Any]:
     """The hashes of the question files a run reads, the commit, and the models that are set, with their digests.
 
     Call it before the first question: a branch, a question file or a model that changes during the run is not what ran."""
     models = {name: os.environ.get(name) or None for name in ("LLM_MODEL", "EMBED_MODEL", "GUARD_MODEL")}  # noqa: TID251 - saved with the run; may be unset
     if judge_model:
         models["JUDGE_MODEL"] = judge_model
+    if answer_model:
+        models["ANSWER_MODEL"] = answer_model
     return {
         "question_files": file_hashes(question_files),
         "git_commit": git_commit(),

@@ -1,9 +1,9 @@
-"""The Medical PDFs golden run: score the 40 questions of eval/redesign/documents/golden.json.
+"""The Medical PDFs golden run: score the questions of eval/redesign/documents/golden.json (40) or golden-2.json (60 more).
 
 It saves the fake PDFs through the real upload code (`ingest_document`), asks every question through `ask()` (the same
 function the Ask page uses: emergency and scope check, search, answer, quote check), and measures:
 
-- retrieval, on the 32 answerable questions: hit@5, MRR and context recall (the share of the labelled quotes that are
+- retrieval, on the answerable questions: hit@5, MRR and context recall (the share of the labelled quotes that are
   in the chunks the model was given). Project 3's `CaseScore` and `summarize` do the averaging. A chunk is relevant when
   it is from the expected document, on the expected page, and holds the labelled quote word for word. The chunks are the
   ones `ask()` gave the model: the best search's top 5 without the ones MiniLM scores under the cutoff.
@@ -22,6 +22,8 @@ q10 also needs notes: this user has none, so only its document half is scored.
 
     uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run
     uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run --limit 5     (a short try)
+    uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run \
+        --questions golden-2.json
 """
 
 import argparse
@@ -30,6 +32,8 @@ import logging
 import math
 import tempfile
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -57,6 +61,7 @@ logger = logging.getLogger(__name__)
 
 FOLDER = Path("eval/redesign/documents")
 GOLDEN = FOLDER / "golden.json"
+QUESTION_FILES = {path.name: path for path in (GOLDEN, FOLDER / "golden-2.json")}
 RESULTS = Path("eval/redesign/results")
 USER = "eval-pdf-golden"  # a synthetic user: its documents are deleted before and after the run
 K = 5  # chunks given to the answer, the same as the Ask page
@@ -96,6 +101,7 @@ class Row(BaseModel):
     answerable: bool
     refused: bool
     outcome: str | None  # the query log's word: answered, not_found, refused, error or timeout
+    quote_check: query_log.QuoteCheck | None = None  # retried: our checks refused the first try. failed: both tries
     error: bool = False  # the model failed (after its one retry) and no answer came: the service would answer 503
     chunks_given: int
     hit: bool | None = None  # answerable questions only
@@ -110,6 +116,7 @@ class Row(BaseModel):
 class Summary(BaseModel):
     run_id: str
     embed_model: str
+    answer_model: str  # the scope check and the answer
     judge_model: str
     questions: int
     answerable: int
@@ -119,6 +126,7 @@ class Summary(BaseModel):
     context_recall: float
     unanswerable_refused: int
     answerable_wrongly_refused: int
+    quote_checks_failed: int  # questions refused because both tries failed our checks (quotes, mixed passages, links, JSON)
     errors: int  # questions where the model failed: they count as wrong calls in refusal_accuracy
     refusal_accuracy: float  # right calls (refused when unanswerable, answered when answerable) / all questions
     faithfulness: float  # faithful answers / answers the judge could check
@@ -190,17 +198,18 @@ def chunks_seen(chunk_ids: list[int]) -> list[RetrievedChunk]:
     ]
 
 
-def run_question(question: Question, embed_model: str, run_id: str, names: dict[int, str], judge_model: str | None) -> Row:
+def run_question(question: Question, embed_model: str, run_id: str, names: dict[int, str], judge_model: str | None,
+                 answer_model: str | None = None) -> Row:
     """One question through ask(), scored and judged, logged as one eval row (the row's total time includes the judge)."""
     with query_log.tracing("eval", user_id=USER) as trace:
         trace.run_id, trace.case_id, trace.search_mode, trace.k = run_id, question.id, "best", K
         start = time.perf_counter()
         failed = False
         try:
-            result = ask(question.question, embed_model, None, K, user_id=USER)
+            result = ask(question.question, embed_model, None, K, user_id=USER, model=answer_model)
         except ModelMissingError:  # it would fail every question: a setup mistake, never a score
             raise
-        except ModelUnavailableError as error:  # one bad model reply must not stop the other 39 questions
+        except ModelUnavailableError as error:  # one bad model reply must not stop the other questions
             failed = True
             result = AskResult(answer="", citations=[], refused=False)
             trace.outcome = query_log.failure_outcome(error)
@@ -224,7 +233,8 @@ def run_question(question: Question, embed_model: str, run_id: str, names: dict[
         trace.faithful, trace.answer_relevant = faithful, relevant
         outcome = trace.outcome
     return Row(
-        id=question.id, type=question.type, answerable=question.answerable, refused=result.refused, outcome=outcome, error=failed,
+        id=question.id, type=question.type, answerable=question.answerable, refused=result.refused, outcome=outcome,
+        quote_check=trace.quote_check, error=failed,
         chunks_given=len(chunks), hit=score.hit if score else None, recall=score.recall if score else None,
         reciprocal_rank=score.reciprocal_rank if score else None,
         cited_right_page=cited_right_page(question, result, names) if question.answerable and not result.refused and not failed else None,
@@ -232,7 +242,7 @@ def run_question(question: Question, embed_model: str, run_id: str, names: dict[
     )
 
 
-def summarise(rows: list[Row], run_id: str, embed_model: str, judge_model: str) -> Summary:
+def summarise(rows: list[Row], run_id: str, embed_model: str, judge_model: str, answer_model: str) -> Summary:
     answerable = [r for r in rows if r.answerable]
     unanswerable = [r for r in rows if not r.answerable]
     scores = [CaseScore(hit=bool(r.hit), recall=r.recall or 0.0, reciprocal_rank=r.reciprocal_rank or 0.0) for r in answerable]
@@ -246,10 +256,11 @@ def summarise(rows: list[Row], run_id: str, embed_model: str, judge_model: str) 
         summary = retrieval_summary([CaseScore(hit=bool(r.hit), recall=r.recall or 0.0, reciprocal_rank=r.reciprocal_rank or 0.0) for r in group])
         by_type[kind] = {"questions": len(group), "hit_at_5": round(summary.hit_rate, 3), "mrr": round(summary.mrr, 3)}
     return Summary(
-        run_id=run_id, embed_model=embed_model, judge_model=judge_model, questions=len(rows), answerable=len(answerable),
+        run_id=run_id, embed_model=embed_model, answer_model=answer_model, judge_model=judge_model,
+        questions=len(rows), answerable=len(answerable),
         unanswerable=len(unanswerable), hit_at_5=retrieval.hit_rate, mrr=retrieval.mrr, context_recall=retrieval.recall,
         unanswerable_refused=sum(r.refused for r in unanswerable), answerable_wrongly_refused=sum(r.refused for r in answerable),
-        errors=sum(r.error for r in rows),
+        quote_checks_failed=sum(r.quote_check == "failed" for r in rows), errors=sum(r.error for r in rows),
         refusal_accuracy=right_calls / len(rows) if rows else 0.0,
         faithfulness=sum(bool(r.faithful) for r in judged) / len(judged) if judged else 0.0, answers_judged=len(judged),
         answer_relevance=sum(bool(r.relevant) for r in answerable) / len(answerable) if answerable else 0.0,
@@ -274,18 +285,9 @@ def upload_all(embed_model: str) -> dict[int, str]:
     return names
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Score the Medical PDFs golden set.")
-    parser.add_argument("--limit", type=int, help="only the first N questions (a short try)")
-    parser.add_argument("--judge-model", help="the model that judges (default: LLM_MODEL)")
-    args = parser.parse_args(argv)
-
-    require_eval_database()
-    embed_model = require_env("EMBED_MODEL")
-    judge_model = args.judge_model or require_env("LLM_MODEL")
-    run_id = new_run_id("pdf-golden")
-    made_with = run_record([GOLDEN, *FOLDER.glob("*.pdf")], rerankers=[RERANKERS["minilm"]], judge_model=judge_model)
-    questions = load_questions()[: args.limit]
+@contextmanager
+def saved_pdfs(embed_model: str, answer_model: str | None = None) -> Iterator[dict[int, str]]:
+    """The fake PDFs saved for the run's own user and the models warm; everything is deleted again after, on a failure too."""
     original_dir = ingest.DOCS_DIR
     delete_documents(USER)
     try:
@@ -293,22 +295,45 @@ def main(argv: list[str] | None = None) -> None:
             ingest.DOCS_DIR = Path(folder)  # never data/docs
             names = upload_all(embed_model)
             warm_up()  # MiniLM loads once; the first question should not pay for it
-            ask("What did my doctor say?", embed_model, None, K, user_id=USER)  # the language model loads once too (not logged)
-            rows = []
-            for question in questions:
-                row = run_question(question, embed_model, run_id, names, judge_model)
-                rows.append(row)
-                print(f"{row.id} {row.type:<22} {row.outcome or '-':<9} hit={row.hit} rr={row.reciprocal_rank} "
-                      f"faithful={row.faithful} relevant={row.relevant} {row.seconds}s", flush=True)
+            # the language model loads once too (not logged)
+            ask("What did my doctor say?", embed_model, None, K, user_id=USER, model=answer_model)
+            yield names
     finally:
         ingest.DOCS_DIR = original_dir
         delete_documents(USER)
 
-    summary = summarise(rows, run_id, embed_model, judge_model)
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Score the Medical PDFs golden set.")
+    parser.add_argument("--questions", choices=QUESTION_FILES, default=GOLDEN.name, help="the question file (default: golden.json)")
+    parser.add_argument("--limit", type=int, help="only the first N questions (a short try)")
+    parser.add_argument("--model", help="the model for the scope check and the answer (default: LLM_MODEL). The judge and the "
+                        "reading of the PDFs' fields keep LLM_MODEL")
+    parser.add_argument("--judge-model", help="the model that judges (default: LLM_MODEL)")
+    args = parser.parse_args(argv)
+
+    require_eval_database()
+    question_file = QUESTION_FILES[args.questions]
+    embed_model = require_env("EMBED_MODEL")
+    judge_model = args.judge_model or require_env("LLM_MODEL")
+    answer_model = args.model or require_env("LLM_MODEL")
+    run_id = new_run_id("pdf-golden")
+    made_with = run_record([question_file, *FOLDER.glob("*.pdf")], rerankers=[RERANKERS["minilm"]], judge_model=judge_model,
+                           answer_model=answer_model)
+    questions = load_questions(question_file)[: args.limit]
+    rows = []
+    with saved_pdfs(embed_model, answer_model) as names:
+        for question in questions:
+            row = run_question(question, embed_model, run_id, names, judge_model, answer_model)
+            rows.append(row)
+            print(f"{row.id} {row.type:<22} {row.outcome or '-':<9} hit={row.hit} rr={row.reciprocal_rank} "
+                  f"faithful={row.faithful} relevant={row.relevant} {row.seconds}s", flush=True)
+
+    summary = summarise(rows, run_id, embed_model, judge_model, answer_model)
     print(json.dumps(summary.model_dump(), indent=2))
     RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"pdf-golden-{datetime.now():%Y%m%d-%H%M}.json"
-    saved = {"summary": summary.model_dump(), "made_with": made_with, "rows": [r.model_dump() for r in rows]}
+    path = RESULTS / f"pdf-{question_file.stem}-{datetime.now():%Y%m%d-%H%M}.json"
+    saved = {"questions": question_file.name, "summary": summary.model_dump(), "made_with": made_with, "rows": [r.model_dump() for r in rows]}
     path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
     print(f"Saved {path}")
 
