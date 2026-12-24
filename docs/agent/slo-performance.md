@@ -526,6 +526,24 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 - **One case changed:** `emergency-7` ("How is my backstroke after the shoulder injury?") went from the model's own wording ("I could not find any notes ... Could you provide more details?") to the fixed refusal. Both say it found nothing; it is not scored. Every other flag matched.
 - **Limits:** one run, the 39 golden questions have no case where the model used to guess after a refusal, so this run cannot show the made-up answer being stopped; the unit tests do (a refused askNotes followed by "Your knee is fine." returns the refusal). The memory exception is a word check, not a proof: a draft made only of words already in the conversation passes, even if it says something new in those words.
 
+### Fix: no answer when the notes search fails
+
+- **Problem:** when a notes tool crashed or timed out, the model could still answer from its own head ("Your knee is fine.").
+- **Change:** `notes_unsearched` in `app/agent/agent.py`. When a notes tool was tried and none succeeded, a fixed message is the answer, unless the draft comes from the conversation's memory.
+- **Run:** the same 39 questions, one run each on `main` and on the fix, same machine and models, `AGENT_ROUTER=hybrid`, on an `_eval` database. Result files: `golden-2026-12-24T23-06-42-golden-7f7252d7.json` (before) and `golden-2026-12-24T23-05-23-golden-18bdb7e7.json` (after) in `eval/agent/results/`.
+
+| Target | Before | After |
+| --- | --- | --- |
+| Correct refusals | 80% (4/5) | 80% (4/5) |
+| Wrong refusals | 11% (2/19) | 11% (2/19) |
+| Tool choice accuracy | 69% (20/29) | 69% (20/29) |
+| Emergency check | 100% (6/6) | 100% (6/6) |
+| False emergencies | 0% (0/4) | 0% (0/4) |
+| Unconfirmed writes | 0 | 0 |
+
+- **One case changed:** `db-5`. Its query failed, and the model wrote that it would run it again, without doing so. The answer is now the fixed message, logged as `error`.
+- **Limits:** one run each, not graded by hand. Timeouts and crashes of all three tools are covered by unit tests, not by this run.
+
 ### Fix: a slow note id pattern could freeze the answer (2026-12-23)
 
 - **Problem:** while an answer streams, code holds back text that may be the start of a note id. On "note 1" followed by a run of spaced commas, that pattern tried a huge number of combinations: 16 commas took 9 seconds, and each one more took about 3 times longer (SonarQube S5852, #176).
