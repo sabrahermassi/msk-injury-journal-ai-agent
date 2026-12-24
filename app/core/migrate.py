@@ -34,7 +34,7 @@ class Migration:
 def read_migrations(folder: Path = MIGRATIONS) -> list[Migration]:
     """The migration files, in number order. Refuses a badly named file, and two files with one number."""
     found: dict[int, Migration] = {}
-    for path in sorted(folder.glob("*.sql")):
+    for path in sorted(p for p in folder.iterdir() if p.suffix.lower() == ".sql"):  # .SQL too, so it is refused, not skipped
         match = FILE_NAME.fullmatch(path.name)
         if match is None:
             raise ValueError(f"{path.name} is not a migration name: use three digits, _ and a name, like 002_login.sql")

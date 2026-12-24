@@ -207,7 +207,7 @@ def test_two_files_with_one_number_are_refused(tmp_path: Path) -> None:
         read_migrations(tmp_path)
 
 
-@pytest.mark.parametrize("name", ["login.sql", "2_login.sql", "002-login.sql"])
+@pytest.mark.parametrize("name", ["login.sql", "2_login.sql", "002-login.sql", "002_login.SQL"])
 def test_a_badly_named_file_is_refused_not_skipped(name: str, tmp_path: Path) -> None:
     write(tmp_path, name, "SELECT 1;")
     with pytest.raises(ValueError, match="is not a migration name"):

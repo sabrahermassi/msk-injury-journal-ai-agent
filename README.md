@@ -225,36 +225,49 @@ After an update that adds a migration (a new file in `app/core/migrations/`), st
 The backup holds your health notes, so it is saved outside the repository, in a folder only you can open. It does not hold the PDF files, which stay in `data/docs/`.
 
 ```bash
-mkdir -p -m 700 ~/injury-backups
-BACKUP=~/injury-backups/injury_ai-$(date +%Y-%m-%d-%H%M).dump
-docker compose exec -T db pg_dump -U injury -Fc injury_ai > "$BACKUP"
-docker compose exec -T db createdb -U injury injury_backup_check
-docker compose exec -T db pg_restore -U injury -d injury_backup_check --exit-on-error < "$BACKUP"
-docker compose exec -T db psql -U injury -d injury_ai -Atc "SELECT count(*) FROM notes"
-docker compose exec -T db psql -U injury -d injury_backup_check -Atc "SELECT count(*) FROM notes"
-docker compose exec -T db dropdb -U injury injury_backup_check
+(
+  set -e
+  umask 077
+  mkdir -p ~/injury-backups
+  chmod 700 ~/injury-backups
+  BACKUP=~/injury-backups/injury_ai-$(date +%Y-%m-%d-%H%M%S).dump
+  docker compose exec -T db pg_dump -U injury -Fc injury_ai > "$BACKUP.part"
+  docker compose exec -T db dropdb --if-exists -U injury injury_backup_check
+  docker compose exec -T db createdb -U injury injury_backup_check
+  docker compose exec -T db pg_restore -U injury -d injury_backup_check --exit-on-error < "$BACKUP.part"
+  docker compose exec -T db psql -U injury -d injury_ai -Atc "SELECT count(*) FROM notes"
+  docker compose exec -T db psql -U injury -d injury_backup_check -Atc "SELECT count(*) FROM notes"
+  docker compose exec -T db dropdb -U injury injury_backup_check
+  mv "$BACKUP.part" "$BACKUP"
+  echo "Backup ready: $BACKUP"
+)
 ```
 
-This also restores the backup into a spare database, because a backup that was cut off can still look complete. Go on only if no command showed an error and the two numbers (your notes, and the notes in the backup) are the same. Then:
+It stops at the first error. It also restores the backup into a spare database, because a backup that was cut off can still look complete. Go on only if it ends with `Backup ready` and the two numbers (your notes, and the notes in the backup) are the same. A file ending in `.part` is a backup that failed: delete it. Then:
 
 ```bash
 uv run --env-file .env python -m app.ask_notes.setup_db
 ```
 
-**Restore**, only if something went wrong. Stop the app first. The backup goes into a new database, so nothing is lost if it is damaged. The first line picks your newest backup:
+**Restore**, only if something went wrong. Stop the app first. The backup goes into a new database, so nothing is lost if it is damaged. It uses your newest finished backup and prints its name. To use another one, change the `BACKUP` line:
 
 ```bash
-BACKUP=$(ls -t ~/injury-backups/*.dump | head -1)
-docker compose exec -T db createdb -U injury injury_restored
-docker compose exec -T db pg_restore -U injury -d injury_restored --exit-on-error < "$BACKUP"
-docker compose exec -T db psql -U injury -d injury_restored -c "SELECT count(*) FROM notes"
+(
+  set -e
+  BACKUP=$(ls -t ~/injury-backups/*.dump | head -1)
+  echo "Restoring $BACKUP"
+  docker compose exec -T db dropdb --if-exists -U injury injury_restored
+  docker compose exec -T db createdb -U injury injury_restored
+  docker compose exec -T db pg_restore -U injury -d injury_restored --exit-on-error < "$BACKUP"
+  docker compose exec -T db psql -U injury -d injury_restored -Atc "SELECT count(*) FROM notes"
+  echo "Restore finished"
+)
 ```
 
-When the count is right, swap the two. The replaced database stays as `injury_replaced`:
+Only if it ends with `Restore finished` and the count is right, swap the two. Both names change together or not at all. The replaced database stays as `injury_replaced`:
 
 ```bash
-docker compose exec -T db psql -U injury -d postgres -c "ALTER DATABASE injury_ai RENAME TO injury_replaced"
-docker compose exec -T db psql -U injury -d postgres -c "ALTER DATABASE injury_restored RENAME TO injury_ai"
+docker compose exec -T db psql -U injury -d postgres -c "ALTER DATABASE injury_ai RENAME TO injury_replaced; ALTER DATABASE injury_restored RENAME TO injury_ai"
 ```
 
 Then go back to the code from before the update, or run `setup_db` again.
