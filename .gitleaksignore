@@ -8,3 +8,8 @@ a53e6965d1280d1542bebfab9b8f3aa2c8d66f61:eval/redesign/results/pdf-golden-202612
 # The same made-up PDF's SHA-256, in the before and after result files of the context size change.
 5239637f30b86802c2394877456370a3b52bdd45:eval/redesign/results/pdf-golden-before-150.json:generic-api-key:81
 5239637f30b86802c2394877456370a3b52bdd45:eval/redesign/results/pdf-golden-after-150.json:generic-api-key:81
+# The same made-up PDF's SHA-256, in the before and after result files of the section title search.
+c468c241600d769619e3c18f95df1b98082c3ea5:eval/redesign/results/pdf-golden-before-215.json:generic-api-key:84
+c468c241600d769619e3c18f95df1b98082c3ea5:eval/redesign/results/pdf-golden-after-215.json:generic-api-key:84
+c468c241600d769619e3c18f95df1b98082c3ea5:eval/redesign/results/pdf-golden-2-before-215.json:generic-api-key:79
+c468c241600d769619e3c18f95df1b98082c3ea5:eval/redesign/results/pdf-golden-2-after-215.json:generic-api-key:79

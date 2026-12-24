@@ -72,7 +72,34 @@ def test_marks_for_other_answers_than_the_key_are_refused() -> None:
         check.compare({1: True}, [row(1, None, True), row(2, None, True)])
 
 
-def test_collect_refuses_a_database_that_does_not_end_in_eval(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+@pytest.mark.parametrize(("verdicts", "trusted"), [
+    ([True] * 10 + [False] * 10, True),
+    ([True] * 8 + [False] * 2 + [False] * 8 + [True] * 2, True),  # both limits just reached
+    ([False] * 20, False),  # rejects every answer: it misses no mistake, and is no use
+    ([True] * 20, False),
+])
+def test_a_judge_must_accept_right_answers_and_catch_wrong_ones(verdicts: list[bool], trusted: bool) -> None:
+    key = [row(n, None if n <= 10 else "number", verdict) for n, verdict in enumerate(verdicts, start=1)]
+    assert check.can_stop_a_build(check.compare({n: n <= 10 for n in range(1, 21)}, key)) is trusted
+
+
+def test_an_incomplete_sample_proves_nothing() -> None:
+    assert not check.can_stop_a_build(check.compare({}, []))
+    nothing_planted = [row(n, None, True) for n in range(1, 21)]
+    assert not check.can_stop_a_build(check.compare({n: True for n in range(1, 21)}, nothing_planted))
+
+
+def test_a_new_build_never_replaces_the_owners_marks(folder: Path) -> None:
+    check.build(CANDIDATES, PICKS, "judge-model", folder)  # nothing marked yet
+    marks = folder / check.MARKS
+    marks.write_text(marks.read_text(encoding="utf-8").replace("Your mark: \n", "Your mark: right\n", 1), encoding="utf-8")
+    with pytest.raises(SystemExit, match="already holds"):
+        check.build(CANDIDATES, PICKS, "judge-model", folder)
+    assert "Your mark: right" in marks.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("step", ["--collect", "--build"])
+def test_a_step_refuses_a_database_that_does_not_end_in_eval(monkeypatch: pytest.MonkeyPatch, step: str) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pw@localhost:5432/injury")
     with pytest.raises(SystemExit):
-        check.main(["--collect", str(tmp_path / "answers.json")])
+        check.main([step])

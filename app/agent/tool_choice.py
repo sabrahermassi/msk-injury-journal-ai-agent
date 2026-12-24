@@ -94,7 +94,8 @@ def run_case(case: Case, hybrid: bool = False) -> Row:
     try:
         if hybrid:
             routed = run_hybrid(case.question, None, registry)
-            result, route = routed.result, routed.decision.route
+            result = routed.result
+            route = routed.decision.route if routed.direct else "agent"  # its tool may have failed: then the agent answered
         else:
             result = run_agent(case.question, registry)
     except Exception as error:  # noqa: BLE001 - a crashed run counts as a wrong choice, and the eval goes on

@@ -2,16 +2,17 @@
 
 A judge that calls every answer faithful scores well on good answers. Only wrong answers show if it notices anything.
 
-1. --collect asks the 40 PDF questions through the real `ask()` and saves each answer with the passages the model was given.
-2. Someone picks 20 and plants one mistake in 10: {"q07": null, "q08": {"kind": "number", "answer": "..."}} (null: kept as it is).
+1. --collect asks the 40 PDF questions through the real `ask()` and saves each answer with its passages in candidates.json.
+2. Someone picks 20 and plants one mistake in 10, in picks.json: {"q07": null, "q08": {"kind": "number", "answer": "..."}} (null: kept as it is).
 3. --build asks the judge about the 20, mixes their order and writes two files: marks.md for the owner (no verdict and no hint)
    and key.json (the judge's verdicts, and which answers were changed).
 4. --agreement compares the owner's marks with the judge's verdicts, for right and wrong answers apart.
 
-The answers are about made-up PDFs, so they may be saved in git. --collect runs only on a database whose name ends in `_eval`.
+The answers are about made-up PDFs, so they may be saved in git. --collect and --build run only on a database whose name ends in
+`_eval`.
 
-    uv run --env-file .env.eval python -m app.ask_notes.evaluation.judge_check --collect candidates.json
-    uv run --env-file .env.eval python -m app.ask_notes.evaluation.judge_check --build candidates.json picks.json
+    uv run --env-file .env.eval python -m app.ask_notes.evaluation.judge_check --collect
+    uv run --env-file .env.eval python -m app.ask_notes.evaluation.judge_check --build
     uv run python -m app.ask_notes.evaluation.judge_check --agreement
 """
 
@@ -34,10 +35,14 @@ from app.core.model_call import ModelMissingError, ModelUnavailableError
 from app.rag_evals.judge import judge
 
 FOLDER = RESULTS / "judge-check"
+CANDIDATES = "candidates.json"
+PICKS = "picks.json"
 MARKS = "marks.md"
 KEY = "key.json"
+ANSWERS, PLANTED = 20, 10  # a smaller sample can't show that the judge is right
 MAX_MISSED = 2  # planted mistakes the judge may miss before its faithfulness number can't stop a build
-MARK = re.compile(r"^## Answer (\d+)$|^Your mark:[ \t]*(.*)$", re.MULTILINE)
+MAX_REJECTED = 2  # right answers it may call unfaithful: a judge that rejects everything misses nothing
+MARK = re.compile(r"^## Answer (\d+)$|^Your mark:(.*)$", re.MULTILINE)
 
 INTRO = """# Is the judge right? 20 answers to mark
 
@@ -71,6 +76,8 @@ class KeyRow(BaseModel):
 
 
 class Agreement(BaseModel):
+    answers: int
+    planted: int
     right_agreed: int
     right_total: int  # answers the owner marked right
     wrong_agreed: int
@@ -119,6 +126,9 @@ def marking_file(shown: list[Candidate]) -> str:
 
 
 def build(candidates: list[Candidate], picks: dict[str, Change | None], judge_model: str, folder: Path, seed: int = 215) -> None:
+    marks = folder / MARKS
+    if marks.exists() and any((found[2] or "").strip() for found in MARK.finditer(marks.read_text(encoding="utf-8"))):
+        raise SystemExit(f"{marks} already holds the owner's marks. Move it away first: a new file would replace them.")
     by_id = {c.id: c for c in candidates}
     order = sorted(picks)
     random.Random(seed).shuffle(order)
@@ -131,10 +141,10 @@ def build(candidates: list[Candidate], picks: dict[str, Change | None], judge_mo
         key.append(KeyRow(number=number, question_id=question_id, planted=change.kind if change else None,
                           real_answer=real.answer if change else None, judge_faithful=verdict.faithful if verdict else None))
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / MARKS).write_text(marking_file(shown), encoding="utf-8")
+    marks.write_text(marking_file(shown), encoding="utf-8")
     saved = {"judge_model": judge_model, "answers": [row.model_dump() for row in key]}
     (folder / KEY).write_text(json.dumps(saved, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"Wrote {len(shown)} answers to {folder / MARKS} and the key to {folder / KEY}")
+    print(f"Wrote {len(shown)} answers to {marks} and the key to {folder / KEY}")
 
 
 def read_marks(text: str) -> dict[int, bool]:
@@ -158,6 +168,7 @@ def compare(marks: dict[int, bool], key: list[KeyRow]) -> Agreement:
     right = [row for row in key if marks[row.number]]
     wrong = [row for row in key if not marks[row.number]]
     return Agreement(
+        answers=len(key), planted=sum(row.planted is not None for row in key),
         right_agreed=sum(row.judge_faithful is True for row in right), right_total=len(right),
         wrong_agreed=sum(row.judge_faithful is False for row in wrong), wrong_total=len(wrong),
         planted_missed=[row.number for row in key if row.planted and row.judge_faithful is not False],
@@ -165,30 +176,36 @@ def compare(marks: dict[int, bool], key: list[KeyRow]) -> Agreement:
     )
 
 
+def can_stop_a_build(result: Agreement) -> bool:
+    if (result.answers, result.planted) != (ANSWERS, PLANTED):
+        return False
+    return len(result.planted_missed) <= MAX_MISSED and result.right_total - result.right_agreed <= MAX_REJECTED
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Check the judge against the owner's marks.")
     step = parser.add_mutually_exclusive_group(required=True)
-    step.add_argument("--collect", type=Path, metavar="CANDIDATES", help="save the app's answers to the PDF questions")
-    step.add_argument("--build", type=Path, nargs=2, metavar=("CANDIDATES", "PICKS"), help="write the owner's file and the key")
+    step.add_argument("--collect", action="store_true", help="save the app's answers to the PDF questions")
+    step.add_argument("--build", action="store_true", help="write the owner's file and the key")
     step.add_argument("--agreement", action="store_true", help="compare the owner's marks with the judge")
     args = parser.parse_args(argv)
 
-    if args.collect:
-        require_eval_database()
-        collect(args.collect)
-    elif args.build:
-        candidates, picks = (path.read_text(encoding="utf-8") for path in args.build)
-        build(TypeAdapter(list[Candidate]).validate_json(candidates), TypeAdapter(dict[str, Change | None]).validate_json(picks),
-              require_env("LLM_MODEL"), FOLDER)
-    else:
+    if args.agreement:
         key = TypeAdapter(list[KeyRow]).validate_python(json.loads((FOLDER / KEY).read_text(encoding="utf-8"))["answers"])
         result = compare(read_marks((FOLDER / MARKS).read_text(encoding="utf-8")), key)
         print(f"Marked right by you: the judge agrees on {result.right_agreed} of {result.right_total}")
         print(f"Marked wrong by you: the judge agrees on {result.wrong_agreed} of {result.wrong_total}")
         print(f"Planted mistakes the judge missed: {len(result.planted_missed)} (answers {result.planted_missed})")
         print(f"Planted mistakes you marked right: {result.not_as_planted}")
-        trusted = len(result.planted_missed) <= MAX_MISSED
-        print("Faithfulness " + ("can" if trusted else "can't") + " stop a build.")
+        print("Faithfulness " + ("can" if can_stop_a_build(result) else "can't") + " stop a build.")
+        return
+    require_eval_database()
+    if args.build:
+        candidates, picks = ((FOLDER / name).read_text(encoding="utf-8") for name in (CANDIDATES, PICKS))
+        build(TypeAdapter(list[Candidate]).validate_json(candidates), TypeAdapter(dict[str, Change | None]).validate_json(picks),
+              require_env("LLM_MODEL"), FOLDER)
+        return
+    collect(FOLDER / CANDIDATES)
 
 
 if __name__ == "__main__":

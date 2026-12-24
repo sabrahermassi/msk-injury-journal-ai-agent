@@ -328,7 +328,7 @@ def test_the_run_deletes_its_documents_before_and_after_even_when_it_fails_and_w
     assert (result["summary"]["answer_model"], result["summary"]["judge_model"]) == ("big", "judge")
     assert made["models"]["ANSWER_MODEL"] == "big" and made["models"]["LLM_MODEL"] == "llm"
 
-    run.main(["--limit", "2", "--questions", "eval/redesign/documents/golden-2.json"])
+    run.main(["--limit", "2", "--questions", "golden-2.json"])
     [second] = list(tmp_path.glob("pdf-golden-2-*.json"))  # its own file, so the two sets are never mixed
     result = json.loads(second.read_text(encoding="utf-8"))
     assert result["questions"] == "golden-2.json" and [r["id"] for r in result["rows"]] == ["q41", "q42"]

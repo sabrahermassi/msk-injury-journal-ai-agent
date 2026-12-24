@@ -172,6 +172,14 @@ def test_hybrid_mode_records_the_route(monkeypatch: pytest.MonkeyPatch) -> None:
     assert (saved["mode"], saved["direct_routes"]) == ("hybrid", 1)
 
 
+def test_a_route_whose_tool_failed_is_the_agents_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    fallback = HybridResult(AgentResult("4 notes", "answered", 2, [step("askDatabase")]), Decision("searchNotes", "searchNotes 0.9"),
+                            notes=["searchNotes failed, sent to the agent"])
+    monkeypatch.setattr(tool_choice, "run_hybrid", lambda question, router, registry: fallback)
+    row = run_case(Case(id="db-x", question="how many notes?", expected=["askDatabase"]), hybrid=True)
+    assert (row.right, row.route, tool_choice.wrong_routes([row])) == (True, "agent", [])
+
+
 def test_a_wrong_route_is_a_direct_answer_by_another_tool_than_the_expected_one() -> None:
     def row(name: str, expected: list[str], route: str) -> tool_choice.Row:
         return tool_choice.Row(Case(id=name, question="?", expected=expected), set(), False, 1.0, 0, "answered", route)

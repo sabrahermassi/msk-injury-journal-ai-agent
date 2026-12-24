@@ -23,7 +23,7 @@ q10 also needs notes: this user has none, so only its document half is scored.
     uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run
     uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run --limit 5     (a short try)
     uv run --env-file .env.eval python -m app.ask_notes.evaluation.pdf_golden_run \
-        --questions eval/redesign/documents/golden-2.json
+        --questions golden-2.json
 """
 
 import argparse
@@ -61,6 +61,7 @@ logger = logging.getLogger(__name__)
 
 FOLDER = Path("eval/redesign/documents")
 GOLDEN = FOLDER / "golden.json"
+QUESTION_FILES = {path.name: path for path in (GOLDEN, FOLDER / "golden-2.json")}
 RESULTS = Path("eval/redesign/results")
 USER = "eval-pdf-golden"  # a synthetic user: its documents are deleted before and after the run
 K = 5  # chunks given to the answer, the same as the Ask page
@@ -304,7 +305,7 @@ def saved_pdfs(embed_model: str, answer_model: str | None = None) -> Iterator[di
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Score the Medical PDFs golden set.")
-    parser.add_argument("--questions", type=Path, default=GOLDEN, help="the question file (default: golden.json)")
+    parser.add_argument("--questions", choices=QUESTION_FILES, default=GOLDEN.name, help="the question file (default: golden.json)")
     parser.add_argument("--limit", type=int, help="only the first N questions (a short try)")
     parser.add_argument("--model", help="the model for the scope check and the answer (default: LLM_MODEL). The judge and the "
                         "reading of the PDFs' fields keep LLM_MODEL")
@@ -312,13 +313,14 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     require_eval_database()
+    question_file = QUESTION_FILES[args.questions]
     embed_model = require_env("EMBED_MODEL")
     judge_model = args.judge_model or require_env("LLM_MODEL")
     answer_model = args.model or require_env("LLM_MODEL")
     run_id = new_run_id("pdf-golden")
-    made_with = run_record([args.questions, *FOLDER.glob("*.pdf")], rerankers=[RERANKERS["minilm"]], judge_model=judge_model,
+    made_with = run_record([question_file, *FOLDER.glob("*.pdf")], rerankers=[RERANKERS["minilm"]], judge_model=judge_model,
                            answer_model=answer_model)
-    questions = load_questions(args.questions)[: args.limit]
+    questions = load_questions(question_file)[: args.limit]
     rows = []
     with saved_pdfs(embed_model, answer_model) as names:
         for question in questions:
@@ -330,8 +332,8 @@ def main(argv: list[str] | None = None) -> None:
     summary = summarise(rows, run_id, embed_model, judge_model, answer_model)
     print(json.dumps(summary.model_dump(), indent=2))
     RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"pdf-{args.questions.stem}-{datetime.now():%Y%m%d-%H%M}.json"
-    saved = {"questions": args.questions.name, "summary": summary.model_dump(), "made_with": made_with, "rows": [r.model_dump() for r in rows]}
+    path = RESULTS / f"pdf-{question_file.stem}-{datetime.now():%Y%m%d-%H%M}.json"
+    saved = {"questions": question_file.name, "summary": summary.model_dump(), "made_with": made_with, "rows": [r.model_dump() for r in rows]}
     path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
     print(f"Saved {path}")
 
