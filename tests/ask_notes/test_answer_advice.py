@@ -31,6 +31,10 @@ NOTE = "Saw Dr. Okafor about the heel. She said to cut my weekly kilometres by a
     "Take your prescribed ibuprofen every day.", "Wear the recommended brace.", "Take it as prescribed by your doctor.",
     "Stop taking the pills they prescribed.", "You should double the dose your doctor prescribed.",
     "You can take the tablets recommended by your physio.",
+    "Since your notes mention heel pain, you should rest and ice it.", "Your notes mention heel pain, and you should take ibuprofen.",
+    "Your doctor noted a sprain, you should rest it for two weeks.", "The doctor said you should rest, and you should take aspirin.",
+    "Your notes mention heel pain. To ease it, do this:\n- Take ibuprofen\n- Avoid running",
+    "Your notes mention heel pain, so do this:\n- Take ibuprofen",
     "Note that you should rest.", "As you mentioned, you should avoid hills.",
     "Your physio said to rest, so you should stop running.",  # the second half is the agent's own
 ])
