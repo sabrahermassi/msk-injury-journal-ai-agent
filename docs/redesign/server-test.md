@@ -1,0 +1,107 @@
+# Server test: can a free server run the app?
+
+Project 4.2 hosts the app on one free server, with the models on that server. This says which free servers exist,
+and how to test one with made-up notes only. **The owner runs it. Claude never gets the server's keys.**
+
+## Free servers
+
+Read on the providers' own pages on 2026-12-24. The app needs room for a 3B model, an 8B guard model, the search
+model and Postgres: about 12 GB at least.
+
+| Provider | Free offer | Enough? |
+| --- | --- | --- |
+| [Oracle Cloud Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | Arm: "2 OCPUs and 12 GB of memory", 200 GB disk, 10 TB a month out, "for the life of the account", in the home region | The only candidate. Tight |
+| [Google Cloud](https://docs.cloud.google.com/free/docs/free-cloud-features) | One `e2-micro`, US regions, 1 GB a month out. The page shows no RAM; needs a billing account | No: a micro machine |
+| [AWS](https://aws.amazon.com/free/) | Credits, up to $200; the account closes after 6 months or when they run out | No: not lasting |
+| [Azure](https://azure.microsoft.com/en-us/pricing/free-services) | Free amounts for 12 months; no free server size on the pages read | No: not shown, not lasting |
+| [Render](https://render.com/docs/free) | 0.1 CPU, 512 MB, sleeps after 15 idle minutes, no lasting disk | No |
+| [Hugging Face Spaces](https://huggingface.co/docs/hub/spaces-overview) | 2 CPU, 16 GB, disk not lasting; a Docker Space needs a paid plan | No |
+
+**Recommendation: Oracle Cloud, Arm (A1), all 2 OCPUs and 12 GB in one server, Ubuntu 24.04.**
+
+What to know first:
+
+- **It may be too slow.** Two Arm cores run the model on the CPU. Only this test can say.
+- **It may be too small** once staging, production, the worker and the guard model all run.
+- **Creating it may fail** with "out of host capacity". Oracle calls that temporary: try again later.
+- **The region is for good:** Always Free servers must be in the account's home region. Pick one in your country or near it.
+- **Idle servers may be taken back:** when CPU, network and memory all stay under 20% for 7 days. Models kept loaded hold memory over 20%, but the app lets them go after 1 idle hour today. The design keeps them loaded.
+- **Not checked:** whether signing up needs a card, and what can be charged. Oracle's sign-up pages refused to load here. Read them before you sign up; a free account must stay free.
+
+## Set up the server
+
+1. Create the server (Ubuntu 24.04, Arm, 2 OCPUs, 12 GB). Open only SSH. Log in with a key.
+2. Run this on the server, then log out and in again:
+
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y git tmux
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker "$USER"
+curl -fsSL https://ollama.com/install.sh | sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+3. Get the code and the models (several GB):
+
+```bash
+git clone https://github.com/sabrahermassi/msk-injury-journal-ai-agent.git
+cd msk-injury-journal-ai-agent
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+ollama pull llama-guard3:8b
+uv sync
+```
+
+Before the pull request that adds this test is merged, also run `git switch task/217-system-design`.
+
+4. Start an empty database for made-up data. The password is only for this test: Postgres listens inside the server only.
+
+```bash
+docker compose up -d --wait
+docker compose exec db createdb -U injury injury_eval
+printf '%s\n' \
+  'OLLAMA_URL=http://localhost:11434' \
+  'LLM_MODEL=qwen2.5:3b' \
+  'EMBED_MODEL=nomic-embed-text' \
+  'GUARD_MODEL=llama-guard3:8b' \
+  'AGENT_ROUTER=hybrid' \
+  'DATABASE_URL=postgresql://injury:injury@localhost:5432/injury_eval' \
+  'READER_DATABASE_URL=postgresql://injury_reader:server-test@localhost:5432/injury_eval' \
+  > .env.eval
+```
+
+5. Run the test, inside `tmux` so a dropped connection does not stop it:
+
+```bash
+tmux new -s test
+uv run --env-file .env.eval python -m app.agent.server_check
+```
+
+## What the test does
+
+- Saves the made-up notes, then reads every fake PDF and times each one. Three are refused on purpose.
+- Asks 100 simple questions, one at a time, through the same code the web page uses.
+- Samples the machine's memory once a second, lists the loaded models, and times database connections.
+- **Passes when at least 95 of the 100 finish within 15 seconds.** An error or a run out of time does not count, however fast.
+- Deletes the PDFs, and writes `eval/redesign/results/server-check-<time>.json`: ids and numbers only.
+
+The last lines look like this (the numbers are yours):
+
+```text
+PASS: 97 of 100 simple questions within 15 s (95 needed). Saved to eval/redesign/results/server-check-....json.
+```
+
+## Send back
+
+Paste the last printed block and the results file into `/work-next resume 217`. No address, user name or key.
+
+Also check by hand:
+
+- **Memory:** `peak_used_mb` should leave about 2 GB free of 12,288 (an estimate), for the second copy (staging), the worker, the TS API and the proxy, which this test does not run.
+- **PDFs:** `slowest_pdf_s`, and `seconds_per_page_max` times 50 pages.
+
+## If it fails
+
+- **Too slow:** decide the hosting again. The choices: a smaller guard model, a paid server, or hosting only the demo.
+- **Too little memory:** decide whether staging runs only during a deploy, or the guard model changes. Turning the guard off is not proposed: the phrase lists alone catch 16 of 23 crisis messages.

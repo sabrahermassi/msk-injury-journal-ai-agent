@@ -79,7 +79,7 @@ The system should be:
 7. **Cost-bounded**
    - At most 6 model calls in the agent loop plus 2 repairs (an `askNotes` call inside a tool can make up to 2 more generation attempts, not counted in the 6; the 90 s budget and the 30 s tool timeout only stop the agent waiting: a timed-out `askNotes` keeps generating in the background, its result is thrown away, and nothing stops it early), a 90 s budget for the question (checked between steps, so a tool started near the end can run up to 30 s past it), 30 s per tool. There is no token cap: the 6-call limit is the limit (decided in the SLO step, see [slo-performance.md](../agent/slo-performance.md)), and token counts are logged. Every chat call sets its context size (`num_ctx` 16,384), so Ollama does not cut a prompt below that size (a very large agent run can still pass it, see [slo-performance.md](../agent/slo-performance.md)). *Tested by:* loop-limit tests and tokens per question in the query log.
 8. **Observable and maintainable**
-   - One query-log row per question, written on a best-effort basis (if the insert fails, the answer still goes out and that question has no row, so the log may be incomplete), and an audit row per confirmed write (both built). The page already shows each step of an answer live; stored traces with prompts, tokens and a dashboard come in Project 4.2 (the production Tracing step). A thumbs up or down per answer is not built and is in no project step. A model, prompt or search change ships only if the golden set holds; the evals are run by hand, and CI runs the unit tests (`pytest`), `mypy` and a security job (secret scan and dependency audits). Models swappable by setting.
+   - One query-log row per question, written on a best-effort basis (if the insert fails, the answer still goes out and that question has no row, so the log may be incomplete), and an audit row per confirmed write (both built). The page already shows each step of an answer live; stored steps (ids and numbers only, never a prompt) and a dashboard come in Project 4.2 (#229). A thumbs up or down per answer is not built and is in no project step. A model, prompt or search change ships only if the golden set holds; the evals are run by hand, and CI runs the unit tests (`pytest`), `mypy` and a security job (secret scan and dependency audits). Models swappable by setting.
 
 **When requirements conflict:** Safety > Security > Grounding > Privacy > Accuracy > Latency > Cost.
 Examples already decided with numbers:
@@ -376,6 +376,8 @@ flowchart TB
 - `ingest()` is one idempotent function, so 4.2 wraps it in a queue job without rewriting it.
 - All model calls go through one interface, so hosting can swap the model with a setting.
 
+The design for it is in [Production (Project 4.2), planned](#production-project-42-planned), at the end.
+
 ## Deep dives and trade-offs
 
 Each main choice, the option not picked, and why.
@@ -449,7 +451,7 @@ What can go wrong, what guards against it, and what exists today.
 | Harmful model-written SQL | A question tricks askDatabase into DELETE or reading other tables | One SELECT only, read-only role on the journal view, EXPLAIN first, 5 s timeout, row limit | Built and tested |
 | Unconfirmed or duplicate write | Double click on Confirm saves twice | Confirm gate plus idempotency key, saved once per key | Built and tested |
 | Connected client reads the journal | Claude Desktop, Claude Code or Cursor are connected through MCP, and their model sees the note text a tool returns | Only the three read tools, read-only database role, an emergency check on askNotes and searchNotes (not askDatabase), note text labelled as data, stdio only (no network port). The client's own provider still receives what a tool returns, so connect only a client you trust with the journal. | Built and tested; the trust choice is the user's |
-| Lost pending write | The service restarts between "propose" and "Confirm" | Proposals, memory and paused questions live in one process only; the user asks again | Known limit of one process; Project 4.2 moves them to storage |
+| Lost pending write | The service restarts between "propose" and "Confirm" | Proposals, memory and paused questions live in one process only; the user asks again | Known limit of one process. Project 4.2 moves only the proposals to the database (#221) |
 | Wrong counts and averages | "How many times did I hurt my back?" | Known limit: the 3B model can't count reliably. Stretch: a stats tool that counts in code | Known limit |
 | Silently cut context | A long prompt loses older messages: the question or a tool result | `num_ctx` set on every chat call | Built. No token budget per call: a very large agent run can still pass 16,384 |
 | Wrong extracted fields | Severity read as 8 instead of 3 | The user sees and fixes fields after saving; missing fields stay empty, never guessed. PDF fields are also checked against the text in code (`app/ask_notes/pdf_fields.py`, measured in the spec): 1 wrong of 120 on the fake PDFs | Built |
@@ -488,3 +490,174 @@ What can go wrong, what guards against it, and what exists today.
 **Where CAP becomes real: Project 4.2.** Replicas, the queue and the semantic cache make it a true choice.
 - PDF upload becomes eventually consistent: the upload returns before the PDF is searchable, so read-your-writes is relaxed for PDFs.
 - The cache can serve a stale answer after a new note, unless that user's entries are cleared.
+
+## Production (Project 4.2), planned
+
+**Planned, not built.** It changes the MVP above for an app on the internet with several users. Each part names the
+issue that builds it. Tables are in the [data model](data-model.md#planned-for-project-42), routes in the
+[API reference](api-reference.md#planned-for-project-42), threats in the
+[threat model](threat-model.md#planned-the-app-on-the-internet), targets in
+[slo-performance.md](../agent/slo-performance.md#targets-for-the-live-app-planned), and the server in
+[server-test.md](server-test.md).
+
+### The parts on the server
+
+| Part | Change | Internet | Issue |
+| --- | --- | --- | --- |
+| Proxy (Caddy) | New. HTTPS, HSTS, the only door | In and out | #238 |
+| TS API | Also serves the built page. Passes the session on | None | #238, #220 |
+| Python | Owns accounts, sessions, limits, the waiting line. One process | None | #220, #235 |
+| Worker | New. Reads PDFs, cleans up, sends alerts | Out (alerts) | #222, #230 |
+| Backup | New. One encrypted backup a day | Out (storage) | #236 |
+| Postgres | One per environment | None | #238 |
+| Ollama | One, shared by staging and production | None | #238 |
+
+- **Models stay loaded all the time.** The app asks Ollama to keep them for 1 hour today; #238 makes that a setting. An idle free server can be taken back ([server-test.md](server-test.md)).
+- **Python stays one process.** The waiting line, chat memory and paused questions live in it.
+- **Staging and production** have their own database, files, keys, network and address. Only Ollama is shared.
+
+### Who is logged in (#219, #220)
+
+1. **Log in:** the page sends email and password to the TS API, which passes them to Python.
+2. Python checks the Argon2id hash, makes a random 32-byte session id, and saves only its SHA-256.
+3. The TS API puts the id in a cookie (`httpOnly`, `Secure`, `SameSite=Lax`). The page never reads it.
+4. **Every later call:** the TS API sends the cookie's value to Python in one header, `X-Session-Id`, and drops any such header the browser sent.
+5. Python hashes it, finds the session, and takes the user id from that row. No row, or an ended one: `401`.
+
+**Why Python can trust it:** it does not take the TS API's word for who the user is. It takes a secret only that
+user's browser holds, and checks it against its own table. No user id is read from a request. Python is also not
+reachable from the internet.
+
+- A session ends after 7 days without use, and after 30 days in any case.
+- A write with no `Origin` header is refused by the TS API, on top of `SameSite=Lax`.
+- The terminal chat and MCP are the owner's tools on the owner's machine: they name the user in a setting.
+- `askDatabase` reads the `journal` view of the user set for that query (`SET LOCAL app.user_id`), and no role but the admin can run `set_config`.
+
+### Several people at once (#235)
+
+- **One question is answered at a time**, because one Ollama answers one request at a time.
+- The line is in Python's memory, first come, first served. It covers questions and "Show treatments and effects".
+- Waiting requests wait in the event loop, not in a worker thread.
+- While waiting, the stream sends a `waiting` event. After 30 seconds: "busy, try again".
+- A second question from the same user is refused at once (`429`).
+- A crisis message never waits and is never limited. A medical warning is shown before the wait.
+- A place is freed when the run really ends, also after an error. A user who leaves is removed.
+- The worker and note saves are not in the line. Ollama itself queues their model calls, so **a question can wait behind a PDF**.
+
+**Database connections: no pool.** Every query opens its own connection. Measured on the Mac (M4, Postgres 17 in
+Docker, `python -m app.agent.server_check --connections-only`, 100 made-up notes, 183 chunks), connect, one
+small query and close:
+
+| Threads at once | Connections | Errors | p50 | p95 | Max |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 50 | 0 | 13 ms | 16 ms | 23 ms |
+| 11 (10 users and the worker) | 550 | 0 | 37 ms | 75 ms | 92 ms |
+
+- Postgres allows 100 connections. With one question at a time, the app holds far fewer.
+- A few connections per question add well under a second to an answer that takes seconds, so a pool (a new dependency) is **not needed**.
+- The server test measures the same on the server, and the connections one question opens.
+
+### PDF jobs (#222 to #228)
+
+- Upload keeps the cheap checks, saves a job as `uploading`, writes the file, sets the job to `waiting`, and answers `202`.
+- The worker takes the oldest `waiting` job (`FOR UPDATE SKIP LOCKED`), with a 2-minute lease renewed every 30 seconds.
+- Each take raises a **fencing token**. The final save checks it in the same transaction, so a slow old worker saves nothing.
+- Document, chunks, active generation and `done` are one transaction.
+- `model_down`, `fields_failed`, `save_failed` and a stopped worker are tried again: 4 tries, waits of 30 s, 2 min and 10 min, each ±20%.
+- After the 4th: `dead`, kept 30 days, restartable by an owner command. Every other refusal is `failed` at once.
+- **Reading again** writes the next generation beside the old one. Searches read the active generation only. The one before is kept.
+
+```mermaid
+stateDiagram-v2
+    [*] --> uploading
+    uploading --> waiting: file written
+    waiting --> running: taken
+    running --> done
+    running --> waiting: try again
+    running --> failed: refused
+    running --> dead: 4th try
+    dead --> waiting: owner
+```
+
+### One upload and one question
+
+```mermaid
+flowchart TB
+    W["Web"] -->|U1| X["Proxy"]
+    X -->|U2| T["TS API"]
+    T -->|U3| F["FastAPI"]
+    F -->|U4| DB["Postgres"]
+    F -->|U5| D["PDF files"]
+    DB -->|U6| K["Worker"]
+    D --> K
+    K -->|U7| O["Ollama"]
+    K -->|U8| DB
+    X -->|Q1| T
+    F -->|Q2| E["Emergency"]
+    E -->|Q3| L["Limits, line"]
+    L -->|Q4| A["Agent loop"]
+    A -->|Q5| O
+    A -->|Q6| DB
+    A -->|Q7| C["Answer checks"]
+    C -->|Q8| T
+```
+
+| Point | What can fail | What the user gets | What keeps the data right |
+| --- | --- | --- | --- |
+| U1 | No connection, certificate | The browser's error | Nothing was sent |
+| U2 | TS API down or stopping | `502` from the proxy, or `503` | Nothing was saved |
+| U3 | No session, not a PDF, over 10 MB, over a limit | `401`, `415`, `413`, `409`, `429` | Nothing was saved |
+| U4 | Database down | `503` | Nothing was saved |
+| U5 | Disk full, cannot write | `save_failed` | The job is removed. A leftover `uploading` job goes after 1 hour |
+| U6 | No worker running | "Waiting" | The job stays. `/ready` says not ready, and the outside check reports it |
+| U7 | Model down or slow | "Waiting to try again" | Retries, then `dead` |
+| U8 | Worker killed, lease lost | "Reading", then saved once | Lease, fencing token, one transaction |
+| Q1 | No connection | The page says the answer was cut, and offers "Ask again" | A stream that ends stops the agent |
+| Q2 | Guard model down or slow | The phrase lists decide alone | A crisis on the lists needs no model |
+| Q3 | Over a limit, line full | `429`, or "busy, try again" | A refused question is not counted |
+| Q4 | Python restarts | "Ask again". Saved proposals survive (#221) | Nothing is written without Confirm |
+| Q5 | Model down, slow | A clear `error` event | 60 s per call, one retry, 90 s budget |
+| Q6 | Database down | "The journal is unavailable" | No partial write |
+| Q7 | The check fails | One or two rewrites, then a fixed message | An unchecked quote is never shown as checked |
+| Q8 | Server stopping | 120 s to finish, then an error event | #234 |
+
+### What changes from the MVP
+
+| MVP | Production | Issue |
+| --- | --- | --- |
+| No login, user `demo` | Accounts, sessions, invite only | #220 |
+| Proposals in memory | Proposals in the database, 24 hours. Memory and paused questions stay in the process | #221 |
+| PDF read inside the request | Job and worker | #222 |
+| Re-read means delete and upload | Generations | #225 |
+| One log row per question | Also one row per step, **ids and numbers only**: no question, prompt, answer, quote, note text or file name | #229 |
+| Six SQL files run again each time | Numbered migrations | #218 |
+| Three error shapes | One: `{"error": {"code", "message", "request_id"}}` | #241 |
+
+### The biggest trade-offs
+
+| Choice | Chosen | Rejected | Why | What we give up |
+| --- | --- | --- | --- | --- |
+| Models | Ollama on our own server | A hosted model | $0, and health data stays on our server (decided) | Speed and quality on a small CPU server |
+| Answering | One question at a time, 30 s line | Parallel answers | One Ollama, and memory does not fit two sets of models | A busy app tells people to try again |
+| Queue and counts | Postgres tables | RabbitMQ, Redis | One service less, and a job is saved with its document | The worker polls every 2 s. Not built for thousands of jobs a minute |
+| Hosting | One free server | Several, or paid | Budget is $0 | No failover: the server down means the app down |
+| Database connections | One per query | A pool | Measured above: not needed | More connects, about 13 ms each |
+
+### At 10 times the users
+
+With 100 users asking, in this order:
+
+1. **The line breaks first.** At 15 seconds an answer, one server answers 4 a minute, and a 30-second wait holds about 2 people. Fix: a faster server or a graphics card, then more than one model server, with the line moved into the database.
+2. **The single Python process.** More processes need chat memory and the line in the database or Redis.
+3. **PDFs and questions share one Ollama.** Give the worker its own.
+4. **Database connections.** Add a pool.
+5. **The one server and its disk.** PDFs to object storage, a managed database with a copy.
+
+Search and storage do not break: 10 times the data is still small for pgvector.
+
+### Open points for the owner
+
+1. **The server test decides the hosting.** See [server-test.md](server-test.md).
+2. **The worker reads untrusted PDFs and can reach the internet** (#238 gives it that for alerts). My pick: build as the tickets say, and cut the network for the PDF child process in #238.
+3. **Demo visitors share the one line with real users**, first come, first served (#235). My pick: keep it, and lower the demo's limits if real users wait.
+4. **The router on the live app.** The targets were measured with `AGENT_ROUTER=hybrid`, which is not the default. My pick: set it on the server.
