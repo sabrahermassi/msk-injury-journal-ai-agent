@@ -64,7 +64,7 @@ from typing import Any, Literal, Protocol
 from ollama import Message  # noqa: TID251 - only the type of a message
 from pydantic import ValidationError
 
-from app.ask_notes.answer import Citation, content_stems
+from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation, content_stems
 from app.ask_notes.input_check import (
     ADVICE,
     ADVICE_IN_ANSWER,
@@ -506,6 +506,16 @@ def notes_unsearched(steps: list[ToolStep], draft: str, past_answers: str, faile
     return not (words and words <= content_stems(past_answers))
 
 
+def reported(history: Sequence[Mapping[str, Any]]) -> str:
+    """The agent's earlier replies that answered something. A fixed message, a question back and a memory
+    stand-in ("(This question got no answer...)") report nothing, so their words prove nothing."""
+    fixed = (NOTES_UNSEARCHED, NOT_FOUND, REFUSAL, FAILED_CHECK, GAVE_UP, OUT_OF_SCOPE, NOT_UNDERSTOOD, ADVICE,
+             ADVICE_IN_ANSWER, OFFER_TO_SAVE, *WHAT_TO_SAVE.values())
+    replies = (str(m.get("content") or "").strip() for m in history if m["role"] == "assistant")
+    return "\n".join(reply for reply in replies
+                     if not reply.startswith("(") and not reply.endswith("?") and not any(text in reply for text in fixed))
+
+
 @dataclass
 class AgentResult:
     answer: str
@@ -783,7 +793,7 @@ def run_agent(
                     {"role": "user", "content": question}]
         said, asked = question, 0
         remembered = "\n".join(str(m.get("content") or "") for m in history)
-        past_answers = "\n".join(str(m.get("content") or "") for m in history if m["role"] == "assistant")
+        past_answers = reported(history)
     result = AgentResult(answer=GAVE_UP, stop_reason="max_steps", model_calls=0, messages=messages)
     notes_failed = notes_failed or (resume is not None and resume.notes_failed)
     notes_ran = resume is not None and resume.notes_ran

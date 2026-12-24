@@ -1574,3 +1574,26 @@ def test_asking_the_same_question_again_does_not_make_its_words_proof() -> None:
     model = FakeModel(tool_call("searchNotes", query="knee"), text("Yes, your knee is fine."))
     result = run_agent("Is my knee fine?", broken_notes_registry(), chat=model, history=history)
     assert result.answer == NOTES_UNSEARCHED
+
+
+@pytest.mark.parametrize(("reply", "draft"), [
+    ("I could not find that in your notes.", "I could not find that in your notes."),
+    ("Is your knee still sore, or is it healed?", "Yes, your knee is healed."),
+    ("(This question got no answer.)", "No answer."),
+])
+def test_a_reply_that_answered_nothing_is_not_proof(reply: str, draft: str) -> None:
+    history = [{"role": "user", "content": "How is it?"}, {"role": "assistant", "content": reply}]
+    model = FakeModel(tool_call("searchNotes", query="knee"), text(draft))
+    result = run_agent("Did it heal?", broken_notes_registry(), chat=model, history=history)
+    assert result.answer == NOTES_UNSEARCHED
+
+
+def test_the_users_own_words_are_not_proof_after_a_clarifying_question_either() -> None:
+    registry = broken_notes_registry()
+    registry.register(TOOLS.get("askUser"))
+    history = [{"role": "user", "content": "Is my knee fine?"}, {"role": "assistant", "content": NOTES_UNSEARCHED}]
+    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("askUser", question="Which one?"),
+                      text("Your knee is fine."))
+    first = run_agent("Was it bad?", registry, chat=model, history=history)
+    assert first.paused is not None
+    assert run_agent("The left one", registry, chat=model, resume=first.paused).answer == NOTES_UNSEARCHED
