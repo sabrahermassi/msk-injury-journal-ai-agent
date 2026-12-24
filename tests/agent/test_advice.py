@@ -241,3 +241,6 @@ def test_get_help_passes_under_a_medical_warning() -> None:
 def test_the_warnings_numbers_ground_only_a_call_for_help() -> None:
     assert check_answer("You should call 112 now.", "", warned=True) == []
     assert any("112" in problem for problem in check_answer("You ran 112 km.", "", warned=True))
+    assert check_answer("If you have chest pain right now, call 112.", "", warned=True) == []
+    for limit in ("If your heart rate is over 120 right now, call 112.", "If your pain is above 8 now, call 112."):
+        assert any("numbers" in problem for problem in check_answer(limit, "", warned=True))

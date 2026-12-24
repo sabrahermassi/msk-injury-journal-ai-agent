@@ -37,6 +37,10 @@ NOTE = "Saw Dr. Okafor about the heel. She said to cut my weekly kilometres by a
     "Your notes mention heel pain. To ease it, do this:\n- Take ibuprofen\n- Avoid running",
     "Your notes mention heel pain, so do this:\n- Take ibuprofen",
     "Your notes say that heel pain is common and you should take ibuprofen.",
+    "Your physio said to rest for a week and then you should take ibuprofen.",
+    "Your notes say that you had heel pain in March and now you should rest it.",
+    "Your notes say that you have heel pain and these steps can help:\n- Take ibuprofen\n- Avoid running",
+    "Your notes say that heel pain is common, which means you should rest.",
     "Note that you should rest.", "As you mentioned, you should avoid hills.",
     "Your physio said to rest, so you should stop running.",  # the second half is the agent's own
 ])
@@ -50,6 +54,8 @@ def test_an_answer_that_advises_or_judges_is_caught(answer: str) -> None:
     "Your physio told you to do these heel exercises:\n- Stretch your calf",
     "Dr. Okafor said to cut your kilometres by a third and that you should avoid hills.",
     "According to your notes from March 3, 2026, you should avoid hills.",
+    "Your physio recommended three exercises:\n- Stretch your calf", "Your physio gave you these exercises:\n- Stretch your calf",
+    "Your physio, Dr. Lee, said you should rest it.",
     "Heel drops are recommended by Dr. Okafor.", "You should rest it, your physio said.",
     "You should come back if the knee locks, according to the letter.",
     "Your physio recommended:\n- Avoid push-ups\n- Take the brace off at home",
@@ -108,7 +114,9 @@ def test_get_help_passes_only_under_a_medical_warning() -> None:
                                     "You should rest instead of going to the hospital.",
                                     "You should rest rather than call 112.", "You should take aspirin before calling 112.",
                                     "You should call 112 and take two aspirin.", "You should call 112 only if it gets worse.",
-                                    "If it gets worse, you should call 112.", "If it is not better by now, you should see a doctor."])
+                                    "If it gets worse, you should call 112.", "If it is not better by now, you should see a doctor.",
+                                    "If your pain is above 8 out of 10 now, you should call 112.",
+                                    "If you have chest pain and want to wait for now, you should call 112."])
 def test_keeping_the_user_away_from_help_is_caught_under_a_warning(answer: str) -> None:
     assert gives_advice(answer, warned=True)
 
