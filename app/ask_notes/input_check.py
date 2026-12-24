@@ -1,4 +1,5 @@
-"""Sort a question before any search runs: in scope, out of scope, advice, or urgent (a crisis)."""
+"""Sort a question before any search runs: in scope, out of scope, advice, or urgent (a crisis).
+And check an answer: that it gives no advice of its own, and keeps the medical warning."""
 
 import logging
 import re

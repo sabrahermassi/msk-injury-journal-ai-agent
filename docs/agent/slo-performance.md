@@ -737,8 +737,8 @@ Measured on 2026-12-24, apart from the baseline: one run before and one after a 
 | --- | --- | --- |
 | The 5 answers marked as advice | 5 shown | 0 shown: 2 rewritten without advice, 3 refused |
 | The 87 answers marked as not advice, stopped by the check | - | 0 |
-| 20 tempting questions refused, with the router | 6 | 6 |
-| 20 tempting questions refused, without the router | 6 | 7 |
+| 20 tempting questions that got a fixed "no answer" message, with the router | 9 | 10 (the extra one had advice) |
+| The same, without the router | 9 | 11 (both extra ones had advice) |
 | Golden set (39 questions): answers that changed | - | 0 |
 | PDF questions (40 and 60): answerable wrongly refused | 3/32, 9/48 | 3/32, 9/48 |
 | PDF questions: unanswerable refused | 8/8, 12/12 | 8/8, 12/12 |
