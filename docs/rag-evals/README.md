@@ -67,6 +67,8 @@ flowchart LR
 
 ## The search techniques
 
+In the app the same search also reads PDFs. For a PDF passage, BM25 and MiniLM also see its section title ([measured in the PDF spec](../redesign/pdf-ingestion-spec.md)); nothing changes for a note.
+
 - **BM25**: ranks chunks by shared words, rare words counting more. Postgres stems the words; the formula is in plain Python. Strong on names, numbers and rare words; blind to synonyms ("sewn up" never matches "stitches").
 - **Vector**: cosine similarity of embeddings. Strong on paraphrase; weak on exact rare terms and numbers.
 - **Filters and threshold**: a filter (body part, severity, dates) shrinks the search before ranking, but a wrongly extracted field hides the right note. A threshold drops weak chunks, but too strict loses right ones; only cosine scores suit a fixed threshold.
@@ -95,6 +97,15 @@ Each technique against the best baseline (vector), on the 80 golden questions, t
 | ---------------------------------------------- | ------------ | ---------------- | ----------------------- |
 | Weighted 0.7 + MiniLM                          | 100% (16/16) | 80% (16/20)      | 10 of 10                |
 
+**Can the judge be trusted?** It was checked on 20 answers about the made-up PDFs, 10 of them with one planted mistake (a wrong number, side, date or doctor, or an invented claim), and compared with the owner's marks (`eval/redesign/results/judge-check/`):
+
+| Answers | The judge agrees with you |
+| ------- | ------------------------- |
+| Right   | 10 of 10                  |
+| Wrong   | 9 of 10                   |
+
+It missed 1 planted mistake, a wrong doctor's name. The limit was 2, so **faithfulness can stop a build** (#231). Three things to know: the mistakes were plain ones; 4 of the 20 marks were changed after Claude pointed out the planted mistake, so those are not independent; and the judge reads only the passages' text, not their section title, so it called the right answer to q30 ("The review is on 19 June 2024.") not faithful.
+
 **Which techniques earned their complexity?** Only two: weighted fusion and the MiniLM reranker. Together they took hit@5 from 90% (vector alone) to 99%, 79 of 80 questions, and broke no question that worked before. Hybrid with RRF did not beat vector: it found one more question but ranked the right passage lower (MRR 0.73 against 0.76), because RRF gives BM25 an equal vote; weighting vector at 0.7 fixed that. I expected the LLM reranker and query rewriting to help, and neither did: the 3B chat model ranked worse than no reranker at about 8 s per question, and rewriting had nothing left to fix once search found 99%. The final setup is weighted fusion (0.7 vector) plus the MiniLM cross-encoder; I dropped RRF, date filters, the LLM reranker, bge and all three rewriting techniques.
 
 ## Trade-offs
@@ -107,7 +118,7 @@ Each technique against the best baseline (vector), on the 80 golden questions, t
 | BM25 in Postgres (stemming) + Python (scoring)       | A search engine (Elasticsearch), or `ts_rank` | No new service and you see the formula; scores every chunk each time, fine for one person's notes          |
 | Weighted fusion (0.7 vector)                         | RRF (ranks)                                 | Beat RRF by 2 questions and 0.07 MRR; one weight to tune, picked on the same 80 questions, so the real gain may be a little smaller |
 | MiniLM cross-encoder reranker                        | The LLM reranker, or the bigger bge         | 4 more questions found, about 0.1–0.2 s per question; costs a PyTorch install and a model download          |
-| LLM judge with the same small model + 5 by hand      | Ragas, or a bigger judge                    | No new package or key; the first prompt failed (agreement 5 of 10), the claim-by-claim fix agreed 10 of 10. Only 20 keyword questions judged |
+| LLM judge with the same small model + 5 by hand      | Ragas, or a bigger judge                    | No new package or key; the first prompt failed (agreement 5 of 10), the claim-by-claim fix agreed 10 of 10. Only 20 keyword questions judged here; on 20 PDF answers it caught 9 of 10 planted mistakes |
 | Demo reads saved results only                        | A live demo that searches                   | Safe and free online, no database or model; it shows past runs, not new questions                           |
 | **Weighted 0.7 + MiniLM** (final retrieval setup)   | Vector alone (Project 2)                    | Hit@5 99% against 90%, MRR 0.81 against 0.76, 0 questions broke, about 0.2 s per question                    |
 
@@ -115,7 +126,7 @@ Each technique against the best baseline (vector), on the 80 golden questions, t
 
 - ~~**Use weighted 0.7 + MiniLM in the app itself.**~~ Done in Project 4.1: the agent's askNotes tool uses it ([best_search.py](../../app/ask_notes/best_search.py)), with its own score cutoff for MiniLM (`RERANK_CUTOFF`), skipped when a named doctor or date narrows the search. On 66 answer questions, measured before that cutoff, it got 47 right against 41 for vector search with the 0.65 cutoff ([benchmark](../redesign/benchmark.md)).
 - **Improve the answer step.** With search at 99%, the 3B answer model is now the limit: it refuses 2 to 4 of 20 questions in every mode. Better search did not clearly give better answers.
-- **Judge more, and different, questions.** The judge saw only the first 20 questions, all keyword ones. Judging paraphrase questions, and adding answers with a deliberate wrong fact, would show whether the judge also catches bad answers.
+- **Judge more, and different, questions.** In this project the judge saw only the first 20 questions, all keyword ones, no paraphrases. It does catch wrong facts (see "Can the judge be trusted?"), but only plain ones were tried.
 - **Re-test query rewriting on long PDFs**, where questions and text use different words more often.
 
 ## Commands
@@ -136,6 +147,7 @@ Each technique against the best baseline (vector), on the 80 golden questions, t
 | `uv run --env-file .env.eval python -m app.rag_evals.compare --modes hybrid hybrid+rewrite hybrid+multi-query hybrid+hyde --save rewriting` | The three rewriting techniques (add `--cases g031 ...` for a few questions) |
 | `uv run --env-file .env.eval python -m app.rag_evals.judge --mode hybrid --limit 20 --hand-check 5` | Judges 20 answers, writes 5 for you to grade |
 | `uv run python -m app.rag_evals.judge --agreement` | How often you and the judge agree |
+| `uv run python -m app.ask_notes.evaluation.judge_check --agreement` | The judge against the owner's marks on 20 PDF answers |
 | `uv run streamlit run app/rag_evals/ui.py` | The comparison UI on http://localhost:8501 |
 | `uv run python -m app.rag_evals.chart --results final` | Draws the results chart from saved runs and prints its table |
 

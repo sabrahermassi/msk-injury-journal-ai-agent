@@ -69,8 +69,9 @@ flowchart LR
   (`place_quotes`) moves such a quote, or one whose number points to the wrong passage, to the one passage that holds its words; a quote found in no passage, or in
   two, is still rejected by the quote check. On 18 fake PDFs this took the right document and page from 9 to 11 of
   16 answerable questions (details in the [PDF ingestion spec](../redesign/pdf-ingestion-spec.md)). The 40-question PDF
-  golden set (`eval/redesign/documents/golden.json`) scores hit@5 91% and refuses all 8 unanswerable questions, but it
-  wrongly refuses 3 of 32 answerable ones (12 before the fixes below): see "The golden run, measured" in the spec.
+  golden set (`eval/redesign/documents/golden.json`) scores hit@5 94% and refuses all 8 unanswerable questions, but it
+  wrongly refuses 3 of 32 answerable ones (12 before the fixes below). 60 newer questions are harder: hit@5 94%, 9 of 48
+  wrongly refused, 12 of 12 unanswerable refused. See "Section title in the search, measured" in the spec.
 - The prompt tells the model to read every passage and answer from one that states the answer, even a table row or a short sentence, and to say `found: false` only if none does. On the PDF golden set this took wrongly refused answers from 12 to 8 of 32 together with the `place_quotes` change, and skipping the cutoff when a named doctor or date narrowed the search took it to 6, and rewording two golden questions that were advice questions by mistake to 4, and letting "how far could I" through the advice list to 3; unanswerable questions refused stayed 8 of 8 and the notes golden set was unchanged (tool choice 17 of 29, correct refusals 3 of 5, with the old and the new prompt on the same day). The Ask Notes not-found eval (`app.ask_notes.evaluation.not_found`) was rerun on 2026-12-23 on the eval database: 8 of 8 refused, 14 of 16 answered.
 - If the notes don't contain the answer, the model says so (`found: false`) and the app says "I could not find that in your notes".
 

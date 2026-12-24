@@ -279,7 +279,8 @@ By group, now: none 4/5, calc 6/6, search 7/7, ask 7/7, db 4/4, write 2/4, multi
   those to the agent on purpose.
 - No case went from right to wrong.
 - The saved files (`baseline.json`, `hybrid.json`) hold one run each: agent alone 2.62 s and 1.98 calls, hybrid 1.74 s and 1.20 calls. The table averages 3 back-to-back runs of each mode; those runs weren't saved.
-- These runs are from before every eval had to use the `_eval` database (#163), so new runs don't compare with them. The agent alone on that database, one run on 2026-12-23 (`baseline-eval-db.json`): 31/41 right, 3.7 s and 1.8 calls on average.
+- These runs are from before every eval had to use the `_eval` database (#163), so new runs don't compare with them. The agent alone on that database, one run on 2026-12-23 (`baseline-eval-db.json`): 31/41 right, 3.7 s and 1.8 calls on average. The hybrid router there, one run on 2026-12-24 (`hybrid-eval-db.json`): 32/41 right, 2.6 s and 1.2 calls.
+- **Wrong direct routes: 0 of 12** in that run. So the router does not ask when it is not sure: that was only worth building from 3 wrong routes up. `tool_choice --hybrid` prints this number.
 
 ### Prompt injection
 
