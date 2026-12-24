@@ -61,7 +61,7 @@ def clean_email(email: str) -> str | None:
     """The email as it is stored, or None when it can't be one."""
     email = email.strip().lower()
     name, _, domain = email.partition("@")
-    if not name or not domain or len(email) > MAX_EMAIL or not email.isprintable():
+    if not name or not domain or "@" in domain or " " in email or len(email) > MAX_EMAIL or not email.isprintable():
         return None
     return email
 
@@ -187,11 +187,16 @@ def accept_invite(code: str, email: str, password: str) -> str:
 
 
 def reset_password(code: str, password: str) -> None:
-    """Set the new password and end every session of that user."""
+    """Set the new password, and end every session and every other reset link of that user."""
     check_new_password(password)
     password_hash = hash_password(password)
     with connect(with_vectors=False) as conn:
+        # The user first, so two links of one user used at the same moment take turns and only one works.
+        conn.execute(
+            "SELECT 1 FROM users WHERE id = (SELECT user_id FROM login_links WHERE code_hash = %s) FOR UPDATE", (digest(code),)
+        )
         user_id = use_link(conn, code, "reset")
+        conn.execute("UPDATE login_links SET used_at = now() WHERE user_id = %s AND used_at IS NULL", (user_id,))
         conn.execute("UPDATE users SET password_hash = %s WHERE id = %s", (password_hash, user_id))
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
 

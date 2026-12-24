@@ -1,12 +1,34 @@
 """The account routes. The TS API puts the session id in a cookie and sends it back as X-Session-Id."""
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from collections.abc import Callable, Coroutine
+from typing import Any
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field, field_validator
 
 from app.core import accounts
 from app.core.request_limits import StrictRequest
 
-router = APIRouter(prefix="/auth")
+
+class NoEchoRoute(APIRoute):
+    """FastAPI's 422 repeats what was sent, which here can be a password or a link code. This leaves it out."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def without_input(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except RequestValidationError as error:
+                problems = [{key: value for key, value in problem.items() if key != "input"} for problem in error.errors()]
+                raise RequestValidationError(problems) from None
+
+        return without_input
+
+
+router = APIRouter(prefix="/auth", route_class=NoEchoRoute)
 
 # A code or a password longer than this is refused before anything hashes it.
 MAX_FIELD = 2000

@@ -63,6 +63,7 @@ def test_a_password_of_the_wrong_length_is_refused(password: str) -> None:
 
 @pytest.mark.parametrize(("given", "cleaned"), [
     ("  Name@Example.COM ", "name@example.com"), ("name", None), ("@example.com", None), ("a\x00@example.com", None),
+    ("a@b@example.com", None), ("a b@example.com", None),
 ])
 def test_an_email_is_cleaned_or_refused(given: str, cleaned: str | None) -> None:
     assert accounts.clean_email(given) == cleaned
@@ -167,6 +168,63 @@ def test_a_reset_changes_the_password_and_ends_every_session(email: str, client:
     assert accounts.log_in(email, "a new made-up password") is not None
     with pytest.raises(accounts.BadLink):
         accounts.reset_password(code, "one more made-up password")
+
+
+@needs_db
+def test_a_reset_ends_the_other_reset_links_of_that_user_only(email: str) -> None:
+    other = f"other-{email}"
+    make_account(email)
+    make_account(other)
+    try:
+        user_id, other_id = accounts.user_id_of(email), accounts.user_id_of(other)
+        assert user_id is not None and other_id is not None
+        older, newer, someone_elses = accounts.make_reset(user_id), accounts.make_reset(user_id), accounts.make_reset(other_id)
+        accounts.reset_password(newer, "a new made-up password")
+        with pytest.raises(accounts.BadLink):
+            accounts.reset_password(older, "one more made-up password")
+        assert accounts.log_in(email, "a new made-up password") is not None
+        accounts.reset_password(someone_elses, "a new made-up password")
+    finally:
+        with connect(with_vectors=False) as conn:
+            conn.execute("DELETE FROM users WHERE email = %s", (other,))
+
+
+@needs_db
+def test_two_reset_links_used_at_the_same_moment_change_the_password_once(email: str) -> None:
+    make_account(email)
+    user_id = accounts.user_id_of(email)
+    assert user_id is not None
+    codes = [accounts.make_reset(user_id) for _ in range(2)]
+    results: list[str] = []
+
+    def use(code: str) -> None:
+        try:
+            accounts.reset_password(code, "a new made-up password")
+            results.append("changed")
+        except accounts.BadLink:
+            results.append("refused")
+
+    threads = [threading.Thread(target=use, args=(code,)) for code in codes]
+    with connect(with_vectors=False) as conn:
+        conn.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE", (user_id,))
+        for thread in threads:
+            thread.start()
+        time.sleep(0.5)  # both are now waiting for the user's row
+    for thread in threads:
+        thread.join(timeout=5)
+    assert sorted(results) == ["changed", "refused"]
+
+
+@pytest.mark.parametrize(("path", "body"), [
+    ("/auth/login", {"password": PASSWORD}),
+    ("/auth/invite", {"code": PASSWORD, "email": "not an email", "password": PASSWORD}),
+    ("/auth/invite", {"code": PASSWORD, "password": PASSWORD}),
+    ("/auth/reset", {"code": PASSWORD}),
+])
+def test_a_refused_request_does_not_repeat_the_password_or_the_code(path: str, body: dict[str, str], client: TestClient) -> None:
+    answer = client.post(path, json=body)
+    assert answer.status_code == 422 and answer.json()["detail"][0]["msg"]
+    assert PASSWORD not in answer.text
 
 
 @needs_db

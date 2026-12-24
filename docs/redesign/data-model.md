@@ -169,7 +169,7 @@ CREATE TABLE login_links (
 ```
 
 - `sessions` and `login_links` hold hashes, never the session id or the code itself.
-- A reset link names a user. An invite link names none.
+- A reset link names a user. An invite link names none. A reset marks all of that user's other reset links as used too.
 - Deleting a user deletes their sessions and reset links.
 - Notes, documents, facts and logs have **no foreign key** to `users`: tests and evals use made-up users.
 - `email` and `password_hash` may be empty. #238 adds `is_demo` and `is_template` to `users`: only those may have no email and no password.
