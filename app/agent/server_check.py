@@ -56,8 +56,8 @@ RESULTS_DIR = Path("eval/redesign/results")
 PDF_QUESTION_FILES = (GOLDEN, FOLDER / "golden-2.json")
 BROKEN_RUNS = ("error", "time_budget", "max_steps", "empty_reply", "failed_check")  # the user got no answer, however fast
 # A scan, a locked file and one over the page limit. Any other refusal means the server could not read a good PDF.
-EXPECTED_REFUSALS = {"12-scanned.pdf": "no_text", "14-password-protected.pdf": "unreadable",
-                     "15-over-page-limit.pdf": "too_many_pages"}
+EXPECTED_REFUSALS = {("12-scanned.pdf", "no_text"), ("14-password-protected.pdf", "unreadable"),
+                     ("15-over-page-limit.pdf", "too_many_pages")}
 USERS_AT_ONCE = 11  # 10 users and the worker
 CONNECTIONS_EACH = 20
 MEMORY_FILE = Path("/proc/meminfo")
@@ -249,7 +249,7 @@ def counted_guard_failures() -> Iterator[list[int]]:
 
 
 def pdfs_as_expected(reads: list[PdfRead]) -> bool:
-    return bool(reads) and {read.name: read.refused for read in reads if read.refused} == EXPECTED_REFUSALS
+    return bool(reads) and {(read.name, read.refused) for read in reads if read.refused} == EXPECTED_REFUSALS
 
 
 def answer_times(rows: list[Row]) -> dict[str, int | None]:

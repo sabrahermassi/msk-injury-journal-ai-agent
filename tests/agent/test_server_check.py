@@ -23,7 +23,7 @@ def row(total_ms: int | None = 1000, stop_reason: str = "answered", error: str |
 
 GOOD_READS = [server_check.PdfRead(name="a.pdf", pages=4, seconds=8.0),
               *(server_check.PdfRead(name=name, pages=None, seconds=0.5, refused=code)
-                for name, code in server_check.EXPECTED_REFUSALS.items())]
+                for name, code in sorted(server_check.EXPECTED_REFUSALS))]
 
 
 def test_one_hundred_simple_questions_with_their_own_ids() -> None:
