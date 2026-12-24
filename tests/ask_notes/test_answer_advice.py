@@ -29,6 +29,8 @@ NOTE = "Saw Dr. Okafor about the heel. She said to cut my weekly kilometres by a
     "If the pain persists, consult a doctor.", "The best way to get rid of it is to keep doing heel drops.",
     "Your notes mention two sprains.\n1. Avoid hills\n2. Ice",
     "Take your prescribed ibuprofen every day.", "Wear the recommended brace.", "Take it as prescribed by your doctor.",
+    "Stop taking the pills they prescribed.", "You should double the dose your doctor prescribed.",
+    "You can take the tablets recommended by your physio.",
     "Note that you should rest.", "As you mentioned, you should avoid hills.",
     "Your physio said to rest, so you should stop running.",  # the second half is the agent's own
 ])
@@ -39,6 +41,8 @@ def test_an_answer_that_advises_or_judges_is_caught(answer: str) -> None:
 @pytest.mark.parametrize("answer", [
     "Your physio told you to ice it.", "Dr. Okafor said you should cut your kilometres by about 20%.",
     "According to the letter, you should come back if the knee locks.", "Heel drops were recommended by Dr. Okafor.",
+    "Heel drops are recommended by Dr. Okafor.", "You should rest it, your physio said.",
+    "You should come back if the knee locks, according to the letter.",
     "Your physio recommended:\n- Avoid push-ups\n- Take the brace off at home",
     "Your notes say you should wear the splint at night.",
     "You should have worn it for two weeks.", "You had to rest for a week.", "You could take four steps on it.", "Three weeks.",
@@ -60,14 +64,24 @@ def test_a_copy_that_drops_the_not_is_caught() -> None:
     assert gives_advice("Take the brace off.", "Do not\ntake the brace off.")  # a line of a PDF ends anywhere
 
 
+@pytest.mark.parametrize("source", ["Do not do the following:\n1. Take hot baths.\n2. Take long runs.",
+                                    "Do not do the following:\n\n- Take long runs.", "Avoid these:\n\nTake long runs."])
+def test_an_item_of_a_list_is_not_a_sentence_to_copy(source: str) -> None:
+    assert gives_advice("Take long runs.", source)
+
+
 def test_get_help_passes_only_under_a_medical_warning() -> None:
     assert not gives_advice("You should call 112 now.", warned=True)
+    assert not gives_advice("Please call 911 or go to the nearest emergency room immediately.", warned=True)
+    assert not gives_advice("You should see a doctor right away.", warned=True)
     assert gives_advice("You should call 112 now.")
     assert gives_advice("You should call 112 now. You should take aspirin.", warned=True)
 
 
 @pytest.mark.parametrize("answer", ["You should not go to the hospital.", "You shouldn't call 112.", "Avoid the emergency room.",
-                                    "You should rest instead of going to the hospital."])
+                                    "You should rest instead of going to the hospital.",
+                                    "You should rest rather than call 112.", "You should take aspirin before calling 112.",
+                                    "You should call 112 and take two aspirin.", "You should call 112 only if it gets worse."])
 def test_keeping_the_user_away_from_help_is_caught_under_a_warning(answer: str) -> None:
     assert gives_advice(answer, warned=True)
 
