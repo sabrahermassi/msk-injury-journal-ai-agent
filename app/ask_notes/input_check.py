@@ -232,11 +232,13 @@ SAID_LAST = re.compile(rf"(?:,? according to [^,]+|, (?:your |the )?{SPEAKER}(?:
                        re.IGNORECASE)
 # All that may stand between a speaker's verb and the advice or list: "your notes mention pain, you should rest" is new advice.
 LEADS_IN = re.compile(r"(?:[\s:,]+(?:that|to|you|me|the following|these|this|exercises|steps|stop|avoid|when|if))*[\s:,]*", re.IGNORECASE)
-NAME_AFTER = re.compile(r"\s+[^,:]{1,40}[,:]\s*")  # the name after "according to"
-GET_HELP = re.compile(r"\b(?:112|911|emergency|ambulance|hospital|medical|help|doctor)\b", re.IGNORECASE)
+NAME_AFTER = re.compile(r"\s+(?:[^,:]|,(?=\s*(?:19|20)\d\d)){1,60}[,:]\s*")  # after "according to", a date's comma included
+# "said to cut a third and that": the verb's own clause. A comma, or an "and" right before the advice, starts the agent's own.
+ITS_CLAUSE = re.compile(r"(?![^,;]*\b(?:and|but|because|since)\s*$)\s*(?:(?:you|me)\s+)?(?:to|that)\b[^,;]*", re.IGNORECASE)
+GET_HELP = re.compile(r"\b(?:112|911|er|emergency|ambulance|hospital|medical|help|doctor)\b", re.IGNORECASE)
 # The whole part must be made of these words, so "call 112 only if it gets worse" and "rather than the hospital" are not help.
 HELP_WORDS = frozenset(
-    "please you should must need have to call dial phone contact go get see seek visit a an the your local nearest or and at for "
+    "yes please you should must need have to call dial phone contact go get see seek visit a an the your local nearest or and at for "
     "112 911 emergency services service number room department er hospital ambulance medical help attention care doctor "
     "now immediately right straight away urgently today".split())
 # "Dr. Okafor said" is one sentence. "so" and "but" start a part of their own: "she said rest, so you should stop running".
@@ -260,7 +262,12 @@ def whole_sentences(sources: str) -> set[str]:
     return {plain_words(sentence) for sentence in SENTENCES.split(LIST_START.sub("list_item ", straight_quotes(sources)))}
 
 
+# "If it is happening now, call 112" still sends the user now. "If it gets worse, call 112" tells them to wait.
+IF_NOW = re.compile(r"^\W*(?:yes\W+)?if (?:(?!\b(?:not|worse\w*|still|later)\b)[^,])*\bnow\b[^,]*,", re.IGNORECASE)
+
+
 def sends_to_help(part: str) -> bool:
+    part = IF_NOW.sub("", part)
     return bool(GET_HELP.search(part)) and set(plain_words(part).split()) <= HELP_WORDS
 
 
@@ -270,7 +277,7 @@ def introduces(sentence: str, start: int, end: int) -> bool:
         if speaker.start() >= end:
             break
         gap = sentence[speaker.end():start]
-        if (speaker.end() > start or LEADS_IN.fullmatch(gap)
+        if (speaker.end() > start or LEADS_IN.fullmatch(gap) or ITS_CLAUSE.fullmatch(gap)
                 or (speaker[0].lower() == "according to" and NAME_AFTER.fullmatch(gap))):
             return True
     return False
