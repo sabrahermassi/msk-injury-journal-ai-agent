@@ -410,7 +410,7 @@ One list for the whole app. The page shows the `error` text as it is.
 
 - Every route needs a session, except: log in, the invite and reset links, the privacy text, the demo button and the health checks.
 - The session travels as a cookie to the TS API, and as `X-Session-Id` to Python.
-- No session or an ended one: `401`. Not agreed to the current privacy text: `403` `consent_required`, except on the privacy text, `GET /api/auth/me`, agreeing, log out, download and delete account.
+- No session or an ended one: `401` `no_session`. Only this code leads the page to log in. Not agreed to the current privacy text: `403` `consent_required`, except on the privacy text, `GET /api/auth/me`, agreeing, log out, download and delete account.
 
 ### One error format (#241)
 
@@ -432,8 +432,8 @@ Error events in the answer stream have the same three fields.
 | `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `422` `weak_password`, `429` | #220, #239 |
 | `POST /api/auth/reset` | `{code, password}` | `204`, every session ended | `400` `bad_link`, `422`, `429` | #220 |
 | `POST /api/auth/consent` | `{version}` | `204` | `401`, `422` | #239 |
-| `POST /api/account/delete` | `{password}` | `204` | `401` `bad_login`, `429` | #220 |
-| `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `401`, `403` `demo`, `429` | #239 |
+| `POST /api/account/delete` | `{password}` | `204` | `403` `wrong_password`, `429` | #220 |
+| `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `403` `wrong_password`, `403` `demo`, `429` | #239 |
 | `GET /api/privacy` | none | `200` `{name, contact, version}` | | #239 |
 | `POST /api/demo` | none | `204` and the cookie | `429` | #238 |
 

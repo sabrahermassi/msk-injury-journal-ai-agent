@@ -257,6 +257,7 @@ true until the named issue is built.
 | One server and one model: an attack or a fault stops the app for everyone | Medium |
 | The worker parses untrusted PDFs in a container that can reach the internet for alerts | **High** until the PDF child process has no network |
 | Demo visitors can fill the one line | Medium |
+| Someone who knows an email can block its log in, with 5 wrong passwords every 15 minutes. A reset clears the count (#235), but they can start again. Open sessions keep working | Low: invite only, few users |
 | The hosting provider can read the disk and memory of its server | Medium: stated on the privacy page |
 | Sign-ins have no second factor | Medium |
 | The 3B model can be wrong or miss advice; checks are not complete | Medium |
