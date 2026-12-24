@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.agent import router as agent_router
 from app.api import app
+from tests.conftest import TEST_USER
 from app.ask_notes import ingest_document as ingest
 from app.ask_notes.ingest_document import (
     Document,
@@ -309,16 +310,16 @@ def test_the_file_route_says_not_found_or_file_missing_and_rejects_a_bad_id(monk
 
 @pytest.fixture
 def forgotten(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """One entry each time the chats are told to forget."""
+    """The user, each time their chats are told to forget."""
     calls: list[str] = []
-    monkeypatch.setattr(agent_router.conversations, "forget_memories", lambda: calls.append("forgot"))
+    monkeypatch.setattr(agent_router.conversations, "forget_memories", calls.append)
     return calls
 
 
 def test_the_delete_route_answers_204_and_the_chats_forget(monkeypatch: pytest.MonkeyPatch, forgotten: list[str]) -> None:
     monkeypatch.setattr("app.ask_notes.documents_router.delete_document", lambda document_id, user_id: document_id == 3)
     response = client.delete("/documents/3")
-    assert response.status_code == 204 and response.content == b"" and forgotten == ["forgot"]
+    assert response.status_code == 204 and response.content == b"" and forgotten == [TEST_USER]
 
 
 def test_a_delete_that_fails_clears_no_chat(monkeypatch: pytest.MonkeyPatch, forgotten: list[str]) -> None:

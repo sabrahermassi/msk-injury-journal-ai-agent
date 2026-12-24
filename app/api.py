@@ -42,7 +42,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 # One Python service for every project: each project adds its own router here.
-app = FastAPI(title="Injury AI service", lifespan=lifespan)
+# No test page and no schema page: they would answer without a session.
+app = FastAPI(title="Injury AI service", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.state.forget_chats = forget_chats  # for the note and PDF delete routes: app/ask_notes may not import app/agent
 # refuse huge bodies before they are read; a PDF upload may be 10 MB
 app.add_middleware(BodySizeLimit, path_limits={"/documents": UPLOAD_LIMIT})

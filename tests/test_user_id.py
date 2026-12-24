@@ -11,14 +11,19 @@ from pathlib import Path
 
 import pytest
 
+from fastapi.testclient import TestClient
+
 from app.agent import facts
-from app.agent.agent import PendingWrite
+from app.agent import router as agent_router
+from app.agent.agent import AgentResult, PausedRun, PendingWrite
+from app.agent.conversations import Conversations, Proposal
 from app.agent.tools import ToolRegistry, default_registry
 from app.agent.writes import confirm_write
+from app.api import app
 from app.ask_notes import answer, ingest
 from app.ask_notes.setup_db import setup_db
+from app.core import accounts
 from app.core.db import connect
-from app.core.users import ONLY_USER
 from app.journal.notes import body_parts, journal_notes, timeline
 from app.semantic_search.extraction.schema import Injury
 
@@ -31,7 +36,7 @@ needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs 
 # ---------- no default user ----------
 
 def default_users(source: str) -> list[str]:
-    """Each user_id with "demo" or ONLY_USER as its default: in a function, a lambda or a class."""
+    """Each user_id with "demo" as its default: in a function, a lambda or a class."""
     found = []
     for node in ast.walk(ast.parse(source)):
         pairs: list[tuple[str, ast.expr | None]] = []
@@ -44,9 +49,7 @@ def default_users(source: str) -> list[str]:
                       if isinstance(line, ast.AnnAssign) and isinstance(line.target, ast.Name)]
         for name, value in pairs:
             if name == "user_id" and value is not None and any(
-                    (isinstance(part, ast.Constant) and part.value == ONLY_USER)
-                    or (isinstance(part, ast.Name) and part.id == "ONLY_USER")
-                    or (isinstance(part, ast.Attribute) and part.attr == "ONLY_USER") for part in ast.walk(value)):
+                    isinstance(part, ast.Constant) and part.value == "demo" for part in ast.walk(value)):
                 found.append(f"line {value.lineno}")
     return found
 
@@ -60,8 +63,7 @@ def test_no_function_or_class_in_app_has_a_default_user() -> None:
 @pytest.mark.parametrize("code", [
     'def f(user_id: str = "demo"): ...',
     'def f(a, user_id="demo", b=1): ...',
-    'async def f(*, user_id: str = ONLY_USER): ...',
-    'def f(user_id: str = users.ONLY_USER): ...',
+    'async def f(*, user_id: str = "demo"): ...',
     'f = lambda user_id="demo": user_id',
     'class A:\n    user_id: str = "demo"',
     'class A:\n    user_id: str = field(default="demo")',
@@ -197,3 +199,81 @@ def test_a_deleted_note_is_gone_from_search_and_the_timeline_and_can_be_saved_ag
 
     again = ingest.ingest_note(text, MODEL, ann)
     assert again.created and again.note_id != note_id
+
+
+# ---------- two logged-in users, through the routes ----------
+
+@pytest.fixture
+def two_logins(two_users: tuple[str, str], real_sessions: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, TestClient]]:
+    """Ann and Ben, each with an account and a browser. Only the session says who is asking."""
+    monkeypatch.setattr(agent_router, "conversations", Conversations())
+    browsers = []
+    with connect(with_vectors=False) as conn:
+        for user in two_users:
+            conn.execute("INSERT INTO users (id, email) VALUES (%s, %s)", (user, f"{user}@example.com"))
+            browsers.append(TestClient(app, base_url="http://localhost", headers={"X-Session-Id": accounts.start_session(conn, user)}))
+    yield browsers[0], browsers[1]
+    with connect(with_vectors=False) as conn:
+        conn.execute("DELETE FROM documents WHERE user_id = ANY(%s)", (list(two_users),))
+        conn.execute("DELETE FROM users WHERE id = ANY(%s)", (list(two_users),))
+
+
+@needs_db
+def test_a_logged_in_user_reaches_only_their_own_notes_and_facts(two_logins: tuple[TestClient, TestClient], two_users: tuple[str, str]) -> None:
+    ann, ben = two_logins
+    note = f"/notes/{ann.post('/notes', json={'text': 'My knee hurt on the stairs.'}).json()['note_id']}"
+    fields = {"body_part": "knee", "severity": 4, "note_date": "2026-04-03"}
+    assert ann.put(f"{note}/fields", json=fields).status_code == 200
+    confirm(default_registry(two_users[0]), "rememberFact", fact="I am left-handed")
+    (fact,) = ann.get("/facts").json()["facts"]
+
+    lists = [("POST", "/journal", {}), ("POST", "/journal", {"query": "knee"}), ("GET", "/journal/body-parts", None),
+             ("GET", "/journal/timeline", None), ("GET", "/journal/summary", None), ("GET", "/facts", None)]
+    for method, path, body in lists:
+        assert "nee" in ann.request(method, path, json=body).text or path == "/facts"
+        assert "nee" not in ben.request(method, path, json=body).text and "left-handed" not in ben.request(method, path, json=body).text
+    assert ben.get(note).status_code == ben.put(f"{note}/fields", json=fields).status_code == ben.delete(note).status_code == 404
+    assert ben.delete(f"/facts/{fact['id']}").status_code == 404
+    assert ann.get(note).json()["text"] == "My knee hurt on the stairs." and len(ann.get("/facts").json()["facts"]) == 1
+
+
+@needs_db
+def test_a_logged_in_user_reaches_only_their_own_pdfs(two_logins: tuple[TestClient, TestClient], two_users: tuple[str, str]) -> None:
+    ann, ben = two_logins
+    with connect(with_vectors=False) as conn:
+        row = conn.execute(
+            "INSERT INTO documents (user_id, file_hash, file_path, original_name, page_count) VALUES (%s, %s, %s, 'knee.pdf', 1) RETURNING id",
+            (two_users[0], "0" * 64, "made-up.pdf"),
+        ).fetchone()
+    assert row is not None
+    document = f"/documents/{row[0]}"
+    fields = dict.fromkeys(("doc_date", "doctor", "clinic", "diagnosis", "medications", "follow_ups", "body_part", "doc_type"))
+    assert len(ann.get("/documents").json()["documents"]) == 1 and ben.get("/documents").json() == {"documents": []}
+    unknown = {"detail": "Document not found."}
+    for answer in (ben.get(f"{document}/file"), ben.put(f"{document}/fields", json=fields), ben.delete(document)):
+        assert (answer.status_code, answer.json()) == (404, unknown)
+    assert ann.put(f"{document}/fields", json=fields).status_code == 200  # still there
+
+
+@needs_db
+def test_another_users_chat_id_is_an_unknown_one(two_logins: tuple[TestClient, TestClient], two_users: tuple[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ben sends Ann's chat id: no memory, no waiting question, no proposal. Ann's chat does not change."""
+    ann, ben = two_logins
+    chat_id, key = str(uuid.uuid4()), str(uuid.uuid4())
+    chat = agent_router.conversations.get(two_users[0], chat_id)
+    chat.memory.summary = "About a knee."
+    chat.paused = question = PausedRun("How bad was it?", [], 1)
+    chat.proposals[key] = Proposal(PendingWrite("addNote", {"text": "My knee hurt."}, key), "Save it")
+    seen: list[object] = []
+
+    def run_agent(question: str, registry: ToolRegistry, *, history: object, resume: object, **_: object) -> AgentResult:
+        seen.extend([registry.user_id, history, resume])
+        return AgentResult("42", "answered", 1)
+
+    monkeypatch.setattr(agent_router, "run_agent", run_agent)
+    monkeypatch.setattr(agent_router, "recall", lambda question, user_id: [])
+    assert ben.post("/agent/stream", json={"conversation_id": chat_id, "question": "My knee"}).status_code == 200
+    assert seen == [two_users[1], [], None]
+    assert ben.post("/agent/confirm", json={"conversation_id": chat_id, "key": key, "decision": "confirm"}).status_code == 404
+    app.state.forget_chats(two_users[1])  # Ben deletes a note
+    assert chat.memory.summary == "About a knee." and chat.paused is question and key in chat.proposals

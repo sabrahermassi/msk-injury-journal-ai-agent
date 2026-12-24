@@ -40,9 +40,9 @@ from pydantic import BaseModel, TypeAdapter
 
 from app.agent.agent import AgentResult, run_agent
 from app.agent.hybrid import run_hybrid
+from app.agent.golden_run import AGENT_USER
 from app.agent.tools import default_registry
 from app.core.database_guard import require_eval_database
-from app.core.users import ONLY_USER
 
 CASES_PATH = Path(__file__).with_name("tool_choice_cases.json")
 
@@ -90,7 +90,7 @@ class Row:
 def run_case(case: Case, hybrid: bool = False) -> Row:
     started = time.monotonic()
     route = "agent"
-    registry = default_registry(ONLY_USER)  # the synthetic notes are saved as this user (golden_run --load)
+    registry = default_registry(AGENT_USER)  # the synthetic notes are saved as this user (golden_run --load)
     try:
         if hybrid:
             routed = run_hybrid(case.question, None, registry)

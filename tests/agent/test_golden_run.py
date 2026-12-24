@@ -290,7 +290,7 @@ def test_load_saves_the_80_synthetic_notes_as_the_user_the_agent_reads(monkeypat
 
     monkeypatch.setattr(golden_run, "ingest_note", fake_ingest)
     golden_run.load_notes()
-    assert len(saved) == 80 and set(saved) == {("fake-embed", "demo")}
+    assert len(saved) == 80 and set(saved) == {("fake-embed", "golden")}
 
 
 def test_main_runs_all_39_and_writes_one_results_file(eval_database: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,

@@ -1,10 +1,9 @@
 import { READ_TIMEOUT_MS, SAVE_TIMEOUT_MS } from "../config.js";
 import { deleteInPython } from "../delete-route.js";
+import { callPython } from "../python.js";
 import { failed } from "../python-errors.js";
 import { readEvents } from "../ask-notes/python-client.js";
 import { FactList, type AgentRequest, type ConfirmRequest } from "./schemas.js";
-
-const PYTHON_URL = process.env.PYTHON_URL ?? "http://localhost:8000";
 
 // Project 4: the calls the API makes to the Python agent. An interface, so tests can pass a fake.
 export interface AgentClient {
@@ -18,7 +17,7 @@ export interface AgentClient {
 
 export const agentClient: AgentClient = {
   async *stream(request, signal) {
-    const response = await fetch(`${PYTHON_URL}/agent/stream`, {
+    const response = await callPython(`/agent/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
@@ -30,7 +29,7 @@ export const agentClient: AgentClient = {
     yield* readEvents(response.body);
   },
   async confirm(request) {
-    const response = await fetch(`${PYTHON_URL}/agent/confirm`, {
+    const response = await callPython(`/agent/confirm`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
@@ -39,9 +38,9 @@ export const agentClient: AgentClient = {
     return { status: response.status, body: await response.json() };
   },
   async facts() {
-    const response = await fetch(`${PYTHON_URL}/facts`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    const response = await callPython(`/facts`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
     if (!response.ok) return failed(response, "/facts");
     return FactList.parse(await response.json());
   },
-  forgetFact: (id) => deleteInPython(PYTHON_URL, `/facts/${id}`),
+  forgetFact: (id) => deleteInPython(`/facts/${id}`),
 };

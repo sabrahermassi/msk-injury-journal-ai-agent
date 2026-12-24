@@ -1,6 +1,7 @@
 import type { Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
 import { READ_TIMEOUT_MS } from "./config.js";
+import { callPython } from "./python.js";
 import { failed, sendFailure } from "./python-errors.js";
 
 // Deleting one saved thing by its id: the same on both sides for every project.
@@ -8,8 +9,8 @@ import { failed, sendFailure } from "./python-errors.js";
 const PathId = z.coerce.number().int().min(1);
 
 // For a client: false when it isn't this user's, or is already gone.
-export async function deleteInPython(pythonUrl: string, path: string): Promise<boolean> {
-  const response = await fetch(`${pythonUrl}${path}`, { method: "DELETE", signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+export async function deleteInPython(path: string): Promise<boolean> {
+  const response = await callPython(path, { method: "DELETE", signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
   if (response.status === 404) return false;
   if (!response.ok) return failed(response, path);
   return true;

@@ -74,7 +74,7 @@ agent uses.
   no trash and no undo.
 - The note's chunks go with it, so search, the chart, the body part dropdown and the doctor summary no longer show it. The same
   text can be saved again.
-- Every open chat on the Ask page forgets its memory. An answer already on the page can still show a quote from the note;
+- Every open chat of yours on the Ask page forgets its memory. An answer already on the page can still show a quote from the note;
   opening it says "This note was not found. It may have been deleted."
 - Facts the agent remembered are not linked to a note, so they stay.
 

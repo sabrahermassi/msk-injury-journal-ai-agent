@@ -1,10 +1,22 @@
 import { Router, type Response } from "express";
 import { AgentEvent, AgentRequest, ConfirmRequest, ConfirmResult } from "./schemas.js";
 import { deleteRoute } from "../delete-route.js";
+import { refusedNoSession } from "../python.js";
 import { PythonError, ranOutOfTime, sendFailure, TOO_SLOW } from "../python-errors.js";
 import type { AgentClient } from "./python-client.js";
 
+// The 200 waits for the first event, because Python may first say that this browser is not logged in.
+function startStream(res: Response): void {
+  if (res.headersSent) return;
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+  });
+}
+
 function send(res: Response, event: AgentEvent): void {
+  startStream(res);
   res.write(`data: ${JSON.stringify(event)}\n\n`);
 }
 
@@ -21,11 +33,6 @@ export function agentRoutes(python: AgentClient): Router {
     const controller = new AbortController();
     res.on("close", () => controller.abort());
 
-    res.writeHead(200, {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
-    });
     try {
       for await (const raw of python.stream(parsed.data, controller.signal)) {
         const event = AgentEvent.safeParse(raw); // check every event from Python
@@ -37,10 +44,12 @@ export function agentRoutes(python: AgentClient): Router {
       }
     } catch (error) {
       if (!controller.signal.aborted) {
+        if (refusedNoSession(res, error)) return;
         console.error(error);
         send(res, { type: "error", message: "Connection to the AI service was lost." });
       }
     }
+    startStream(res);
     res.end();
   });
 
@@ -66,6 +75,7 @@ export function agentRoutes(python: AgentClient): Router {
       }
       res.status(502).json({ error: "The AI service sent something unexpected." });
     } catch (error) {
+      if (refusedNoSession(res, error)) return;
       console.error(error);
       if (ranOutOfTime(error)) {
         // Python may still finish the save, and then it forgets the key: Confirm again would get a 404 for a note that was saved.

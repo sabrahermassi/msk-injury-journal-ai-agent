@@ -26,7 +26,6 @@ from app.agent.database import SCHEMA, format_result, plain_answer, run_query
 from app.agent.facts import MAX_FACT_CHARS, save_fact
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core.env import require_env
-from app.core.users import ONLY_USER
 from app.core.search_filters import SearchFilters
 
 
@@ -500,7 +499,7 @@ ASK_USER = Tool(
 def default_registry(user_id: str) -> ToolRegistry:
     """This user's registry. The model never sees or picks the user: it is no tool's argument.
 
-    askDatabase is the exception: it reads the journal view, which holds only the notes of "demo" until there is a login."""
+    askDatabase is the exception: it reads the journal view, which holds only the notes of "demo" (#220, part C)."""
     registry = ToolRegistry(user_id)
     registry.register(CALCULATOR)
     registry.register(search_notes_tool(user_id))
@@ -514,7 +513,7 @@ def default_registry(user_id: str) -> ToolRegistry:
 
 def main() -> None:
     """Print what the model will see: uv run python -m app.agent.tools"""
-    print(json.dumps(default_registry(ONLY_USER).schemas(), indent=2))
+    print(json.dumps(default_registry("nobody").schemas(), indent=2))
 
 
 if __name__ == "__main__":

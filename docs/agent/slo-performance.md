@@ -418,7 +418,7 @@ to the model, the search or the prompts gets a new dated section.
 - **No model, no new table or column, no new dependency.** The notes were saved again once, so they carry the check.
 - **Aim:** `db-1`, `db-4`, `db-6`.
 
-Extraction against the truth, 80 fake notes (`python -m app.redesign.synthetic --check --user demo`):
+Extraction against the truth, 80 fake notes (`python -m app.redesign.synthetic --check --user golden`):
 
 | Field | Before | After |
 | --- | --- | --- |

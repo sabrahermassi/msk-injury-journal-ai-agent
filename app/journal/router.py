@@ -16,9 +16,9 @@ from fastapi import APIRouter, HTTPException
 from pydantic import Field, field_validator, model_validator
 
 from app.ask_notes.router import reject_nul
+from app.core.auth_router import CurrentUser
 from app.core.env import require_env
 from app.core.request_limits import StrictRequest
-from app.core.users import ONLY_USER
 from app.journal.notes import (
     JournalNote,
     TimelinePoint,
@@ -74,30 +74,30 @@ class JournalRequest(StrictRequest):
 
 
 @router.post("/journal")
-def journal_endpoint(request: JournalRequest) -> list[JournalNote]:
+def journal_endpoint(request: JournalRequest, user: CurrentUser) -> list[JournalNote]:
     """Newest first without text; with text, the matching notes, best first (best_search, no chat model)."""
     embed_model = require_env("EMBED_MODEL") if request.query else None
-    return journal_notes(ONLY_USER, request.filters, request.query, embed_model)
+    return journal_notes(user.id, request.filters, request.query, embed_model)
 
 
 @router.get("/journal/body-parts")
-def body_parts_endpoint() -> list[str]:
-    return body_parts(ONLY_USER)
+def body_parts_endpoint(user: CurrentUser) -> list[str]:
+    return body_parts(user.id)
 
 
 @router.get("/journal/timeline")
-def timeline_endpoint() -> list[TimelinePoint]:
-    return timeline(ONLY_USER)
+def timeline_endpoint(user: CurrentUser) -> list[TimelinePoint]:
+    return timeline(user.id)
 
 
 @router.get("/journal/summary")
-def summary_endpoint(date_from: date | None = None, date_to: date | None = None) -> Summary:
+def summary_endpoint(user: CurrentUser, date_from: date | None = None, date_to: date | None = None) -> Summary:
     if date_from is not None and date_to is not None and date_from > date_to:
         raise HTTPException(status_code=422, detail="date_from is after date_to.")
-    return summary(ONLY_USER, date_from=date_from, date_to=date_to)
+    return summary(user.id, date_from=date_from, date_to=date_to)
 
 
 @router.post("/journal/summary/highlights")
-def highlights_endpoint(request: HighlightsRequest) -> Highlights:
-    return highlights(ONLY_USER, body_part=request.body_part, date_from=request.date_from, date_to=request.date_to,
+def highlights_endpoint(request: HighlightsRequest, user: CurrentUser) -> Highlights:
+    return highlights(user.id, body_part=request.body_part, date_from=request.date_from, date_to=request.date_to,
                       skip=request.skip)

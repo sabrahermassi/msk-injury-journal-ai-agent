@@ -2,6 +2,7 @@ import { Router, type Response as ExpressResponse } from "express";
 import { Readable } from "node:stream";
 import { MAX_UPLOAD_BYTES } from "../config.js";
 import { deleteRoute } from "../delete-route.js";
+import { refusedNoSession } from "../python.js";
 import { ranOutOfTime, sendFailure } from "../python-errors.js";
 import { FieldTooLong, UploadRefused, type DocumentsClient } from "./python-client.js";
 import { DocumentFieldsRequest, REFUSALS, type RefusalCode } from "./schemas.js";
@@ -98,6 +99,7 @@ export function documentsRoutes(python: DocumentsClient): Router {
         refuse(res, error.code, error.refusal);
         return;
       }
+      if (refusedNoSession(res, error)) return;
       console.error(error);
       if (ranOutOfTime(error)) {
         // Python may still finish and save it, so say that: the same file again then answers "already saved".
