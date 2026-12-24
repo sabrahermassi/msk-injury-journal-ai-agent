@@ -35,6 +35,7 @@ const ROUTES: [string, () => request.Test][] = [
   ["fixing a document", () => request(app).put("/api/documents/3/fields").send(FIELDS)],
   ["a document's file", () => request(app).get("/api/documents/3/file")],
   ["deleting a document", () => request(app).delete("/api/documents/3")],
+  ["an upload", () => request(app).post("/api/documents").attach("file", Buffer.from("%PDF-1.4"), "a.pdf")],
   ["the facts", () => request(app).get("/api/facts")],
   ["deleting a fact", () => request(app).delete("/api/facts/4")],
 ];
@@ -56,5 +57,20 @@ describe.each(ROUTES)("When Python fails on %s", (_name, call) => {
     const response = await call();
     expect(response.status).toBe(502);
     expect(JSON.stringify(response.body)).not.toContain("secret");
+  });
+});
+
+describe("When Python fails before the answer stream starts", () => {
+  const ask = () => request(app).post("/api/agent/stream")
+    .send({ conversation_id: "11111111-1111-4111-8111-111111111111", question: "How is my knee?" });
+
+  it.each([
+    [503, { detail: DOWN }, DOWN],
+    [500, { detail: "secret" }, "Connection to the AI service was lost."],
+  ])("sends an error event for a %i", async (status, body, message) => {
+    pythonAnswers(status, body);
+    const response = await ask();
+    expect(response.status).toBe(200);
+    expect(response.text).toBe(`data: ${JSON.stringify({ type: "error", message })}\n\n`);
   });
 });

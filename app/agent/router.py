@@ -22,12 +22,14 @@ import json
 import logging
 import os
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+import psycopg
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
@@ -54,10 +56,12 @@ from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
     ADVICE,
     ADVICE_IN_ANSWER,
+    CRISIS,
     OUT_OF_SCOPE,
     after_medical_warning,
     emergency_level,
     emergency_message,
+    list_level,
     undoes_warning,
 )
 from app.ask_notes.router import reject_nul
@@ -257,7 +261,49 @@ def done_event(result: AgentResult, seconds: float) -> Event:
     }
 
 
-@router.post("/agent/stream")
+def as_text(event: Event) -> str:
+    return f"data: {json.dumps(event, default=str)}\n\n"
+
+
+async def emergency_without_a_user(request: Request, refused: HTTPException | psycopg.OperationalError) -> Response | None:
+    """The fixed emergency text for a question whose session could not be used, or None. It reads and saves nothing.
+    With the database down the full check runs, as for any question; with no session only the lists do, not the guard model."""
+    try:
+        question = AgentRequest.model_validate(await request.json()).question
+    except ValueError:  # not JSON, or not a question
+        return None
+    no_session = isinstance(refused, HTTPException)
+    level = list_level(question) if no_session else await run_in_threadpool(emergency_level, question)
+    if level is None:
+        return None
+    if level == "crisis":
+        events = [done_event(AgentResult(answer=CRISIS, stop_reason="answered", model_calls=0, emergency="crisis"), 0.0)]
+    else:
+        reason = refused.detail["message"] if isinstance(refused, HTTPException) else DATABASE_DOWN  # type: ignore[index]
+        events = [{"type": "emergency", "level": level, "message": emergency_message(level)}, {"type": "error", "message": reason}]
+    return Response("".join(as_text(event) for event in events), media_type="text/event-stream")
+
+
+class EmergencyFirst(APIRoute):
+    """The session is looked up before the question is read, so a refusal here must not hide the emergency message."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def checked(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except (HTTPException, psycopg.OperationalError) as error:
+                if not (error.status_code == 401 if isinstance(error, HTTPException) else is_database_down(error)):
+                    raise
+                emergency = await emergency_without_a_user(request, error)
+                if emergency is None:
+                    raise
+                return emergency
+
+        return checked
+
+
 async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingResponse:
     """The agent runs in a worker thread; each step it reports is sent to the page right away.
 
@@ -296,13 +342,16 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
     async def body() -> AsyncIterator[str]:
         while True:
             event = await events.get()
-            yield f"data: {json.dumps(event, default=str)}\n\n"
+            yield as_text(event)
             if event["type"] in ("done", "error"):
                 break
         await task
 
     headers = {"X-Request-ID": str(trace.request_id)}
     return StreamingResponse(body(), media_type="text/event-stream", headers=headers)
+
+
+router.add_api_route("/agent/stream", agent_stream, methods=["POST"], route_class_override=EmergencyFirst)
 
 
 @router.post("/agent/confirm", response_model_exclude_none=True)  # details only for a query

@@ -23,9 +23,8 @@ export const agentClient: AgentClient = {
       body: JSON.stringify(request),
       signal,
     });
-    if (!response.ok || response.body === null) {
-      throw new Error(`Python service answered ${response.status} on /agent/stream`);
-    }
+    if (!response.ok) return failed(response, "/agent/stream");
+    if (response.body === null) throw new Error("Python service answered nothing on /agent/stream");
     yield* readEvents(response.body);
   },
   async confirm(request) {

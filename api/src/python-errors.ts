@@ -45,3 +45,8 @@ export function sendFailure(res: ExpressResponse, error: unknown, fallback: stri
   else if (ranOutOfTime(error)) res.status(504).json({ error: tooSlow });
   else res.status(502).json({ error: fallback });
 }
+
+// For the answer stream, which sends its failures as events: Python's message for a 503, or the route's own text.
+export function streamFailure(error: unknown, fallback: string): string {
+  return error instanceof PythonUnavailable ? error.message : fallback;
+}

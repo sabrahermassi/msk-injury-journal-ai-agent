@@ -2,7 +2,7 @@ import { Router, type Response } from "express";
 import { AgentEvent, AgentRequest, ConfirmRequest, ConfirmResult } from "./schemas.js";
 import { deleteRoute } from "../delete-route.js";
 import { refusedNoSession } from "../python.js";
-import { PythonError, ranOutOfTime, sendFailure, TOO_SLOW } from "../python-errors.js";
+import { PythonError, ranOutOfTime, sendFailure, streamFailure, TOO_SLOW } from "../python-errors.js";
 import type { AgentClient } from "./python-client.js";
 
 // The 200 waits for the first event, because Python may first say that this browser is not logged in.
@@ -46,7 +46,7 @@ export function agentRoutes(python: AgentClient): Router {
       if (!controller.signal.aborted) {
         if (refusedNoSession(res, error)) return;
         console.error(error);
-        send(res, { type: "error", message: "Connection to the AI service was lost." });
+        send(res, { type: "error", message: streamFailure(error, "Connection to the AI service was lost.") });
       }
     }
     startStream(res);
