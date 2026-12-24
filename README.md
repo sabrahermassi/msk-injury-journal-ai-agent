@@ -228,11 +228,18 @@ The backup holds your health notes, so it is saved outside the repository, in a 
 mkdir -p -m 700 ~/injury-backups
 BACKUP=~/injury-backups/injury_ai-$(date +%Y-%m-%d-%H%M).dump
 docker compose exec -T db pg_dump -U injury -Fc injury_ai > "$BACKUP"
-docker compose exec -T db pg_restore --list < "$BACKUP" | grep "TABLE DATA"
-uv run --env-file .env python -m app.ask_notes.setup_db
+docker compose exec -T db createdb -U injury injury_backup_check
+docker compose exec -T db pg_restore -U injury -d injury_backup_check --exit-on-error < "$BACKUP"
+docker compose exec -T db psql -U injury -d injury_ai -Atc "SELECT count(*) FROM notes"
+docker compose exec -T db psql -U injury -d injury_backup_check -Atc "SELECT count(*) FROM notes"
+docker compose exec -T db dropdb -U injury injury_backup_check
 ```
 
-The fourth command must list the tables, `notes` included. If it lists nothing, the backup failed: stop there, and don't run the last one.
+This also restores the backup into a spare database, because a backup that was cut off can still look complete. Go on only if no command showed an error and the two numbers (your notes, and the notes in the backup) are the same. Then:
+
+```bash
+uv run --env-file .env python -m app.ask_notes.setup_db
+```
 
 **Restore**, only if something went wrong. Stop the app first. The backup goes into a new database, so nothing is lost if it is damaged. The first line picks your newest backup:
 
