@@ -203,6 +203,8 @@ uv run --env-file .env.eval python -m app.agent.golden_run --load
 uv run --env-file .env.eval python -m app.rag_evals.load_notes
 ```
 
+The test and eval databases hold only made-up data. If `setup_db` says a migration changed after it was applied to one of them (for example after you switched branches), drop that database and create it again.
+
 To test a server for hosting, with made-up data only: [server test](docs/redesign/server-test.md).
 
 **Start**, each in its own terminal:
@@ -215,6 +217,40 @@ To test a server for hosting, with made-up data only: [server test](docs/redesig
 | 4        | `cd web && npm run dev`                         | React, port 5173     |
 
 Open http://localhost:5173.
+
+### Update the database
+
+After an update that adds a migration (a new file in `app/core/migrations/`), stop the app, make a backup, then run the setup command again. It applies only what is missing.
+
+The backup holds your health notes, so it is saved outside the repository, in a folder only you can open. It does not hold the PDF files, which stay in `data/docs/`.
+
+```bash
+mkdir -p -m 700 ~/injury-backups
+BACKUP=~/injury-backups/injury_ai-$(date +%Y-%m-%d-%H%M).dump
+docker compose exec -T db pg_dump -U injury -Fc injury_ai > "$BACKUP"
+docker compose exec -T db pg_restore --list < "$BACKUP" | grep "TABLE DATA"
+uv run --env-file .env python -m app.ask_notes.setup_db
+```
+
+The fourth command must list the tables, `notes` included. If it lists nothing, the backup failed: stop there, and don't run the last one.
+
+**Restore**, only if something went wrong. Stop the app first. The backup goes into a new database, so nothing is lost if it is damaged. The first line picks your newest backup:
+
+```bash
+BACKUP=$(ls -t ~/injury-backups/*.dump | head -1)
+docker compose exec -T db createdb -U injury injury_restored
+docker compose exec -T db pg_restore -U injury -d injury_restored --exit-on-error < "$BACKUP"
+docker compose exec -T db psql -U injury -d injury_restored -c "SELECT count(*) FROM notes"
+```
+
+When the count is right, swap the two. The replaced database stays as `injury_replaced`:
+
+```bash
+docker compose exec -T db psql -U injury -d postgres -c "ALTER DATABASE injury_ai RENAME TO injury_replaced"
+docker compose exec -T db psql -U injury -d postgres -c "ALTER DATABASE injury_restored RENAME TO injury_ai"
+```
+
+Then go back to the code from before the update, or run `setup_db` again.
 
 **Who may call the app.** There is no login, so both services refuse a request that comes from another website. Two optional settings change the lists, with the same names in both services:
 

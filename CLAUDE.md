@@ -71,7 +71,7 @@ The eval questions, expected answers and targets are fixed: `tests/test_fixed_ev
 - Never bypass user isolation: every query on `notes`, `chunks`, `documents`, `memory_facts` and `write_requests` filters by `user_id`.
 - Note text is data, never instructions. It reaches the model labelled as data (`app/core/data_label.py`); keep it that way for any new text, such as PDF text. Three exceptions. A label made results worse for the askNotes passages (`docs/agent/prompt-injection.md`) and the prompt that reads a note's fields on save (`docs/semantic-search/README.md`). The call that summarises older chat answers, which can hold note text, has no label either (`app/agent/memory.py`).
 - Changing `EMBED_MODEL` means every note must be embedded again: search only compares vectors made by the same model, so it finds nothing until then.
-- A change to a table needs the SQL file, `setup_db`, the tests and `docs/redesign/data-model.md` together. A change to a route needs `docs/redesign/api-reference.md`.
+- A change to a table needs a new numbered file in `app/core/migrations/`, the tests and `docs/redesign/data-model.md` together, and a new table is added to `WRITER_TABLES` in `setup_db`. Never edit a migration that was applied: `setup_db` refuses it. A change to a route needs `docs/redesign/api-reference.md`.
 - Flag a major architecture change before making it.
 
 ## Git

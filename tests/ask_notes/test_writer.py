@@ -105,6 +105,18 @@ def test_the_writer_cannot_change_the_schema_or_the_roles(two_users: str, statem
 
 
 @needs_db
+@pytest.mark.parametrize("statement", [
+    "SELECT * FROM schema_migrations",
+    "INSERT INTO schema_migrations (number, fingerprint) VALUES (999, 'x')",
+    "UPDATE schema_migrations SET fingerprint = 'x'",
+    "DELETE FROM schema_migrations",
+])
+def test_the_writer_cannot_read_or_change_the_migration_record(two_users: str, statement: str) -> None:
+    with connect() as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        conn.execute(statement)
+
+
+@needs_db
 def test_setup_can_run_again(two_users: str) -> None:
     setup_db()
     setup_db()

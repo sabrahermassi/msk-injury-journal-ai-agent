@@ -674,7 +674,7 @@ are shortened first, never the rules or the question. The step is recorded and c
 | PDF read inside the request | Job and worker | #222 |
 | Re-read means delete and upload | Generations | #225 |
 | One log row per question | Also one row per step, **ids and numbers only**: no question, prompt, answer, quote, note text or file name | #229 |
-| Six SQL files run again each time | Numbered migrations | #218 |
+| Six SQL files run again each time | Numbered migrations (built) | #218 |
 | Three error shapes | One: `{"error": {"code", "message", "request_id"}}` | #241 |
 
 ### The biggest trade-offs

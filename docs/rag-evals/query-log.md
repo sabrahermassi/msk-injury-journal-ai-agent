@@ -2,7 +2,7 @@
 
 |                  |                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------- |
-| **Table**        | `query_log` in the same Postgres (`app/core/query_log.sql`)                        |
+| **Table**        | `query_log` in the same Postgres (`app/core/migrations/`)                          |
 | **Code**         | `app/core/query_log.py` (the trace), `app/core/query_log_report.py` (the summary)  |
 | **What it does** | One row per question: ids, scores, outcome, tokens and timings                     |
 | **Why**          | Every eval and every real question has numbers from day one, not as an afterthought |
