@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import ListCard from "../ListCard";
+import PageLayout from "../PageLayout";
 import Failed from "../journal/Failed";
 import DocumentCard from "./DocumentCard";
 import { fetchDocuments, uploadDocument, UploadFailed, type SavedDocument, type UploadResult } from "./api";
@@ -86,11 +88,11 @@ export default function UploadPage({ visit }: { visit: number }) {
   }
 
   return (
-    <main>
-      <header className="page-head">
-        <h1>Documents</h1>
-        <p>Upload medical PDFs: reports, letters, lab results. Each one is read, and you can ask about it on the "Ask your journal" page. Only PDFs with selectable text work: a scan can't be read.</p>
-      </header>
+    <PageLayout
+      title="Documents"
+      intro={`Upload medical PDFs: reports, letters, lab results. Each one is read, and you can ask about it on the "Ask your journal" page. Only PDFs with selectable text work: a scan can't be read.`}
+      rail={<ListCard title="Good to upload" items={["Scan and MRI reports", "Doctor and physio letters", "Lab results", "Discharge notes"]} />}
+    >
 
       <section className="upload-card">
         <label className={busy ? "file-pick busy" : "file-pick"}>
@@ -156,6 +158,6 @@ export default function UploadPage({ visit }: { visit: number }) {
           ))}
         </ul>
       )}
-    </main>
+    </PageLayout>
   );
 }

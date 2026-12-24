@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { fetchNote } from "../ask-notes/api";
 import { messageFor } from "../server-message";
 import { documentFileUrl, shortDate } from "../documents/api";
+import PageLayout from "../PageLayout";
+import BodyPartsCard from "./BodyPartsCard";
+import RecordCard from "./RecordCard";
 import Failed from "./Failed";
 import { fetchHighlights, fetchSummary, type Highlights, type InjurySummary, type SummaryDocument, type SummaryNote } from "./api";
 import "./SummaryPage.css";
@@ -259,15 +262,18 @@ export default function SummaryPage({ visit }: { visit: number }) {
   }, [visit, dateFrom, dateTo, backwards, attempt]);
 
   return (
-    <main className="summary">
-      <header className="page-head">
-        <h1>Doctor summary</h1>
-        <p>
-          Your injuries at a glance, to show at a visit. Every line comes from your saved notes and PDFs, and the numbers are
-          worked out by plain code, not by an AI.
-          "Show treatments and effects" is the only part an AI helps with.
-        </p>
-      </header>
+    <PageLayout
+      title="Doctor summary"
+      intro={`Your injuries at a glance, to show at a visit. Every line comes from your saved notes and PDFs, and the numbers are worked out by plain code, not by an AI. "Show treatments and effects" is the only part an AI helps with.`}
+      rail={
+        !backwards && loaded && (
+          <>
+            <RecordCard injuries={injuries} />
+            <BodyPartsCard title="Injuries here" injuries={injuries} />
+          </>
+        )
+      }
+    >
 
       <div className="filters summary-filters">
         <label>
@@ -292,6 +298,6 @@ export default function SummaryPage({ visit }: { visit: number }) {
         <p className="empty">No notes or PDFs {dateFrom || dateTo ? "in this range" : "yet"}.</p>
       )}
       {!backwards && loaded && injuries.map((injury) => <InjuryCard key={injury.body_part ?? "__unnamed"} injury={injury} dateFrom={dateFrom} dateTo={dateTo} loadedAt={loadedAt} busy={highlightsBusy} setBusy={setHighlightsBusy} />)}
-    </main>
+    </PageLayout>
   );
 }

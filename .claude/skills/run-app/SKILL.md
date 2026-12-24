@@ -54,7 +54,7 @@ Save them in the scratchpad folder, never in the repository.
 node .claude/skills/run-app/screenshot.mjs <page> <file.png>
 ```
 
-- `<page>` is `ask`, `new`, `journal`, `documents` or `summary`. `docs/feature-map.md` says what is on each.
+- `<page>` is `today`, `ask`, `new`, `journal`, `documents` or `summary`. `docs/feature-map.md` says what is on each.
 - `--ask "<question>"`: on the `ask` page, asks the question and waits for the answer. It adds one row to the question log (`query_log`), and nothing else.
 - `--phone`: the size of a phone.
 - `--steps <file.mjs>`: more steps before the screenshot, such as a filter or a click. The file is in the scratchpad folder and exports one function that gets the Playwright page: `export default async (page) => { ... }`.

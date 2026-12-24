@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { answerToday, openAsk } from "./first-page.ts";
 
 // The API is answered here with made-up data: no Python, no database, no model.
 const QUOTE = "Left calf tight after the hill run.";
@@ -26,6 +27,7 @@ test("a question gets an answer with its source, and the source opens the note",
     unexpected.push(route.request().url());
     return route.abort();
   });
+  await answerToday(page);
   // The hidden Documents page loads its list when the app opens.
   await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [] } }));
   await page.route("**/api/agent/stream", (route) => {
@@ -37,7 +39,7 @@ test("a question gets an answer with its source, and the source opens the note",
     route.fulfill({ json: { id: 7, text: NOTE, note_date: "2024-03-11", body_part: "left calf", severity: null } }),
   );
 
-  await page.goto("/");
+  await openAsk(page);
   await page.getByPlaceholder("Ask about your injuries").fill("How was my calf?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answerToday, openAsk } from "./first-page.ts";
 
 // The API is answered here with made-up data: no Python, no database, no model.
 const MESSAGE = "This may still have been saved. Check your journal before you try again.";
@@ -19,13 +20,14 @@ const done = {
 
 async function askToSave(page: Page, message: string, pending: object = done.pending) {
   await page.route("**/api/**", (route) => route.abort());
+  await answerToday(page);
   await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [] } }));
   await page.route("**/api/agent/stream", (route) =>
     route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ ...done, pending })}\n\n` }),
   );
   await page.route("**/api/agent/confirm", (route) => route.fulfill({ status: 504, json: { error: message } }));
 
-  await page.goto("/");
+  await openAsk(page);
   await page.getByPlaceholder("Ask about your injuries").fill("Add a note: left calf tight.");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 }

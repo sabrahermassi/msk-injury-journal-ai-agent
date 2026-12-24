@@ -126,6 +126,12 @@ button.new-entry[aria-current="page"] {
   gap: 4px;
 }
 
+.nav-group {
+  margin: 8px 16px 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 button.nav-item {
   height: 46px;
   justify-content: flex-start;
@@ -178,12 +184,13 @@ button.nav-item[aria-current="page"]:hover:not(:disabled) {
 
 main {
   width: 100%;
-  max-width: 880px;
+  max-width: 1200px;
   padding: 40px 44px 56px;
 }
 
 /* ---------- Page headings ---------- */
 .page-head {
+  position: relative;
   margin-bottom: 28px;
 }
 
@@ -220,6 +227,150 @@ main {
 h2 {
   font-family: var(--serif);
   font-weight: 500;
+}
+
+/* ---------- Two columns: the page, and small cards on its right ---------- */
+.sprig {
+  position: absolute;
+  top: -32px;
+  right: 0;
+  width: 180px;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+
+.column {
+  min-width: 0;
+}
+
+.column > :first-child {
+  margin-top: 0;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.rail h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+}
+
+.rail p,
+.rail ul {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.rail ul {
+  padding-left: 18px;
+}
+
+.rail .name {
+  text-transform: capitalize;
+}
+
+.encouragement {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.rail .encouragement p {
+  line-height: 1.55;
+}
+
+.encouragement > span {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sage);
+}
+
+.encouragement img {
+  width: 40px;
+}
+
+.record {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  text-align: center;
+}
+
+.record div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.record dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.record dd {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: 32px;
+}
+
+/* Room for the art, so it never covers a card. */
+@media (min-width: 1101px) {
+  .page-head {
+    min-height: 112px;
+    padding-right: 180px;
+  }
+}
+
+/* A narrow window has no room for two columns: the cards go below the page. */
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sprig {
+    display: none;
+  }
+}
+
+/* The art has a white background. */
+@media (prefers-color-scheme: dark) {
+  .sprig {
+    display: none;
+  }
+}
+
+/* Printing is for the doctor summary: the cards and the art stay on screen. */
+@media print {
+  .rail,
+  .sprig {
+    display: none;
+  }
+
+  .columns {
+    display: block;
+  }
+
+  .page-head {
+    min-height: 0;
+    padding-right: 0;
+  }
 }
 
 /* ---------- Controls ---------- */

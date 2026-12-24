@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import PageLayout from "../PageLayout";
+import BodyPartsCard from "./BodyPartsCard";
 import Failed from "./Failed";
 import NoteList from "./NoteList";
+import RecordCard from "./RecordCard";
 import Timeline from "./Timeline";
+import { useRecord } from "./useRecord";
 import { fetchDocuments, type SavedDocument } from "../documents/api";
 import { messageFor } from "../server-message";
 import { fetchBodyParts, fetchNotes, type JournalFilters, type JournalNote } from "./api";
@@ -42,6 +46,8 @@ export default function JournalPage({
   const latestBodyParts = useRef(0); // the same for the body part list
   const latestDocuments = useRef(0); // the same for the document list
   const loadedBodyParts = useRef(false); // a list loaded once stays shown if a later refresh fails
+  const dataVersion = visit === 0 ? 0 : visit + deleted.size; // the chart and the counts reload when it changes
+  const record = useRecord(dataVersion);
   // The search last submitted: "Try again" repeats it.
   const lastSearch = useRef<{ text: string; filters: JournalFilters }>({ text: "", filters: {} });
 
@@ -165,13 +171,21 @@ export default function JournalPage({
   }
 
   return (
-    <main>
-      <header className="page-head">
-        <h1>Journal</h1>
-        <p>See how you've been feeling, then search your notes. Type something to find the notes about it, best match first, or pick a filter for the newest notes that pass it. Body part also finds longer names, so knee finds right knee.</p>
-      </header>
-
-      <Timeline version={visit === 0 ? 0 : visit + deleted.size} />
+    <PageLayout
+      title="Journal"
+      intro="See how you've been feeling, then search your notes. Type something to find the notes about it, best match first, or pick a filter for the newest notes that pass it. Body part also finds longer names, so knee finds right knee."
+      rail={
+        <>
+          <RecordCard {...record} />
+          <BodyPartsCard
+            title="Most noted"
+            injuries={[...(record.injuries ?? [])].sort((a, b) => b.note_count - a.note_count)}
+            limit={5}
+          />
+        </>
+      }
+    >
+      <Timeline version={dataVersion} />
 
       <h2 className="section-title">Search your notes</h2>
 
@@ -247,6 +261,6 @@ export default function JournalPage({
       {notes !== null && typedSearch && documents.length > 0 && (
         <p className="empty">Documents aren't searched by text here. Ask about them on the "Ask your journal" page.</p>
       )}
-    </main>
+    </PageLayout>
   );
 }

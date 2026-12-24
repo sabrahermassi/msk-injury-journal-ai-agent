@@ -21,6 +21,10 @@ import {
   type TraceEvent,
 } from "./api";
 import Facts from "./Facts";
+import ListCard from "../ListCard";
+import PageLayout from "../PageLayout";
+import RecordCard from "../journal/RecordCard";
+import { useRecord } from "../journal/useRecord";
 import "./AgentPage.css";
 
 type Step = ModelCallEvent | ToolEvent | CheckEvent | RouteEvent;
@@ -104,9 +108,17 @@ type Opened = { turn: number; note: Note; citation: NoteCitation };
 // Stops where asking again can help: the run gave no usable answer.
 const RETRYABLE: DoneEvent["stop_reason"][] = ["max_steps", "time_budget", "empty_reply", "failed_check"];
 
+// A click fills the box; nothing is sent until Ask is pressed.
+const EXAMPLES = [
+  "What did I write about stretching?",
+  "How many notes did I write?",
+  "Which body part has hurt the most?",
+  "What did I write about running?",
+];
+
 // Project 4: chat with the agent. Project 4.1: the answer comes first, with clickable quotes;
 // the steps it took are behind "Show steps" (a developer view).
-export default function AgentPage() {
+export default function AgentPage({ visit }: { visit: number }) {
   const [conversationId] = useState(() => crypto.randomUUID()); // memory lives on the server, per id
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -116,6 +128,9 @@ export default function AgentPage() {
   const [factsSaved, setFactsSaved] = useState(0); // goes up when a fact is saved: the list below loads again
   const controller = useRef<AbortController | null>(null);
   const lookup = useRef(0); // number of the latest citation click: older lookups are ignored
+  const [notesSaved, setNotesSaved] = useState(0); // goes up when a note is saved here: the counts reload
+  const record = useRecord(visit === 0 ? 0 : visit + notesSaved);
+  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -204,7 +219,9 @@ export default function AgentPage() {
         outcome: result.outcome,
         decided: result.outcome !== "still_running",
       });
-      if (tool === "rememberFact" && (result.outcome === "ran" || result.outcome === "replayed")) setFactsSaved((n) => n + 1);
+      const saved = result.outcome === "ran" || result.outcome === "replayed";
+      if (tool === "rememberFact" && saved) setFactsSaved((n) => n + 1);
+      if (tool === "addNote" && saved) setNotesSaved((n) => n + 1);
     } catch (error) {
       // Failed: nothing was saved and the server kept the key, so Confirm again never saves twice. Unsure: see UnsureDecision.
       // A retry that fails says nothing about the first Confirm, which may have saved: the "Not sure" stays.
@@ -229,13 +246,23 @@ export default function AgentPage() {
   }
 
   return (
-    <main>
-      <header className="page-head">
-        <h1>
+    <PageLayout
+      title={
+        <>
           Ask your journal <span className="badge">AI</span>
-        </h1>
-        <p>An AI agent over your notes and records. Every answer quotes its source, and nothing is saved until you confirm.</p>
-      </header>
+        </>
+      }
+      intro="An AI agent over your notes and records. Every answer quotes its source, and nothing is saved until you confirm."
+      rail={
+        <>
+          <ListCard
+            title="How answers work"
+            items={["They come from your notes and PDFs", "Quotes show where from", "Nothing is saved until you confirm"]}
+          />
+          <RecordCard {...record} />
+        </>
+      }
+    >
 
       {/* Always on the page, so a screen reader hears each change once, politely, while focus stays in the
           input. The draft itself is not announced piece by piece: it is not checked yet. */}
@@ -373,6 +400,7 @@ export default function AgentPage() {
 
       <form onSubmit={handleSubmit} className="search-row">
         <input
+          ref={input}
           type="search"
           placeholder="Ask about your injuries, search your records, or log a new note…"
           value={question}
@@ -385,7 +413,29 @@ export default function AgentPage() {
       </form>
 
       <Facts version={factsSaved} />
-    </main>
+
+      {turns.length === 0 && (
+        <>
+          <p className="eyebrow">Things you can ask</p>
+          <ul className="examples">
+            {EXAMPLES.map((example) => (
+              <li key={example}>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setQuestion(example);
+                    input.current?.focus();
+                  }}
+                >
+                  {example}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </PageLayout>
   );
 }
 
