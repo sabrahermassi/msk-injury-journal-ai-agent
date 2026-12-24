@@ -3,7 +3,7 @@
 |                  |                                                                                         |
 | ---------------- | --------------------------------------------------------------------------------------- |
 | **Tool**         | `askDatabase` in `app/agent/tools.py`, checks and runs in `app/agent/database.py` |
-| **Reads**        | the `journal` view only (`app/agent/journal_view.sql`): the demo user's notes        |
+| **Reads**        | the `journal` view only (`app/core/migrations/`): the demo user's notes              |
 | **Runs as**      | a read-only Postgres user, `READER_DATABASE_URL` in `.env`, made by `setup_db`          |
 | **What it does** | Questions over all notes: how many, average, most often, first or last date              |
 | **Why**          | searchNotes returns 5 notes and askNotes reads a few chunks: neither can count 40 notes |

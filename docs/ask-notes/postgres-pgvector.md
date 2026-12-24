@@ -4,7 +4,7 @@
 | ------------ | ------------------------------------------------------------------------- |
 | **Database** | Postgres 17 with the pgvector extension, in Docker (`docker-compose.yml`) |
 | **Driver**   | psycopg 3, with plain SQL                                                 |
-| **Tables**   | `notes`, `chunks` (`app/ask_notes/schema.sql`) and `documents` (`app/ask_notes/documents.sql`) |
+| **Tables**   | `notes`, `chunks` and `documents` (`app/core/migrations/`)                |
 | **Why**      | One real database for notes, extracted fields and vectors                 |
 
 ## Part 1: The general idea
@@ -147,8 +147,8 @@ flowchart LR
 | ---------------------------- | ------------------------------------------------------------- |
 | `docker-compose.yml`         | Runs Postgres 17 with pgvector, data kept in a volume         |
 | `app/core/db.py`             | `connect()`: opens a connection and registers the vector type |
-| `app/ask_notes/schema.sql`   | The tables, rules and indexes                                 |
-| `app/ask_notes/setup_db.py`  | Runs the six SQL files; creates the reader user if `READER_DATABASE_URL` is set and the writer user only if `ADMIN_DATABASE_URL` is set (not by default); safe to run again |
+| `app/core/migrations/`       | The tables, rules and indexes, as numbered SQL files          |
+| `app/ask_notes/setup_db.py`  | Applies the missing migrations; creates the reader user if `READER_DATABASE_URL` is set and the writer user only if `ADMIN_DATABASE_URL` is set (not by default); safe to run again |
 | `tests/ask_notes/test_db.py` | Tests on a real database, rolled back after each              |
 
 | Test                               | Checks                           |

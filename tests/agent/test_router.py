@@ -784,8 +784,8 @@ def test_the_outcome_labels_match_the_database_check_rule() -> None:
     from pathlib import Path
     from typing import get_args
 
-    sql = Path("app/core/query_log.sql").read_text(encoding="utf-8")
-    rule = sql[sql.index("ADD CONSTRAINT query_log_outcome_check"):]
+    sql = "\n".join(path.read_text(encoding="utf-8") for path in sorted(Path("app/core/migrations").glob("*.sql")))
+    rule = sql[sql.rindex("ADD CONSTRAINT query_log_outcome_check"):].split(";")[0]  # the newest version of the rule
     assert all(f"'{label}'" in rule for label in get_args(query_log.Outcome))
 
 

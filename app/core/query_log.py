@@ -30,8 +30,8 @@ QuoteCheck = Literal["passed", "retried", "failed"]
 # needs_confirmation / needs_clarification: the run stopped to wait for the user (Run, Remember, Save, or a
 # clarifying question). An empty outcome would look like a crash.
 Outcome = Literal["answered", "refused", "not_found", "error", "timeout", "needs_confirmation",
-                  "needs_clarification"]  # the same labels as the CHECK rule in query_log.sql
-Scope = Literal["in_scope", "out_of_scope", "urgent"]  # the same labels as the CHECK rule in query_log.sql
+                  "needs_clarification"]  # the same labels as the CHECK rule in app/core/migrations/
+Scope = Literal["in_scope", "out_of_scope", "urgent"]  # the same labels as the CHECK rule in app/core/migrations/
 TimingField = Literal["retrieval_ms", "generation_ms"]
 
 

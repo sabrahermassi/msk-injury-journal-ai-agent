@@ -9,7 +9,7 @@ Ask questions about your own long injury notes, and get answers that quote the e
 - `app/ask_notes/answer.py`: `ask()`: input check, search, answer, quote check. `best_search.py`: the search it uses.
 - `app/ask_notes/input_check.py`: the emergency lists, then in scope or out of scope ([below](#the-input-check)).
 - `app/ask_notes/retrieve.py`: pgvector cosine search with the field filters (searchNotes uses it).
-- `app/ask_notes/schema.sql` and `setup_db.py`: the tables. `app/core/model_call.py`: every Ollama call, 60 s timeout and one retry.
+- `app/core/migrations/` and `setup_db.py`: the tables. `app/core/model_call.py`: every Ollama call, 60 s timeout and one retry.
 - `app/ask_notes/evaluation/`: the chunking, answer, not-found and input-check experiments, with their questions in `eval/ask_notes/`.
 
 ## How it works
@@ -181,7 +181,7 @@ docker compose exec db psql -U injury -d injury_ai -c "\dt" -c "\d chunks"
 
 | Command                                                   | What it does                               |
 | --------------------------------------------------------- | ------------------------------------------ |
-| `uv run --env-file .env python -m app.ask_notes.setup_db` | Creates the tables (safe to repeat)        |
+| `uv run --env-file .env python -m app.ask_notes.setup_db` | Creates or updates the tables (safe to repeat) |
 | `uv run --env-file .env.test pytest -q -rs tests/ask_notes` | This project's tests, on the test database |
 
 ## Docs

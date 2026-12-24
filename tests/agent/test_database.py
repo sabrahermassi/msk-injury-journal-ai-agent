@@ -149,6 +149,13 @@ def test_even_without_our_checks_the_reader_cannot_write(notes_count: int) -> No
 
 
 @needs_db
+@pytest.mark.parametrize("right", ["SELECT", "INSERT", "UPDATE", "DELETE"])
+def test_the_reader_has_no_right_on_the_migration_record(notes_count: int, right: str) -> None:
+    with database.connect_reader() as conn:
+        assert conn.execute("SELECT has_table_privilege('schema_migrations', %s)", (right,)).fetchone() == (False,)
+
+
+@needs_db
 def test_a_cast_error_does_not_echo_the_value(notes_count: int) -> None:
     """Reviewer's P1: SELECT text::int FROM journal would quote a note in Postgres's error message."""
     with pytest.raises(UnsafeQueryError) as refused:

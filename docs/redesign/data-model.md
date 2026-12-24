@@ -7,7 +7,7 @@ Written by hand from the SQL files in the repo and the [system design](system-de
 ## Overview
 
 - **One database:** Postgres 17 with the pgvector extension (Docker, `pgvector/pgvector:pg17`), database `injury_ai`.
-- **Six tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, and the view `journal`.
+- **Six tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, and the view `journal`. A seventh table, `schema_migrations`, only records which [schema changes](#schema-changes) were applied.
 - **A second database for evals:** `injury_eval` has the same schema. The golden runner loads the 80 synthetic notes there. Every eval that opens a database refuses any whose name does not end in `_eval`, except `measure_data`, which the owner runs on the real notes.
 - **A third database for the Python tests:** `injury_test` has the same schema. The tests refuse any database whose name does not end in `_test`, and use their own reader, `injury_reader_test`, because Postgres users are shared by all databases on a server.
 - **No real note text in git.** The notes and facts hold real health text, so `data/` and `.env` are git-ignored. `query_log` and `write_requests` hold ids, numbers and fingerprints only.
@@ -24,8 +24,7 @@ erDiagram
 
 ## Tables
 
-The SQL is in `app/ask_notes/schema.sql`, `app/ask_notes/documents.sql`, `app/core/query_log.sql`, `app/agent/memory_facts.sql`,
-`app/agent/write_requests.sql` and `app/agent/journal_view.sql`.
+The SQL is in `app/core/migrations/`, one numbered file per change.
 
 ### `notes`: one row per note
 
@@ -154,7 +153,7 @@ FROM notes WHERE user_id = 'demo';
 
 ### Document tables (Medical PDFs step)
 
-The SQL is built in `app/ask_notes/documents.sql` and run by `setup_db` after `schema.sql`. The upload writes to them, and the search below reads them.
+The SQL is in migration 001. The upload writes to them, and the search below reads them.
 
 `documents`: one row per uploaded PDF. The title shown is `original_name`; there is no separate title column.
 
@@ -196,13 +195,34 @@ The SQL is built in `app/ask_notes/documents.sql` and run by `setup_db` after `s
 
 ## Schema changes
 
-- **How it works today:** each SQL file is safe to run again. Tables use `CREATE TABLE IF NOT EXISTS`, and later changes use `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`. A changed check rule is dropped and added again (`query_log.outcome`). `setup_db` runs the files in order, and runs again whenever the app is set up.
+- **Numbered files:** one SQL file per change in `app/core/migrations/` (`001_...sql`, `002_...sql`). `setup_db` applies the ones a database does not have yet, in number order, then creates the database users. Users are not in a migration, because their passwords come from the settings.
+- **Migration 001** is the whole schema from before the files were numbered. Every statement in it is safe to run twice, so it also runs on a database that already has the tables, and keeps the rows.
+- **The record:** the table `schema_migrations`, described below. Only the admin reads or writes it.
 - **Rules:**
-  - A change is additive: a new nullable or defaulted column, a new table, a new index. Old rows stay valid.
-  - The `ALTER` goes in the same file, below the `CREATE`, so a database made before the change gets it too, and a new database gets it from the same file.
-  - A test checks the change on a fresh database.
-- **The limit:** there is no migration tool and no version table, so a rename, a dropped column or a changed type is not covered. Those need a numbered migration run once, written when the change is made.
-- **Project 4.2** moves the SQL files to numbered migrations, with the current schema as migration 001.
+  - Forward only. A mistake is fixed by a new file, never by editing one that was applied.
+  - A test checks each change on a fresh database and on one from before the change.
+  - A file holds no `BEGIN` or `COMMIT`: the runner opens the transaction.
+- **What the runner does** (`app/core/migrate.py`):
+
+| Case | What happens |
+| --- | --- |
+| A migration fails | It leaves no change and no record. The ones before it stay |
+| Two runs at once | The second waits for the first (a database lock) |
+| A file changed after it was applied | It stops, names the file and applies nothing. A changed comment counts too |
+| Two files with one number, or a badly named file | It stops, names them and applies nothing |
+| The database has a number with no file (older code) | It prints a warning and goes on |
+| Creating the users fails | The migrations stay. Fix the setting and run it again |
+
+- **No migration tool:** plain SQL files and psycopg are enough for one database and one developer. What we give up: no automatic way back, so the owner makes a [backup](../../README.md#update-the-database) first.
+- **Tested:** `tests/core/test_migrate.py` compares the real tables of an old and a fresh database.
+
+`schema_migrations`: one row per applied migration.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `number` | `INTEGER` | Primary key. The number in the file's name. |
+| `fingerprint` | `TEXT` | Not null. SHA-256 of the file. |
+| `applied_at` | `TIMESTAMPTZ` | Not null, default `now()`. |
 
 ## Database roles
 
@@ -224,6 +244,7 @@ The SQL is built in `app/ask_notes/documents.sql` and run by `setup_db` after `s
 
 - Two connection URLs. `ADMIN_DATABASE_URL` is the database owner (`injury`): only `setup_db` and the benchmark's role setup use it (`connect(admin=True)`). `DATABASE_URL` is the writer: the service uses it for everything else.
 - Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts` and `write_requests` (the `WRITER_TABLES` list), and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
+- It has no right on `schema_migrations`.
 - `setup_db` then checks what the role can really do, through role membership or `PUBLIC` too, and stops with an error if it owns a table, can truncate, can create a schema or an object anywhere, or belongs to any other role. A role it can `SET ROLE` to counts, even with `INHERIT FALSE`, because it lends that role's rights (owning a table, making roles).
 - It cannot be the admin, the reader or a superuser, and `DATABASE_URL` must name the same database as `ADMIN_DATABASE_URL`.
 - **Why:** a bug or an injection in the service can then change rows but never the schema or the roles.
@@ -240,7 +261,7 @@ the migration may differ in detail, and its pull request lists each difference.
 
 | Table | Holds | Owner column | Issue |
 | --- | --- | --- | --- |
-| `schema_migrations` | Applied migrations | none | #218 |
+| `schema_migrations` | Applied migrations | none | #218, built |
 | `users`, `sessions`, `login_links` | Accounts | `users.id`, `user_id` | #219 |
 | `proposals` | Saves waiting for Confirm | `user_id` | #221 |
 | `audit_log` | Who did what | `user_id`, may be null | #221 |
@@ -429,7 +450,7 @@ days. Only the admin reads them. A backup holds them until it is deleted, after 
 | User | Setting | May | Issue |
 | --- | --- | --- | --- |
 | `injury` (admin) | `ADMIN_DATABASE_URL` | Everything. Migrations and setup only | built |
-| `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; `answer_reports`: add, delete, read `user_id` only; read `schema_migrations` | #218 to #236 |
+| `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; `answer_reports`: add, delete, read `user_id` only; read `schema_migrations`, from #234 | #218 to #236 |
 | `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | #220 |
 | `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add, and read `at` and `action`, for the alerts. Worker reports: all. `answer_reports`: delete old rows, read `created_at` only. Query log and steps: also read, for the alerts, and delete old rows. `backup_runs`: read, for the late-backup alert | #222, #225, #229, #230, #234, #236, #245 |
 | `injury_backup` | `BACKUP_DATABASE_URL` | Read every table and every sequence, run `set_config`. Write backup records only | #236 |
