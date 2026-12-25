@@ -6,6 +6,7 @@ import psycopg
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.agent.proposals import delete_expired
 from app.agent.router import drop_chats, forget_chats
 from app.agent.router import router as agent_router
 from app.ask_notes import guard
@@ -37,6 +38,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     install_log_redaction()  # names, emails and phone numbers never reach a log line, whoever wrote it
     remove_leftover_temporary_files()  # a .tmp file in data/docs/ is an upload that died before its rename
     settle_leftovers()
+    try:
+        delete_expired()
+    except psycopg.Error as error:  # the emergency message must still work with the database down
+        logger.error("expired proposals not deleted: %s", type(error).__name__)
     warm_up()
     guard.warm_up()
     llm.warm_up()

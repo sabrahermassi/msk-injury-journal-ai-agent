@@ -3,10 +3,12 @@
 import json
 import threading
 import uuid
+from dataclasses import replace
 from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import Any
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -31,8 +33,10 @@ from app.agent.memory import CANCELLED
 from app.agent.tools import ToolRegistry
 from app.agent.conversations import Conversations
 from app.agent.facts import Fact
+from app.agent.proposals import Card
 from app.agent.writes import STILL_RUNNING, WriteResult
 from app.core import llm, query_log
+from app.core.db import DATABASE_DOWN
 from app.core.model_call import ModelUnavailableError
 from tests.conftest import TEST_USER
 
@@ -79,8 +83,40 @@ class FakeConfirm:
         return result
 
 
+class FakeProposals:
+    """The proposals table in memory. The real statements are tested in test_proposals.py."""
+
+    def __init__(self) -> None:
+        self.cards: dict[tuple[str, str, str], Card] = {}
+
+    def save(self, user_id: str, conversation_id: str, key: str, tool: str, arguments: dict[str, Any], question: str) -> None:
+        self.cards[(user_id, conversation_id, key)] = Card(tool, arguments, question, False)
+
+    def start(self, user_id: str, conversation_id: str, key: str) -> Card | None:
+        card = self.cards.get((user_id, conversation_id, key))
+        if card is not None:
+            self.cards[(user_id, conversation_id, key)] = replace(card, running=True)
+        return card
+
+    def stop(self, user_id: str, key: str) -> None:
+        for found, card in self.cards.items():
+            if (found[0], found[2]) == (user_id, key):
+                self.cards[found] = replace(card, running=False)
+
+    def remove(self, user_id: str, conversation_id: str, key: str) -> Card | None:
+        return self.cards.pop((user_id, conversation_id, key), None)
+
+    def forget_questions(self, user_id: str) -> None:
+        for found, card in self.cards.items():
+            if found[0] == user_id:
+                self.cards[found] = replace(card, question=None)
+
+
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = FakeProposals()
+    monkeypatch.setattr(agent_router, "proposals", store)
+    monkeypatch.setattr(agent_router, "forget_questions", store.forget_questions)
     monkeypatch.setattr(agent_router, "conversations", Conversations())
     monkeypatch.setattr(agent_router, "recall", lambda question, user_id: [])
 
@@ -173,7 +209,8 @@ def test_confirm_saves_the_server_copy_once(monkeypatch: pytest.MonkeyPatch) -> 
     response = decide(conversation_id, key)
     assert response.json() == {"message": "Saved your note.", "outcome": "ran"}
     assert [(p.tool, p.arguments, p.key) for p in confirm.calls] == [("addNote", {"text": "My knee hurts."}, key)]
-    assert decide(conversation_id, key).status_code == 404  # decided already: nothing left to confirm
+    gone = decide(conversation_id, key)  # decided already: nothing left to confirm
+    assert (gone.status_code, gone.json()) == (404, {"detail": agent_router.CARD_GONE})
 
 
 def test_the_browser_cannot_change_what_is_saved(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -220,6 +257,33 @@ def test_still_running_keeps_the_proposal_and_cancel_does_not_say_not_saved(monk
 
     assert decide(conversation_id, key).json() == {"message": STILL_RUNNING, "outcome": "still_running"}
     assert decide(conversation_id, key, "cancel").json() == {"message": LEFT_PENDING, "outcome": "left_pending"}
+
+
+def test_a_card_still_saves_after_the_chat_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+    conversation_id, key = propose(monkeypatch, FakeConfirm(WriteResult("Saved your note.", "ran")))
+    monkeypatch.setattr(agent_router, "conversations", Conversations())  # a restart
+    assert decide(conversation_id, key).json()["outcome"] == "ran"
+    assert agent_router.conversations.find(TEST_USER, conversation_id) is None
+
+
+def test_no_card_is_shown_when_it_cannot_be_saved(monkeypatch: pytest.MonkeyPatch) -> None:
+    def down(*args: object) -> None:
+        raise psycopg.OperationalError("connection failed")
+
+    use(monkeypatch, FakeAgent(propose=True))
+    monkeypatch.setattr("app.agent.router.proposals.save", down)
+    events = ask("Save: my knee hurts", str(uuid.uuid4()))
+    assert events[-1] == {"type": "error", "message": DATABASE_DOWN}
+    assert all(event["type"] != "done" for event in events)
+
+
+def test_a_save_is_reported_even_if_its_card_cannot_be_removed(monkeypatch: pytest.MonkeyPatch) -> None:
+    def down(*args: object) -> None:
+        raise psycopg.OperationalError("connection failed")
+
+    conversation_id, key = propose(monkeypatch, FakeConfirm(WriteResult("Saved your note.", "ran")))
+    monkeypatch.setattr("app.agent.router.proposals.remove", down)
+    assert decide(conversation_id, key).json() == {"message": "Saved your note.", "outcome": "ran"}
 
 
 def test_only_the_newest_conversations_are_kept() -> None:
@@ -312,12 +376,12 @@ def test_an_older_failed_run_does_not_bring_back_a_dropped_question(monkeypatch:
     def b_runs_while_a_waits(question: str, registry: ToolRegistry, *, history: Sequence[Mapping[str, Any]], on_event: EventFn,
                              resume: PausedRun | None = None, stream: Any = None) -> AgentResult:
         monkeypatch.setattr(agent_router, "run_agent", lambda *a, **k: AgentResult("4.", "answered", 1))
-        answer("What is 2 + 2?", conversation, lambda event: None, user_id="test-user")  # B, newer
+        answer("What is 2 + 2?", conversation, lambda event: None, user_id="test-user", conversation_id="chat")  # B, newer
         raise ModelUnavailableError("Ollama is down")  # then A fails
 
     monkeypatch.setattr(agent_router, "run_agent", b_runs_while_a_waits)
     with pytest.raises(ModelUnavailableError):
-        answer("My knee", conversation, lambda event: None, user_id="test-user")  # A
+        answer("My knee", conversation, lambda event: None, user_id="test-user", conversation_id="chat")  # A
     assert conversation.paused is None
 
 
@@ -333,11 +397,11 @@ def test_an_older_run_does_not_overwrite_a_newer_question(monkeypatch: pytest.Mo
                            resume: PausedRun | None = None, stream: Any = None) -> AgentResult:
         monkeypatch.setattr(agent_router, "run_agent",
                             lambda *a, **k: AgentResult("What should it say?", "needs_clarification", 1, paused=newer))
-        answer("Save a note", conversation, lambda event: None, user_id="test-user")  # B, newer
+        answer("Save a note", conversation, lambda event: None, user_id="test-user", conversation_id="chat")  # B, newer
         return AgentResult("Which injury?", "needs_clarification", 1, paused=older)  # A finishes last
 
     monkeypatch.setattr(agent_router, "run_agent", a_finishes_after_b)
-    answer("How bad?", conversation, lambda event: None, user_id="test-user")
+    answer("How bad?", conversation, lambda event: None, user_id="test-user", conversation_id="chat")
     assert conversation.paused is newer
 
 
@@ -372,11 +436,11 @@ def test_an_older_timed_out_run_does_not_bring_back_a_dropped_question(monkeypat
     def b_runs_while_a_waits(question: str, registry: ToolRegistry, *, history: Sequence[Mapping[str, Any]], on_event: EventFn,
                              resume: PausedRun | None = None, stream: Any = None) -> AgentResult:
         monkeypatch.setattr(agent_router, "run_agent", lambda *a, **k: AgentResult("4.", "answered", 1))
-        answer("What is 2 + 2?", conversation, lambda event: None, user_id="test-user")  # B, newer
+        answer("What is 2 + 2?", conversation, lambda event: None, user_id="test-user", conversation_id="chat")  # B, newer
         return AgentResult("", "time_budget", 1)  # then A times out
 
     monkeypatch.setattr(agent_router, "run_agent", b_runs_while_a_waits)
-    answer("My knee", conversation, lambda event: None, user_id="test-user")  # A
+    answer("My knee", conversation, lambda event: None, user_id="test-user", conversation_id="chat")  # A
     assert conversation.paused is None
 
 

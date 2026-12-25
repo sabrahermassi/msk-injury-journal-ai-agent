@@ -1,9 +1,9 @@
 """The web chat's conversations, kept in this process like the terminal chat's memory.
 
-Each browser tab sends a conversation id. Its memory and its proposed writes live here, on the server:
-the browser never sends history or write arguments, so it can't plant fake earlier messages or change
-what a Confirm click saves. Nothing here is logged or written to disk. A restart forgets everything,
-like quitting the terminal chat. Only the newest MAX_CONVERSATIONS are kept.
+Each browser tab sends a conversation id. Its memory and a waiting question live here, on the server:
+the browser never sends history, so it can't plant fake earlier messages. Nothing here is logged or
+written to disk. A restart forgets everything, like quitting the terminal chat; proposed writes are
+in the database (proposals.py). Only the newest MAX_CONVERSATIONS are kept.
 
 A conversation is found by its user and its id together, so another user's id is just an unknown one.
 """
@@ -12,25 +12,15 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
-from app.agent.agent import PausedRun, PendingWrite
+from app.agent.agent import PausedRun
 from app.agent.memory import Memory
 
 MAX_CONVERSATIONS = 50
 
 
 @dataclass
-class Proposal:
-    """A write the agent proposed, waiting for the user's Confirm or Cancel."""
-
-    pending: PendingWrite
-    question: str | None  # remembered with the outcome once the user decides; None after a delete: nothing is remembered
-    waiting: bool = False  # a Confirm got "still running": cancelling now must not say "Not saved."
-
-
-@dataclass
 class Conversation:
     memory: Memory = field(default_factory=Memory)
-    proposals: dict[str, Proposal] = field(default_factory=dict)  # idempotency key -> proposal
     paused: PausedRun | None = None  # the agent asked a question: the next message answers it
     turn: int = 0  # counts messages: only the newest one may store or restore a paused run
     lock: threading.Lock = field(default_factory=threading.Lock)  # Memory is not thread-safe
@@ -52,13 +42,10 @@ class Conversation:
                 self.paused = paused
 
     def forget(self) -> None:
-        """Drop the memory and the waiting question. Confirm cards stay, without the question they came from, and so does
-        the fact that a medical warning was shown."""
+        """Drop the memory and the waiting question. The fact that a medical warning was shown stays."""
         # A new Memory, not a cleared one: a summary still being written ends up in the old object.
         old, self.memory = self.memory, Memory()
         self.memory.warned |= old.warned
-        for proposal in list(self.proposals.values()):
-            proposal.question = None
         self.next_turn()
 
 
@@ -86,7 +73,7 @@ class Conversations:
             return self.items.get((user_id, conversation_id))
 
     def drop_user(self, user_id: str) -> None:
-        """A deleted account: its chats go, with their waiting saves."""
+        """A deleted account: its chats go. Its waiting saves are rows, deleted with the account."""
         with self.lock:
             self.deleted.add(user_id)
             for key in [key for key in self.items if key[0] == user_id]:

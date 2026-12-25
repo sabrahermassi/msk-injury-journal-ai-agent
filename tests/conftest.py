@@ -4,6 +4,7 @@ from collections.abc import Iterator, Mapping
 import pytest
 from psycopg.conninfo import conninfo_to_dict
 
+from app.agent import router as agent_router
 from app.api import app
 from app.ask_notes import answer, guard
 from app.core import query_log
@@ -53,6 +54,13 @@ def saved_traces(monkeypatch: pytest.MonkeyPatch) -> list[query_log.QueryTrace]:
     saved: list[query_log.QueryTrace] = []
     monkeypatch.setattr(query_log, "save", saved.append)
     return saved
+
+
+@pytest.fixture(autouse=True)
+def stored_cards_untouched(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test: forgetting chats after a delete opens no database connection, so a test that fakes the delete needs no
+    Postgres. The real statement is tested in tests/agent/test_proposals.py."""
+    monkeypatch.setattr(agent_router, "forget_questions", lambda user_id: None)
 
 
 @pytest.fixture(autouse=True)

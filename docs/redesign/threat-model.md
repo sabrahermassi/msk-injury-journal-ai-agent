@@ -241,6 +241,7 @@ true until the named issue is built.
 | Server, disk or data lost | Daily backup off the server, a restore tried on an empty machine | #236, #242 |
 | Secrets leak | A file only the service reads, different per environment, never in git or an image | #238 |
 | Vulnerable image or package | Image scan, secret and package scans | #238 |
+| Health text of a save that was never confirmed stays in the database | The row goes on Confirm or Cancel, or after 24 hours; a delete clears its question; an account delete removes it | #221 |
 | Cannot tell what happened | Append-only audit log | #221 |
 | Breach | A written plan, 72 hours to tell the authority | #239 |
 | A crisis missed on the server | `GUARD_MODEL` on; if it does not fit in memory, stop and decide | #238 |

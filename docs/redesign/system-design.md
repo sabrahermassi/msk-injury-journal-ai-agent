@@ -145,7 +145,7 @@ With 24 GB, keeping all four models loaded (the guard is optional) costs under 1
 | --- | --- | --- |
 | Web (React + Vite, :5173) | Browser | Five pages: Your progress, Ask your journal, Search your journal, Doctor summary and New entry. Shows text, never HTML. |
 | TS API (Express + Zod, :3000) | Node | The only entry the web uses. Validates every request and every Python reply. Streams the agent. It passes the session cookie on and never decides who the user is. It listens on 127.0.0.1 only (`api/src/config.ts`; `API_HOST` can open it on purpose). |
-| AI service (FastAPI, :8000) | Python | Emergency check, agent loop, optional router, tools, best search, ingest, extraction, summary. MiniLM runs inside it. Pending confirms, conversation memory and paused questions live in this process only. |
+| AI service (FastAPI, :8000) | Python | Emergency check, agent loop, optional router, tools, best search, ingest, extraction, summary. MiniLM runs inside it. Conversation memory and paused questions live in this process only; pending confirms are in the database. |
 | MCP server (stdio, `app/agent/mcp_server.py`) | Python, started by Claude Desktop, Claude Code or Cursor | Lets a connected client search and question the journal with the three read tools (searchNotes, askNotes, askDatabase), through the same registry and checks as the web. The emergency check covers askNotes and searchNotes; askDatabase takes only SQL, so the check does not see the user's words for that tool. No write tools: a test fails if one is exposed. Runs on the user's machine; nothing on the network reaches it. |
 | Postgres + pgvector (:5432) | Docker | Notes, documents, chunks and vectors, query log, memory facts, write requests, the read-only journal view. |
 | Ollama (:11434) | Local | qwen2.5:3b (answers, tools, extraction), nomic-embed-text (vectors) and, if `GUARD_MODEL` is set, llama-guard3:8b (emergency check). |
@@ -238,11 +238,11 @@ flowchart TB
    - "Write my summary" then calls `POST /journal/summary/highlights` for each area, 3 notes per call, until all are read. The notes go to the model labelled as data. It returns note number, topic and quote. Code drops every quote that is not word for word in that note (the askNotes check) and retries once. The page puts each quote under its topic.
 6. **Save through the agent**
    - The agent has two write tools: addNote, and rememberFact (a long-term fact, kept in `memory_facts`).
-   - The agent holds the proposed write in memory. Nothing is saved yet.
+   - The proposed write is stored in the `proposals` table. Nothing is saved yet.
    - The page shows a confirm card written by code.
    - `POST /agent/confirm` sends the idempotency key.
    - The write is saved once, with a `write_requests` row.
-   - A restart loses proposals that were not confirmed.
+   - The proposal survives a restart and ends after 24 hours.
 7. **Ask from an MCP client** (stdio)
    - The client starts the MCP server on the machine.
    - The emergency check runs on the question of askNotes and the query of searchNotes. askDatabase takes only SQL, so the check does not see the user's words for that tool.
@@ -451,7 +451,7 @@ What can go wrong, what guards against it, and what exists today.
 | Harmful model-written SQL | A question tricks askDatabase into DELETE or reading other tables | One SELECT only, read-only role on the journal view, EXPLAIN first, 5 s timeout, row limit | Built and tested |
 | Unconfirmed or duplicate write | Double click on Confirm saves twice | Confirm gate plus idempotency key, saved once per key | Built and tested |
 | Connected client reads the journal | Claude Desktop, Claude Code or Cursor are connected through MCP, and their model sees the note text a tool returns | Only the three read tools, read-only database role, an emergency check on askNotes and searchNotes (not askDatabase), note text labelled as data, stdio only (no network port). The client's own provider still receives what a tool returns, so connect only a client you trust with the journal. | Built and tested; the trust choice is the user's |
-| Lost pending write | The service restarts between "propose" and "Confirm" | Proposals, memory and paused questions live in one process only; the user asks again | Known limit of one process. Project 4.2 moves only the proposals to the database (#221) |
+| Lost pending write | The service restarts between "propose" and "Confirm" | Proposals are in the database for 24 hours, saved before the card is shown. Memory and paused questions stay in the process; the user asks again | Built and tested |
 | Wrong counts and averages | "How many times did I hurt my back?" | Known limit: the 3B model can't count reliably. Stretch: a stats tool that counts in code | Known limit |
 | Silently cut context | A long prompt loses older messages: the question or a tool result | `num_ctx` set on every chat call | Built. No token budget per call: a very large agent run can still pass 16,384 |
 | Wrong extracted fields | Severity read as 8 instead of 3 | The user sees and fixes fields after saving; missing fields stay empty, never guessed. PDF fields are also checked against the text in code (`app/ask_notes/pdf_fields.py`, measured in the spec): 1 wrong of 120 on the fake PDFs | Built |

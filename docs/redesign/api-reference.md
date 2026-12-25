@@ -119,7 +119,7 @@ The `done` event:
 | `key` | string | A UUID: the `pending.key` from the `done` event. |
 | `decision` | string | `confirm` or `cancel`. |
 
-Only the key is sent, never the write's arguments: the server keeps the proposal, so what is saved is exactly what the card showed.
+Only the key is sent, never the write's arguments: the server keeps the proposal in the database, so what is saved is exactly what the card showed, also after a restart. A proposal ends after 24 hours.
 
 **Success:** `200`, `{"message": "...", "outcome": "...", "details": "..."}`.
 
@@ -128,8 +128,8 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | `ran` | This call did the write. |
 | `replayed` | An earlier call with the same key did it. Nothing was saved twice. |
 | `still_running` | A call with the same key is still running. Confirm again to check on it. |
-| `cancelled` | The user pressed Cancel. Nothing was saved by this call. **Exception:** if Cancel arrives while the first Confirm for the same key is still running, the answer is still `cancelled`, but that first write is not stopped and can still save the note. |
-| `left_pending` | Cancel was pressed while the write was still running: it was not stopped. |
+| `cancelled` | The user pressed Cancel. Nothing was saved by this call. |
+| `left_pending` | Cancel was pressed while a Confirm for the same key was still at work: the write is not stopped and can still save. |
 | `refused` | The query can't run (for example a column that does not exist). Retrying won't help. |
 
 `details` is there only for a confirmed query: the SQL and its rows.
@@ -139,7 +139,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | Status | Body | When |
 | --- | --- | --- |
 | `400` | `{"error": "Invalid confirmation.", "issues": [...]}` | The request fails the schema. |
-| `404` | `{"error": "No pending save with this key. Ask again."}` | No proposal with this key in this conversation (already decided, or the service restarted). |
+| `404` | `{"error": "This card has expired or was already handled. Ask again."}` | No proposal with this key in this conversation for this user (already decided, or older than 24 hours). |
 | `503` | `{"error": "Saving failed (...). Try again: it can't save twice."}` | The write failed and nothing was saved. Confirm again retries the same key. **Rare case:** if the write fails and the database also fails while its claim is being released, the claim stays `running`. After the database is back, Confirm returns `still_running` until the claim is stale (300 s), and only then runs the write again. |
 | `504` | `{"error": "This may still have been saved. Check your journal before you try again."}` | A Confirm took longer than 180 s. Python may still finish it, and then it forgets the key: a second Confirm gets the `404` above although the note was saved. The page shows "Not sure", not "Failed", and hides Cancel, because the save may still finish. It stays "Not sure" if a second Confirm fails. This text is for a note. The API gets only the key, so the page uses its own text for a fact (not shown in the Journal: ask again, it is not saved twice) and for a query (it saves nothing: "Failed", ask again). A Cancel gets the general `504` text. |
 | `502` | `{"error": "The AI service sent something unexpected."}` | Python answered with another status or an unknown body. |
@@ -520,7 +520,6 @@ As today, with these additions:
 
 ### Other changes
 
-- `POST /api/agent/confirm`: the proposal is read from the database. Missing or expired: `404`, "This card has expired or was already handled. Ask again." (#221).
 - `POST /api/journal`: `limit` (50, at most 100) and `cursor`; answers `notes` and `next_cursor` (#241).
 - `PUT /api/notes/:id/fields`: also `injury` and `cause` (#237).
 - `X-Request-ID` reaches the page (#229).

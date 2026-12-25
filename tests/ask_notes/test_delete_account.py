@@ -13,8 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
 
-from app.agent.agent import PendingWrite
-from app.agent.conversations import Proposal
+from app.agent import proposals
 from app.agent.router import conversations
 from app.api import app
 from app.ask_notes import delete_account as deleting
@@ -70,6 +69,7 @@ def fill(user_id: str, hashes: tuple[str, ...]) -> None:
                      " VALUES (%s, %s, 'addNote', 'x', 'running', %s)", (user_id, str(uuid.uuid4()), str(uuid.uuid4())))
         conn.execute("INSERT INTO query_log (request_id, feature, user_id, outcome) VALUES (%s, 'agent', %s, 'answered')",
                      (str(uuid.uuid4()), user_id))
+    proposals.save(user_id, str(uuid.uuid4()), str(uuid.uuid4()), "addNote", {"text": "made up"}, "made up")
     accounts.make_reset(user_id)
 
 
@@ -111,8 +111,7 @@ def test_every_table_with_a_user_is_emptied_of_this_user_only(two: tuple[str, st
     a, session, b = two
     before_a, before_b = rows_of(a), rows_of(b)
     assert all(before_a.values()), f"fill() must cover a new table too: {before_a}"
-    chat = conversations.get(a, "chat")
-    chat.proposals["key"] = Proposal(PendingWrite("addNote", {"text": "made up"}, "key"), "made up")
+    conversations.get(a, "chat")
     conversations.get(b, "chat")
 
     assert delete(session).status_code == 204
