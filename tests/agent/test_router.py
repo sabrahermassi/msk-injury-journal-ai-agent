@@ -33,7 +33,7 @@ from app.agent import tools
 from app.agent.chat import LEFT_PENDING, NOT_SAVED
 from app.agent.memory import CANCELLED
 from app.agent.tools import ToolRegistry
-from app.agent.conversations import Conversations
+from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact
 from app.agent.proposals import Card
 from app.agent.writes import STILL_RUNNING, WriteResult
@@ -386,8 +386,6 @@ def test_a_failed_resume_keeps_the_question_for_a_retry(monkeypatch: pytest.Monk
 def test_an_older_failed_run_does_not_bring_back_a_dropped_question(monkeypatch: pytest.MonkeyPatch) -> None:
     """A takes the question, B starts after it, then A fails: the question must stay gone."""
     from app.agent.router import answer
-    from app.agent.conversations import Conversation
-
     conversation = Conversation(paused=PausedRun("How bad was it?", [], 1))
 
     def b_runs_while_a_waits(question: str, registry: ToolRegistry, *, history: Sequence[Mapping[str, Any]], on_event: EventFn,
@@ -404,8 +402,6 @@ def test_an_older_failed_run_does_not_bring_back_a_dropped_question(monkeypatch:
 
 def test_an_older_run_does_not_overwrite_a_newer_question(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.agent.router import answer
-    from app.agent.conversations import Conversation
-
     conversation = Conversation()
     newer = PausedRun("Save a note", [], 1)
     older = PausedRun("How bad?", [], 1)
@@ -445,7 +441,6 @@ def test_a_resumed_run_that_ran_out_of_time_keeps_the_question(monkeypatch: pyte
 
 
 def test_an_older_timed_out_run_does_not_bring_back_a_dropped_question(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.agent.conversations import Conversation
     from app.agent.router import answer
 
     conversation = Conversation(paused=PausedRun("How bad was it?", [], 1))
@@ -1066,6 +1061,49 @@ def test_a_stopped_reply_to_a_question_leaves_the_question_waiting(monkeypatch: 
     stopped.set()
     agent_router.answer("My knee", conversation, lambda event: None, TEST_USER, "chat", stopped)
     assert conversation.paused is question
+
+
+def test_a_retry_that_beats_the_stop_still_answers_the_question() -> None:
+    conversation = Conversation()
+    question = PausedRun("How bad was it?", [], 1)
+    conversation.paused = question
+    taken, turn = conversation.next_turn()
+    assert taken is question
+    conversation.reply_started(question, turn)
+    assert conversation.next_turn()[0] is question  # the server has not seen the page leave yet
+
+
+def test_a_reply_that_arrived_is_not_answered_again() -> None:
+    conversation = Conversation()
+    _, turn = conversation.next_turn()
+    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn)
+    conversation.reply_finished(turn)
+    assert conversation.next_turn()[0] is None
+
+
+def test_a_delete_drops_the_question_a_run_was_answering() -> None:
+    conversation = Conversation()
+    _, turn = conversation.next_turn()
+    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn)
+    conversation.forget()
+    assert conversation.next_turn()[0] is None
+
+
+def test_the_question_is_there_for_a_retry_while_the_stopped_run_still_works(monkeypatch: pytest.MonkeyPatch) -> None:
+    conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
+    question = PausedRun("How bad was it?", [], 1)
+    conversation.paused = question
+    stopped = threading.Event()
+    retried: list[PausedRun | None] = []
+
+    def stopped_then_asked_again(*args: Any, **kwargs: Any) -> AgentResult:
+        stopped.set()
+        retried.append(conversation.next_turn()[0])
+        return AgentResult("Done.", "answered", 1)
+
+    monkeypatch.setattr(agent_router, "run_agent", stopped_then_asked_again)
+    agent_router.answer("My knee", conversation, lambda event: None, TEST_USER, "chat", stopped)
+    assert retried == [question]
 
 
 def test_leaving_the_stream_marks_the_run_as_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
