@@ -18,7 +18,7 @@ flowchart LR
 - **TS API** (Express + Zod, `:3000`): the only entry the page uses. It checks every request, and every answer from Python, against a Zod schema.
 - **AI service** (FastAPI, `:8000`): does the work. It checks every request again with Pydantic.
 - **All bodies are JSON**, except the agent stream (Server-Sent Events), the PDF upload (multipart) and the saved PDF file.
-- **No login.** Every endpoint works on the user `demo`. Login comes in Project 4.2.
+- **Every endpoint needs a session.** The TS API reads the cookie `session` and sends its value to Python as `X-Session-Id`; an `X-Session-Id` header from the browser is never passed on. Python looks the session up and works on that user's data only. Without a session, or with an ended one, Python answers `401` with `detail` `{"code": "no_session", "message": ...}`, and the TS API `401` with `{"error": "You are not logged in. Log in and try again.", "code": "no_session"}`. On the agent stream it comes instead of the stream, not as an event, unless the question is an emergency (see that route). The exceptions are `POST /auth/login`, `/auth/invite` and `/auth/reset`. No page to log in exists yet (#220, part D), so the web app does not work until then.
 - **Other websites may not call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. No Origin is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
 - **Same limits on both hops.** Text limits are written twice, in Zod and in Pydantic, and `api/tests/python-contract.test.ts` checks they match. The TS API rejects first, so Python's errors rarely reach the page.
 - **Every call to Python has a time limit**, except the agent stream (see "Known gaps"). When it runs out, the TS API answers `504` with `{"error": ...}`, and the page shows the text. The limits are in `api/src/config.ts`: 30 s for reads, field fixes and deletes, 90 s for the highlights, 120 s for a PDF upload, 130 s for the Journal's text search, 180 s for saving a note and for Confirm.
@@ -87,6 +87,7 @@ The `done` event:
 | `200`, then an `error` event | `"Connection to the AI service was lost."` | Python can't be reached or the connection broke. |
 | `200`, then an `error` event | Python's message | The database can't be reached, Ollama is down or too slow, a model is not installed, or the run failed (`"The agent failed. Try again."`). |
 
+- **An emergency is answered even when the session can't be used** (none, ended, or the database is down). A crisis gets only the crisis message. A medical emergency gets the warning, then an `error` event with the reason. Nothing is read or saved. Without a session only the phrase lists check the question; with the database down the crisis guard does too.
 - Once the stream has started, the status is already `200`, so errors arrive as an `error` event, never as a status code.
 - If the page closes, the TS API stops reading. The Python run still finishes in the background, bounded by the agent's own limits.
 
@@ -136,7 +137,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 
 **Request:** `id` in the path, a whole number of at least 1. No body.
 
-**What it does:** deletes the fact for good, so it is never recalled again. There is no undo. Then every open web chat forgets its memory, because it could still repeat the fact.
+**What it does:** deletes the fact for good, so it is never recalled again. There is no undo. Then every open web chat of this user forgets its memory, because it could still repeat the fact.
 
 **Success:** `204`, no body.
 
@@ -197,7 +198,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 
 **Request:** `id` in the path, a whole number of at least 1. No body.
 
-**What it does:** deletes the note and its chunks for good. There is no undo. Then every open web chat forgets its memory, as after a PDF's delete. Facts the agent remembered are not linked to a note, so they stay.
+**What it does:** deletes the note and its chunks for good. There is no undo. Then every open web chat of this user forgets its memory, as after a PDF's delete. Facts the agent remembered are not linked to a note, so they stay.
 
 **Success:** `204`, no body.
 
@@ -275,7 +276,7 @@ This is the only journal route that calls a model. It makes one call, and a seco
 
 ## The AI service (what the TS API calls)
 
-FastAPI answers on `:8000`. The page never calls it directly. The test page `/docs` lists the same endpoints; its "Try it out" buttons work for `GET` only, because a save from that page has a foreign Origin (`403`).
+FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own pages (`/docs`, `/redoc`, `/openapi.json`) are switched off, because they would answer without a session.
 
 | Method and path | Request | Success | Called by |
 | --- | --- | --- | --- |
@@ -303,7 +304,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `POST /auth/invite` | `{code, email, password}` | `200`, `{session_id}` of the new account | not yet (#220) |
 | `POST /auth/reset` | `{code, password}` | `204`: the password is changed, and every session and other reset link of the user has ended | not yet (#220) |
 
-**The account routes** are built in Python only: no page or other route uses them yet. They refuse with `detail` as `{"code", "message"}`:
+**The account routes** are built in Python only: the TS API does not call them yet. They refuse with `detail` as `{"code", "message"}`:
 `401` `bad_login` (a wrong password and an unknown email alike), `401` `no_session`, `400` `bad_link` (unknown, used or ended), `409` `email_in_use`, `422` `weak_password` (12 to 1,024 characters). A body that fails the Pydantic model (a missing field, an email that can't be one, a field over 2,000 characters) gets the usual `422` list, without the `input` FastAPI adds: it would repeat the password or the code.
 
 **How Python answers errors.** The body is `{"detail": ...}`, with one exception: an unhandled exception (`500`) gets Starlette's default plain-text answer, `Internal Server Error`, not JSON. A client must not assume every error body parses as JSON.
@@ -311,7 +312,8 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | Status | When |
 | --- | --- |
 | `400` | The `Content-Length` header is not a number. `POST /documents`: no file, or more than one (`bad_upload`). |
-| `404` | `GET /notes/{id}`, `PUT /notes/{id}/fields` or `DELETE /notes/{id}`: no such note for this user. `DELETE /facts/{id}`: no such fact for this user. `POST /agent/confirm`: no pending proposal with this key. |
+| `401` | No session, or an ended one (`no_session`): every route but `POST /auth/login`, `/auth/invite` and `/auth/reset`. A wrong log in (`bad_login`). |
+| `404` | `GET /notes/{id}`, `PUT /notes/{id}/fields` or `DELETE /notes/{id}`: no such note for this user. `DELETE /facts/{id}`: no such fact for this user. `POST /agent/confirm`: no pending proposal with this key in this user's chat. |
 | `413` | The body is larger than 1,000,000 bytes. A declared `Content-Length` over the limit is refused before the body is read. Without one, the body is read and counted until it goes over the limit. `POST /documents` is the exception: it allows about 10 MB and answers the coded `too_large` body in both cases. |
 | `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. Two exceptions. `weak_password` on the account routes is a coded object. `POST /documents`: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
 | `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). The database can't be reached (any endpoint, except the upload's `save_failed`). `POST /agent/confirm`: the write failed. `DELETE /documents/{document_id}`: the file could not be removed, so nothing was deleted. |
@@ -367,7 +369,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 ### `DELETE /api/documents/:id` and `DELETE /documents/{document_id}`
 
 - **Request:** `id` in the path, a whole number of at least 1. No body.
-- **What it does:** deletes the document, its chunks and its file, for good. There is no undo. Then every open web chat forgets its earlier messages, its summary and a waiting question, so the agent can't repeat what was deleted. Waiting Confirm cards stay.
+- **What it does:** deletes the document, its chunks and its file, for good. There is no undo. Then every open web chat of this user forgets its earlier messages, its summary and a waiting question, so the agent can't repeat what was deleted. Waiting Confirm cards stay.
 - **Success:** `204`, no body.
 - **Errors:** `400` `{"error": "Invalid document id."}`. `404` `{"error": "Document not found."}` when there is no such document for this user. `503` `{"error": "This PDF was not deleted, because its file could not be removed. Try again."}`: everything is still there. `503` with Python's message when the database can't be reached. `502` `{"error": "Deleting this document failed. Try again."}`. Deleting again is always safe. The page treats a `404` as deleted, because the answer to an earlier try may have been lost.
 - A delete that fails clears no chat.
@@ -391,6 +393,7 @@ One list for the whole app. The page shows the `error` text as it is.
 | Status | Where | Meaning | What the user can do |
 | --- | --- | --- | --- |
 | `400` | TS API | The request is wrong: the body fails the schema, or an id is not a number. `issues` lists the problems. A body that is not valid JSON has no `issues`: `{"error": "The request is not valid JSON."}`. | Fix the input. A bug in the page if it comes from a normal click. |
+| `401` | TS API, Python | Not logged in, or the session ended: `code` is `no_session`. | Log in. |
 | `403` | TS API, Python | The request comes from a foreign website: its Host or Origin is not in the allowed list. Refused before the body is read. The TS API sends `{"error": ...}`, Python `{"detail": ...}`. | Open the app at `http://localhost:5173`, or add the address to `ALLOWED_HOSTS` or `ALLOWED_ORIGINS`. |
 | `404` | TS API, Python | The note, the document, the fact or the pending save does not exist for this user. | Reload, or ask again. |
 | `413` | TS API, Python | A JSON body over the TS API's limit of 100 KB: `{"error": "The request is too large."}`. Python has its own limit of 1 MB, which a request through the TS API never reaches. | Send less. A PDF upload has its own 10 MB limit, with code `too_large`. |
@@ -399,7 +402,7 @@ One list for the whole app. The page shows the `error` text as it is.
 | `502` | TS API | Python can't be reached, failed, or answered something the schema does not allow. | Start the AI service, then try again. |
 | `504` | TS API | Python did not answer within the call's time limit: `{"error": "The AI service took too long to answer. Try again. If it happens again, restart the AI service."}`. Saving a note, Confirm and the highlights have their own text, above. | Try again. If it happens again, restart the AI service. |
 | `504` | TS API | A PDF upload took longer than 120 seconds. Python may still finish and save it. `{"error": "Reading this PDF took too long. It may still finish: check your documents, then try again."}` | Check the document list. Uploading the same file again says "already saved". |
-| `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, a model is not installed (`The embedding model is not installed. Run: ollama pull nomic-embed-text`, with the real name), a confirmed write failed (nothing saved), or a PDF's file could not be removed (nothing deleted). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502` except the upload, and the page shows it. A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start the database or Ollama, or run the `ollama pull` command, whichever the message names, or press Confirm again. It can't save twice. |
+| `503` | TS API, Python | The database can't be reached (`The journal is unavailable. Is the database running? Try again.`), Ollama is down or too slow, a model is not installed (`The embedding model is not installed. Run: ollama pull nomic-embed-text`, with the real name), a confirmed write failed (nothing saved), or a PDF's file could not be removed (nothing deleted). The TS API passes Python's message on as `{"error": ...}`, on every route above that lists a `502`, and the page shows it. A PDF upload also gives `fields_failed` and `model_down` with a `code`. | Start the database or Ollama, or run the `ollama pull` command, whichever the message names, or press Confirm again. It can't save twice. |
 | `500` | Python | An unexpected bug. The TS API turns it into `502`, except `save_failed` on a PDF upload, which keeps its `500` and its `code`. | Report it, with the `X-Request-ID` if there is one. |
 | `error` event | Agent stream | The run failed after the stream started. | Ask again. |
 
@@ -407,7 +410,7 @@ One list for the whole app. The page shows the `error` text as it is.
 
 - **The agent stream has no time limit on the TS API.** A question has a 90 s budget, but it runs inside Python, so it does not help when Python itself is stuck: the page then waits until Node's own limit.
 - **Some rare bad requests still get Express's HTML error page**, not `{"error": ...}`: for example a broken `%` code in the URL, or a body with an unknown `Content-Encoding`. The page never sends one.
-- **Some of Python's status codes are lost on the TS routes.** A `503` is passed on with its message, except on a PDF upload, where only a refusal with a `code` is. Confirm, the note routes, the document routes and a fact's delete also pass on a `404`. Any other Python error becomes `502`.
+- **Some of Python's status codes are lost on the TS routes.** A `401` `no_session` is passed on by every route. A `503` is passed on with its message. Confirm, the note routes, the document routes and a fact's delete also pass on a `404`. Any other Python error becomes `502`.
 - **The `X-Request-ID` header stops at the TS API.** Python sends it on the agent stream, but the TS API does not pass it to the page, so a user can't quote it.
 
 ## Planned for Project 4.2

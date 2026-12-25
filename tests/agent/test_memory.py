@@ -192,8 +192,8 @@ def fake_ask(question: str, memory: Memory) -> AgentResult:
 
 def test_chat_once_answers_with_memory_then_remembers() -> None:
     memory = Memory(summarize=FakeSummarizer())
-    chat.chat_once("first", memory, fake_ask)
-    result, answer = chat.chat_once("second", memory, fake_ask)
+    chat.chat_once("test-user", "first", memory, fake_ask)
+    result, answer = chat.chat_once("test-user", "second", memory, fake_ask)
 
     assert result.answer == answer == "answer to second (saw 2)"
     assert [m["content"] for m in memory.recent][-2:] == ["second", "answer to second (saw 2)"]
@@ -203,16 +203,16 @@ def test_a_crisis_is_not_kept_in_the_terminal_memory() -> None:
     """The terminal chat stored the crisis words, and after 3 exchanges summarized them first."""
     memory = Memory(summarize=lambda summary, old: pytest.fail("the crisis message waited for a summary"))
     for n in range(3):
-        chat.chat_once(f"question {n}", memory, fake_ask)
+        chat.chat_once("test-user", f"question {n}", memory, fake_ask)
     crisis = AgentResult(answer="crisis message", stop_reason="answered", model_calls=0, emergency="crisis")
-    _, answer = chat.chat_once("I want to kill myself", memory, lambda question, memory: crisis)
+    _, answer = chat.chat_once("test-user", "I want to kill myself", memory, lambda question, memory: crisis)
     assert answer == "crisis message" and "kill" not in str(memory.context())
 
 
 def test_the_terminal_shows_the_medical_warning_first(capsys: pytest.CaptureFixture[str]) -> None:
     """The terminal chat printed only the answer, without the warning."""
     lines = iter(["I have chest pain right now", "How is my knee?", ""])
-    chat.main(read=lambda prompt: next(lines), ask_fn=fake_ask)
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=fake_ask)
     out = capsys.readouterr().out
     assert out.count(MEDICAL) == 1
     assert out.index(MEDICAL) < out.index("Agent: answer to I have chest pain right now")
@@ -220,7 +220,7 @@ def test_the_terminal_shows_the_medical_warning_first(capsys: pytest.CaptureFixt
 
 def test_chat_main_runs_until_an_empty_line(capsys: pytest.CaptureFixture[str]) -> None:
     lines = iter(["hello", "/memory", ""])
-    chat.main(read=lambda prompt: next(lines), ask_fn=fake_ask)
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=fake_ask)
 
     out = capsys.readouterr().out
     assert "Agent: answer to hello (saw 0)" in out
@@ -253,7 +253,7 @@ class FakeConfirm:
 @pytest.mark.parametrize("reply", ["n", "", "no", "maybe"])
 def test_only_yes_saves(reply: str) -> None:
     confirm, memory = FakeConfirm(), Memory(summarize=FakeSummarizer())
-    _, answer = chat.chat_once("save it", memory, propose, read=lambda prompt: reply, confirm=confirm)
+    _, answer = chat.chat_once("test-user", "save it", memory, propose, read=lambda prompt: reply, confirm=confirm)
 
     assert answer == chat.NOT_SAVED and confirm.keys == []
     # the user sees "Not saved."; memory keeps an event the model can't copy as a reply
@@ -262,7 +262,7 @@ def test_only_yes_saves(reply: str) -> None:
 
 def test_yes_saves_and_memory_keeps_the_real_outcome() -> None:
     confirm, memory = FakeConfirm(), Memory(summarize=FakeSummarizer())
-    _, answer = chat.chat_once("save it", memory, propose, read=lambda prompt: "y", confirm=confirm)
+    _, answer = chat.chat_once("test-user", "save it", memory, propose, read=lambda prompt: "y", confirm=confirm)
 
     assert answer == "Saved your note." and confirm.keys == [PENDING.key]
     assert memory.recent[-1]["content"] == answer
@@ -270,7 +270,7 @@ def test_yes_saves_and_memory_keeps_the_real_outcome() -> None:
 
 def test_a_failed_save_retries_with_the_same_key(capsys: pytest.CaptureFixture[str]) -> None:
     replies, confirm = iter(["y", "y"]), FakeConfirm(failures=1)
-    _, answer = chat.chat_once("save it", Memory(), propose, read=lambda prompt: next(replies), confirm=confirm)
+    _, answer = chat.chat_once("test-user", "save it", Memory(), propose, read=lambda prompt: next(replies), confirm=confirm)
 
     assert answer == "Saved your note."
     assert confirm.keys == [PENDING.key, PENDING.key]  # the retry reuses the key: it can't save twice
@@ -293,7 +293,7 @@ class StillRunning:
 
 def test_still_running_keeps_the_key_and_checks_again(capsys: pytest.CaptureFixture[str]) -> None:
     replies, confirm = iter(["y", "y"]), StillRunning(times=1)
-    _, answer = chat.chat_once("save it", Memory(), propose, read=lambda prompt: next(replies), confirm=confirm)
+    _, answer = chat.chat_once("test-user", "save it", Memory(), propose, read=lambda prompt: next(replies), confirm=confirm)
 
     assert answer == "Saved your note."
     assert confirm.keys == [PENDING.key, PENDING.key]
@@ -302,14 +302,14 @@ def test_still_running_keeps_the_key_and_checks_again(capsys: pytest.CaptureFixt
 
 def test_stopping_while_still_running_does_not_claim_not_saved() -> None:
     replies = iter(["y", "n"])
-    _, answer = chat.chat_once("save it", Memory(), propose, read=lambda prompt: next(replies),
+    _, answer = chat.chat_once("test-user", "save it", Memory(), propose, read=lambda prompt: next(replies),
                                confirm=StillRunning(times=5))
     assert answer == chat.LEFT_PENDING
 
 
 def test_main_shows_the_proposed_write(capsys: pytest.CaptureFixture[str]) -> None:
     lines = iter(["save it", "y", ""])
-    chat.main(read=lambda prompt: next(lines), ask_fn=propose, confirm=FakeConfirm())
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=propose, confirm=FakeConfirm())
 
     out = capsys.readouterr().out
     assert "Agent: I can save this note." in out
@@ -322,7 +322,7 @@ def test_ctrl_c_and_ctrl_d_quit_quietly(error: type[BaseException]) -> None:
     def read(prompt: str) -> str:
         raise error
 
-    chat.main(read=read, ask_fn=fake_ask)  # no traceback, no exception
+    chat.run("test-user", read=read, ask_fn=fake_ask)  # no traceback, no exception
 
 
 def test_recalled_facts_go_in_the_quoted_memory_message() -> None:
@@ -354,7 +354,7 @@ def test_facts_and_forget_commands(monkeypatch: pytest.MonkeyPatch, capsys: pyte
     monkeypatch.setattr(facts, "list_facts", lambda user_id: list(saved))
     monkeypatch.setattr(facts, "forget_fact", lambda fact_id, user_id: fact_id == 3)
     lines = iter(["/facts", "/forget 3", "/forget 9", "/forget x", "/forget \u00b2", ""])
-    chat.main(read=lambda prompt: next(lines), ask_fn=fake_ask)
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=fake_ask)
 
     out = capsys.readouterr().out
     assert "Long-term facts:\n  3. I am right-handed." in out
@@ -370,7 +370,7 @@ def test_fact_commands_survive_a_database_failure(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(facts, "list_facts", down)
     monkeypatch.setattr(facts, "forget_fact", down)
     lines = iter(["/facts", "/forget 3", "/memory", ""])
-    chat.main(read=lambda prompt: next(lines), ask_fn=fake_ask)  # no exception: the chat keeps going
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=fake_ask)  # no exception: the chat keeps going
 
     out = capsys.readouterr().out
     assert out.count("That didn't work (ConnectionError).") == 2
@@ -390,7 +390,7 @@ def test_a_cancelled_query_says_not_run() -> None:
         prompts.append(prompt)
         return "n"
 
-    _, answer = chat.chat_once("count", Memory(), propose_query, read=read, confirm=FakeConfirm())
+    _, answer = chat.chat_once("test-user", "count", Memory(), propose_query, read=read, confirm=FakeConfirm())
     assert answer == chat.NOT_RUN and prompts == ["Run it? (y/n): "]
 
 
@@ -407,7 +407,7 @@ def test_the_cli_answer_to_a_question_resumes_the_run(capsys: pytest.CaptureFixt
         return AgentResult("Your knee was 6/10.", "answered", 1)
 
     lines = iter(["How bad was it?", "My knee", ""])
-    chat.main(read=lambda prompt: next(lines), ask_fn=ask_once, resume_fn=resume)
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=ask_once, resume_fn=resume)
 
     out = capsys.readouterr().out
     assert "Agent: Which injury do you mean?" in out and "Agent: Your knee was 6/10." in out
@@ -431,7 +431,7 @@ def test_the_cli_keeps_going_and_keeps_the_question_when_the_model_is_down(capsy
         return AgentResult("Your knee was 6/10.", "answered", 1)
 
     lines = iter(["How bad was it?", "My knee", "My knee", ""])
-    chat.main(read=lambda prompt: next(lines), ask_fn=ask_once, resume_fn=resume)
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=ask_once, resume_fn=resume)
 
     out = capsys.readouterr().out
     assert "Is Ollama running?" in out and "Agent: Your knee was 6/10." in out
@@ -447,7 +447,7 @@ def test_a_run_with_no_answer_is_remembered_as_done(stop_reason: StopReason) -> 
         return AgentResult(answer="I couldn't give an answer.", stop_reason=stop_reason, model_calls=3)
 
     memory = Memory(summarize=FakeSummarizer())
-    _, answer = chat.chat_once("What is my most painful injury?", memory, gave_up)
+    _, answer = chat.chat_once("test-user", "What is my most painful injury?", memory, gave_up)
 
     assert answer == "I couldn't give an answer."  # the user still sees it
     assert memory.recent[-1] == {"role": "assistant", "content": NOT_ANSWERED}
@@ -465,7 +465,7 @@ def test_a_run_query_prints_the_rows_as_written(capsys: pytest.CaptureFixture[st
         return WriteResult("1 result:\n- repeat note 3 exercises (fact 2)", "ran", "SQL: SELECT text FROM journal")
 
     lines = iter(["notes?", "y", ""])
-    chat.main(read=lambda prompt: next(lines), ask_fn=propose_query, confirm=run)
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=propose_query, confirm=run)
     assert "- repeat note 3 exercises (fact 2)\nSQL: SELECT text FROM journal" in capsys.readouterr().out
 
 
@@ -474,5 +474,5 @@ def test_a_model_answer_still_loses_its_ids(capsys: pytest.CaptureFixture[str]) 
         return AgentResult("Severity 8 (note 7422, dated 2026-04-02).", "answered", 1)
 
     lines = iter(["how bad?", ""])
-    chat.main(read=lambda prompt: next(lines), ask_fn=answer)
+    chat.run("test-user", read=lambda prompt: next(lines), ask_fn=answer)
     assert "Agent: Severity 8 (2026-04-02)." in capsys.readouterr().out

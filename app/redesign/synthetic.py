@@ -10,8 +10,8 @@ Check what extraction saved against the truth (prints fake values, never anythin
     uv run --env-file .env.eval python -m app.redesign.synthetic --check
 Read the fields again with the model and compare them with the truth (needs Ollama; reads and writes no rows):
     uv run --env-file .env.eval python -m app.redesign.synthetic --reread --runs 3
-The golden set's notes (user demo, in the _eval database):
-    uv run --env-file .env.eval python -m app.redesign.synthetic --check --user demo
+The golden set's notes (user golden, in the _eval database):
+    uv run --env-file .env.eval python -m app.redesign.synthetic --check --user golden
 Save them a second time with their TRUE fields, under the user "synthetic-truth" (no models, a few seconds).
 This is extraction at its best: SQL on these rows shows how far fixing extraction can take SQL.
     uv run --env-file .env.eval python -m app.redesign.synthetic --truth
@@ -204,7 +204,7 @@ def main() -> None:
     parser.add_argument("--reread", action="store_true", help="read the fields again and compare them with the truth")
     parser.add_argument("--runs", type=positive_int, default=1, help="with --reread: how many times to read them all")
     parser.add_argument("--user", default=SYNTHETIC_USER,
-                        help="with --check: whose saved notes to compare (the golden set: demo)")
+                        help="with --check: whose saved notes to compare (the golden set: golden)")
     args = parser.parse_args()
     require_eval_database()
     if args.delete:

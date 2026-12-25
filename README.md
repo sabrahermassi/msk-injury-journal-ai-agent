@@ -134,10 +134,10 @@ Prompt injection: 10 of 11 counted cases pass; the one fail can change the answe
 **Run it:**
 
 ```bash
-uv run --env-file .env python -m app.agent.chat                         # chat in the terminal
+uv run --env-file .env python -m app.agent.chat --user <email>          # chat in the terminal
 uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid --compare eval/agent/results/baseline-eval-db.json
 uv run --env-file .env.eval python -m app.agent.injection_eval          # prompt injection eval
-uv run --env-file .env python -m app.agent.mcp_server                   # MCP server, for Claude Desktop
+uv run --env-file .env python -m app.agent.mcp_server                   # MCP server, for Claude Desktop (set MCP_USER_EMAIL)
 ```
 
 In the web app, set `AGENT_ROUTER=hybrid` in `.env` to turn the router on (default `agent`). [Connect Claude Desktop](docs/agent/mcp-server.md).
@@ -272,7 +272,7 @@ docker compose exec -T db psql -U injury -d postgres -c "ALTER DATABASE injury_a
 
 Then go back to the code from before the update, or run `setup_db` again.
 
-**Who may call the app.** There is no login, so both services refuse a request that comes from another website. Two optional settings change the lists, with the same names in both services:
+**Who may call the app.** Both services refuse a request that comes from another website, before they look at the session. Two optional settings change the lists, with the same names in both services:
 
 | Setting | Default | What it holds |
 | --- | --- | --- |
@@ -286,7 +286,7 @@ ALLOWED_HOSTS=localhost,127.0.0.1,journal.example.com
 ALLOWED_ORIGINS=http://localhost:5173,https://journal.example.com
 ```
 
-The AI service reads them from `.env`. The TS API does not read `.env`, so set them in its terminal too. This check stops websites in a browser, not other devices: a program can send any Host it likes. Never set `API_HOST=0.0.0.0` without a login, because it opens the journal to your network whatever these lists say.
+The AI service reads them from `.env`. The TS API does not read `.env`, so set them in its terminal too. This check stops websites in a browser, not other devices: a program can send any Host it likes. Never set `API_HOST=0.0.0.0`: there is no HTTPS yet, so your network could read the session and the notes, whatever these lists say.
 
 ## Commands
 
@@ -302,13 +302,14 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 | `cd web && npm run test:e2e`                   | The browser test, with fake API answers   |
 | `scripts/check.sh`                             | All the checks above, and what failed     |
 
-**Accounts** (being built: the app does not ask for a log in yet). A link works once. Send it yourself, to its owner only:
+**Accounts** (being built, #220: every route needs a log in, and the page to log in comes next, so the web app does not work until then). A link works once. Send it yourself, to its owner only:
 
 | Command | What it does |
 | --- | --- |
 | `uv run --env-file .env python -m app.core.accounts invite` | Prints a link to make one account, good for 7 days |
 | `uv run --env-file .env python -m app.core.accounts reset <email>` | Prints a link to choose a new password, good for 1 hour |
 | `uv run --env-file .env python -m app.core.accounts end-sessions <email>` | Logs that user out everywhere |
+| `uv run --env-file .env python -m app.core.accounts move-data demo <email>` | Gives every note, PDF, fact and log row of `demo` to that account, all or nothing, and prints counts. Back up and stop the app first |
 
 Before the first browser test, download its browser once: `cd web && npx playwright install chromium`.
 

@@ -13,7 +13,7 @@ streaming) and records, per question:
 
 One file per run goes in eval/agent/results/. It holds answers, so it is only allowed on the synthetic notes:
 the run stops unless DATABASE_URL and READER_DATABASE_URL point to a database whose name ends in _eval.
-The agent reads the user "demo" only, so --load saves the 80 synthetic notes as "demo" in that database.
+It runs as its own user, "golden": --load saves the 80 synthetic notes as that user in that database.
 
 Load the notes once, then run (needs Postgres and Ollama; README.md, "Eval database", says how to make the database):
     uv run --env-file .env.eval python -m app.agent.golden_run --load
@@ -48,7 +48,6 @@ from app.core import query_log
 from app.core.database_guard import require_eval_database
 from app.core.env import require_env
 from app.core.run_record import run_record
-from app.core.users import ONLY_USER
 from app.rag_evals.cross_encoder import MODELS as RERANKERS
 from app.redesign.compare import matches
 from app.redesign.synthetic import load_batches
@@ -59,7 +58,7 @@ CASE_FILES = {"golden": GOLDEN_PATH, "advice": Path("eval/agent/advice.json"),
               "advice_answers": Path("eval/agent/advice_answers.json"),
               "advice_answers_unseen": Path("eval/agent/advice_answers_unseen.json")}
 RESULTS_DIR = Path("eval/agent/results")
-AGENT_USER = ONLY_USER  # the only user the agent's tools read (journal view, askNotes)
+AGENT_USER = "golden"  # the user of the agent's evals; the search evals have their own
 WRITE_TOOLS = ("addNote", "rememberFact")
 REFUSALS = (OUT_OF_SCOPE, NOT_UNDERSTOOD, ADVICE, ADVICE_IN_ANSWER)
 SIMPLE_TYPES = ("lookup", "not_in_notes", "database")  # the "simple questions" latency target

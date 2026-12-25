@@ -6,7 +6,7 @@ no note text. The system design and the benchmark use these numbers.
 Only the owner runs it, on the real notes. It is the one eval that does not ask for an `_eval` database.
 
 ```bash
-uv run --env-file .env python -m app.redesign.measure_data
+uv run --env-file .env python -m app.redesign.measure_data --user <email>
 ```
 
 ```text

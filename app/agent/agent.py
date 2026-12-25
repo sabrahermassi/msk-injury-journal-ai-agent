@@ -47,6 +47,7 @@ become the tool's result, so the model can read the error and try again. MAX_STE
 how often it can try.
 """
 
+import argparse
 import contextvars
 import json
 import logging
@@ -84,11 +85,11 @@ from app.ask_notes.input_check import (
 from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED
 from app.agent.tools import NOT_ANSWERED, ToolRegistry, UnknownToolError, collecting_citations, default_registry, keep_citations
 from app.core import llm, query_log
+from app.core.accounts import terminal_user
 from app.core.data_label import DATA_LABEL
 from app.core.links import passed_on_links
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelMissingError
-from app.core.users import ONLY_USER
 
 logger = logging.getLogger(__name__)
 
@@ -1082,15 +1083,22 @@ def run_agent(
 
 def main() -> None:
     """Prints every step and raw message to your terminal only (no log file):
-    uv run --env-file .env python -m app.agent.agent "What is (12 + 30) * 2?"
+    uv run --env-file .env python -m app.agent.agent --user <email of your account> "What is (12 + 30) * 2?"
     """
-    if len(sys.argv) != 2:
-        sys.exit('Usage: python -m app.agent.agent "your question"')
+    parser = argparse.ArgumentParser(description="Ask the agent one question, with the trace.")
+    parser.add_argument("--user", metavar="EMAIL", help="the email of your account")
+    parser.add_argument("question")
+    args = parser.parse_args()
     started = time.monotonic()
-    if emergency_level(sys.argv[1]) == "medical":  # the warning first, then the normal answer
+    level = emergency_level(args.question)
+    if level == "crisis":
+        print(CRISIS)
+        return
+    if level == "medical":  # the warning first, then the normal answer
         print(f"Warning: {MEDICAL}")
+    user_id = terminal_user(args.user, "--user")  # after the emergency check: a wrong user or no database must not hide it
     try:
-        result = run_agent(sys.argv[1], default_registry(ONLY_USER))
+        result = run_agent(args.question, default_registry(user_id))
     except Exception as error:
         if is_database_down(error):  # never the driver's own text: it can hold connection details
             sys.exit(DATABASE_DOWN)

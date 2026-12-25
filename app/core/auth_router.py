@@ -1,7 +1,7 @@
 """The account routes. The TS API puts the session id in a cookie and sends it back as X-Session-Id."""
 
 from collections.abc import Callable, Coroutine
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -87,6 +87,9 @@ def current_user(sid: str = Depends(session_id)) -> accounts.User:
     return user
 
 
+# Every route but log in, the invite and the reset takes this (tests/core/test_every_route_needs_a_session.py).
+CurrentUser = Annotated[accounts.User, Depends(current_user)]
+
 BAD_LINK = (400, "bad_link", "This link does not work: it was used or it ended. Ask for a new one.")
 WEAK_PASSWORD = (422, "weak_password",
                  f"Choose a password of {accounts.MIN_PASSWORD} to {accounts.MAX_PASSWORD} characters.")
@@ -106,12 +109,12 @@ def log_out_endpoint(sid: str = Depends(session_id)) -> None:
 
 
 @router.post("/logout-all", status_code=204)
-def log_out_everywhere_endpoint(user: accounts.User = Depends(current_user)) -> None:
+def log_out_everywhere_endpoint(user: CurrentUser) -> None:
     accounts.end_sessions(user.id)
 
 
 @router.get("/me")
-def me_endpoint(user: accounts.User = Depends(current_user)) -> Me:
+def me_endpoint(user: CurrentUser) -> Me:
     return Me(email=user.email)
 
 

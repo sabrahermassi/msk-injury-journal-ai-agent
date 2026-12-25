@@ -8,6 +8,7 @@ import { documentsRoutes } from "./documents/routes.js";
 import type { DocumentsClient } from "./documents/python-client.js";
 import { journalRoutes } from "./journal/routes.js";
 import type { JournalClient } from "./journal/python-client.js";
+import { withSession } from "./python.js";
 
 // The Python clients each project needs. Tests pass fakes.
 export type Clients = {
@@ -32,6 +33,7 @@ export function createApp(clients: Clients) {
   app.use(allowedCallersOnly); // before express.json(), so a foreign website is refused before its body is read
   app.use(express.json());
   app.use(badBody);
+  app.use(withSession);
   if (clients.journal) app.use(journalRoutes(clients.journal));
   if (clients.askNotes) app.use(askNotesRoutes(clients.askNotes));
   if (clients.agent) app.use(agentRoutes(clients.agent));

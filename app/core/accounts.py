@@ -6,6 +6,7 @@ The owner's commands:
     uv run --env-file .env python -m app.core.accounts invite
     uv run --env-file .env python -m app.core.accounts reset <email>
     uv run --env-file .env python -m app.core.accounts end-sessions <email>
+    uv run --env-file .env python -m app.core.accounts move-data <old user> <email>   (back up first, and stop the app)
 """
 
 import argparse
@@ -18,9 +19,10 @@ from dataclasses import dataclass
 import psycopg
 from cryptography.exceptions import InvalidKey
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+from psycopg import sql
 
 from app.core.allowed_callers import DEFAULT_ORIGINS, from_setting
-from app.core.db import connect
+from app.core.db import DATABASE_DOWN, connect, is_database_down
 
 MIN_PASSWORD = 12
 MAX_PASSWORD = 1024
@@ -45,6 +47,10 @@ class EmailInUse(Exception):
 
 class WeakPassword(Exception):
     pass
+
+
+class NotMoved(Exception):
+    """The rows could not be moved. Nothing changed. The text names a table, never a row."""
 
 
 @dataclass(frozen=True)
@@ -207,6 +213,49 @@ def user_id_of(email: str) -> str | None:
     return str(row[0]) if row else None
 
 
+def terminal_user(email: str | None, setting: str) -> str:
+    """Whose journal a terminal program opens. It stops when the setting is missing or names no account."""
+    if not email or not email.strip():
+        raise SystemExit(f"Whose journal? Set {setting} to the email of your account.")
+    try:
+        user_id = user_id_of(email)
+    except psycopg.OperationalError as error:
+        if is_database_down(error):  # never the driver's own text: it can hold connection details
+            raise SystemExit(DATABASE_DOWN) from None
+        raise
+    if user_id is None:
+        raise SystemExit(f"No account has the email in {setting}. Check the spelling.")
+    return user_id
+
+
+# How someone logs in, not what they saved: moving a session would log the old user's browser in as the new one.
+LOGIN_TABLES = ("sessions", "login_links")
+
+
+def tables_with_a_user(conn: psycopg.Connection) -> list[str]:
+    """Every table with a user_id, read from the database, so a new table can't be forgotten."""
+    rows = conn.execute(
+        "SELECT c.relname FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE a.attname = 'user_id' AND NOT a.attisdropped AND c.relkind IN ('r', 'p') AND n.nspname = 'public' ORDER BY 1"
+    ).fetchall()
+    return [str(row[0]) for row in rows]
+
+
+def move_data(old_user: str, new_user: str) -> dict[str, int]:
+    """Give every row of one user to another, all or nothing. Returns how many rows moved in each table."""
+    moved: dict[str, int] = {}
+    with connect(with_vectors=False) as conn:
+        for table in tables_with_a_user(conn):
+            if table in LOGIN_TABLES:
+                continue
+            query = sql.SQL("UPDATE {} SET user_id = %s WHERE user_id = %s").format(sql.Identifier(table))
+            try:
+                moved[table] = conn.execute(query, (new_user, old_user)).rowcount
+            except psycopg.errors.UniqueViolation:
+                raise NotMoved(f"Nothing was moved: both users have the same row in {table}.") from None  # its text holds the row
+    return moved
+
+
 def web_address() -> str:
     """Where the pages are: the first allowed Origin. The code goes after #, which a browser never sends."""
     return from_setting("ALLOWED_ORIGINS", DEFAULT_ORIGINS)[0].rstrip("/")
@@ -219,6 +268,9 @@ def main(argv: list[str] | None = None) -> None:
     for name, text in (("reset", f"print a link to choose a new password (works once, {RESET_HOURS} hour)"),
                        ("end-sessions", "log one user out everywhere")):
         commands.add_parser(name, help=text).add_argument("email")
+    move = commands.add_parser("move-data", help="give every note, PDF, fact and log row of one user to an account")
+    move.add_argument("old_user", help="the user id the rows have now, for example demo")
+    move.add_argument("email", help="the account that gets them")
     args = parser.parse_args(argv)
 
     if args.command == "invite":
@@ -229,6 +281,12 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("No account has this email. Check the spelling, or make an invite.")
     if args.command == "reset":
         print(f"{web_address()}/reset#{make_reset(user_id)}")
+    elif args.command == "move-data":
+        try:
+            moved = move_data(args.old_user, user_id)
+        except NotMoved as error:
+            raise SystemExit(str(error)) from None
+        print("Rows moved:", *(f"  {table}: {count}" for table, count in moved.items()), sep="\n")
     else:
         end_sessions(user_id)
         print("Every session of this account has ended.")

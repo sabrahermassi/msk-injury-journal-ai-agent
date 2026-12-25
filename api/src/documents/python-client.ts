@@ -1,5 +1,6 @@
 import { DOCUMENT_UPLOAD_TIMEOUT_MS, READ_TIMEOUT_MS } from "../config.js";
 import { deleteInPython } from "../delete-route.js";
+import { callPython } from "../python.js";
 import { errorBody, failed } from "../python-errors.js";
 import {
   Document,
@@ -9,8 +10,6 @@ import {
   type DocumentFieldsRequest,
   type RefusalCode,
 } from "./schemas.js";
-
-const PYTHON_URL = process.env.PYTHON_URL ?? "http://localhost:8000";
 
 // Python refused the upload with one of the known codes. The route passes it on; any other failure is a 502.
 export class UploadRefused extends Error {
@@ -40,7 +39,7 @@ export const documentsClient: DocumentsClient = {
   async upload(name, bytes) {
     const form = new FormData();
     form.append("file", new Blob([bytes as BlobPart], { type: "application/pdf" }), name);
-    const response = await fetch(`${PYTHON_URL}/documents`, {
+    const response = await callPython(`/documents`, {
       method: "POST",
       body: form,
       signal: AbortSignal.timeout(DOCUMENT_UPLOAD_TIMEOUT_MS), // reading 50 pages takes much longer than any other call
@@ -51,12 +50,12 @@ export const documentsClient: DocumentsClient = {
     return failed(response, "/documents");
   },
   async list() {
-    const response = await fetch(`${PYTHON_URL}/documents`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    const response = await callPython(`/documents`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
     if (!response.ok) return failed(response, "/documents");
     return DocumentList.parse(await response.json()).documents; // check Python's answer too
   },
   async fixFields(id, fields) {
-    const response = await fetch(`${PYTHON_URL}/documents/${id}/fields`, {
+    const response = await callPython(`/documents/${id}/fields`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(fields),
@@ -71,7 +70,7 @@ export const documentsClient: DocumentsClient = {
     return Document.parse(await response.json());
   },
   async file(id) {
-    const response = await fetch(`${PYTHON_URL}/documents/${id}/file`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    const response = await callPython(`/documents/${id}/file`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
     if (response.status === 404) {
       const body = (await errorBody(response)) as { detail?: unknown } | null;
       return { missing: typeof body?.detail === "string" && body.detail.startsWith("The file is missing") ? "file" : "document" };
@@ -79,5 +78,5 @@ export const documentsClient: DocumentsClient = {
     if (!response.ok) return failed(response, `/documents/${id}/file`);
     return { bytes: new Uint8Array(await response.arrayBuffer()) };
   },
-  remove: (id) => deleteInPython(PYTHON_URL, `/documents/${id}`),
+  remove: (id) => deleteInPython(`/documents/${id}`),
 };

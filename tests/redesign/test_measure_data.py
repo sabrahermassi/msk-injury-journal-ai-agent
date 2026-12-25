@@ -109,10 +109,7 @@ def test_load_reads_one_users_notes_and_chunks(monkeypatch: pytest.MonkeyPatch) 
     assert (p.notes, p.total_chars, p.chunks, p.missing["severity"]) == (1, 400, 7, 0)
 
 
-@pytest.mark.parametrize(("argv", "user"), [([], "demo"), (["--user", "synthetic"], "synthetic")])
-def test_main_measures_the_chosen_user(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str], user: str
-) -> None:
+def test_main_measures_the_account_it_is_given(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     asked: list[str] = []
 
     def fake_load(user_id: str) -> measure_data.Profile:
@@ -120,9 +117,10 @@ def test_main_measures_the_chosen_user(
         return profile([], chunks=0)
 
     monkeypatch.setattr(measure_data, "load", fake_load)
-    monkeypatch.setattr("sys.argv", ["measure_data", *argv])
+    monkeypatch.setattr(measure_data, "terminal_user", lambda email, setting: f"id of {email}")
+    monkeypatch.setattr("sys.argv", ["measure_data", "--user", "me@example.com"])
     measure_data.main()
-    assert asked == [user]
+    assert asked == ["id of me@example.com"]
     assert capsys.readouterr().out.startswith("Notes: 0")
 
 
