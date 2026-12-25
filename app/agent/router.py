@@ -53,6 +53,7 @@ from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.hybrid import run_hybrid
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
+from app.agent.proposals import Card
 from app.agent.tools import collecting_citations, default_registry
 from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
@@ -379,11 +380,15 @@ def confirm_endpoint(request: ConfirmRequest, user: CurrentUser) -> ConfirmResul
     key, chat_id = str(request.key), str(request.conversation_id)
     gone = HTTPException(status_code=404, detail=CARD_GONE)
     if request.decision == "cancel":
-        card = proposals.remove(user.id, chat_id, key)
+        tools = default_registry(user.id)
+
+        def cancel_outcome(card: Card) -> Literal["cancelled", "left_pending"]:
+            return "left_pending" if card.running and is_write(tools, card.tool) else "cancelled"
+
+        card = proposals.remove(user.id, chat_id, key, cancel_outcome)
         if card is None:
             raise gone
-        writes = is_write(default_registry(user.id), card.tool)
-        outcome: Literal["cancelled", "left_pending"] = "left_pending" if card.running and writes else "cancelled"
+        writes, outcome = is_write(tools, card.tool), cancel_outcome(card)
         message = LEFT_PENDING if outcome == "left_pending" else NOT_SAVED if writes else NOT_RUN
         remember(user.id, chat_id, card.question, CANCELLED if outcome == "cancelled" else message)
         return ConfirmResult(message=message, outcome=outcome)

@@ -128,7 +128,7 @@ def test_cancel_leaves_no_row(writes: Writes) -> None:
 def test_another_user_cannot_use_or_remove_the_card(writes: Writes) -> None:
     chat, key = propose()
     assert proposals.start("test-other-user", chat, key) is None
-    assert proposals.remove("test-other-user", chat, key) is None
+    assert proposals.remove("test-other-user", chat, key, "ran") is None
     assert len(rows()) == 1
 
 
@@ -155,6 +155,17 @@ def test_cancel_while_a_confirm_runs_does_not_say_not_saved(writes: Writes) -> N
     chat, key = propose()
     assert proposals.start(TEST_USER, chat, key) is not None  # a Confirm that has not finished
     assert decide(chat, key, "cancel").json()["outcome"] == "left_pending"
+
+
+@pytest.mark.parametrize(("tool", "outcome"), [("addNote", "left_pending"), ("askDatabase", "cancelled")])
+def test_the_audit_row_of_a_cancel_says_what_the_user_was_told(writes: Writes, tool: str, outcome: str) -> None:
+    chat, key = str(uuid.uuid4()), str(uuid.uuid4())
+    proposals.save(TEST_USER, chat, key, tool, {}, None)
+    proposals.start(TEST_USER, chat, key)
+    assert decide(chat, key, "cancel").json()["outcome"] == outcome
+    with connect(with_vectors=False) as conn:
+        found = conn.execute("SELECT action, result FROM audit_log WHERE thing_id = %s", (key,)).fetchall()
+    assert found == [("proposal_cancelled", outcome)]
 
 
 def test_a_failed_confirm_unmarks_only_its_own_mark(writes: Writes) -> None:

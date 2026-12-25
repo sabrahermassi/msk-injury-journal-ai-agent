@@ -4,12 +4,17 @@
 """
 
 import argparse
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 
 from app.core.accounts import terminal_user
 from app.core.db import connect
 
 PAGE = 50
+
+
+def midnight(day: date) -> datetime:
+    """When the day starts on this computer, like the printed times. The database may be in another timezone."""
+    return datetime.combine(day, time.min).astimezone()
 
 
 def read_rows(user_id: str | None, first: date | None, last: date | None, page: int) -> list[tuple[datetime, str | None, str, str | None, str, str]]:
@@ -18,10 +23,11 @@ def read_rows(user_id: str | None, first: date | None, last: date | None, page: 
         rows = conn.execute(
             "SELECT at, user_id, action, thing_id, result, request_id::text FROM audit_log"
             " WHERE (%(user)s::text IS NULL OR user_id = %(user)s)"
-            " AND (%(first)s::date IS NULL OR at >= %(first)s::date)"
-            " AND (%(last)s::date IS NULL OR at < %(last)s::date + 1)"
+            " AND (%(start)s::timestamptz IS NULL OR at >= %(start)s)"
+            " AND (%(end)s::timestamptz IS NULL OR at < %(end)s)"
             " ORDER BY at DESC, id DESC LIMIT %(limit)s OFFSET %(offset)s",
-            {"user": user_id, "first": first, "last": last, "limit": PAGE, "offset": (page - 1) * PAGE},
+            {"user": user_id, "start": midnight(first) if first else None, "end": midnight(last + timedelta(days=1)) if last else None,
+             "limit": PAGE, "offset": (page - 1) * PAGE},
         ).fetchall()
     return [(row[0], row[1], row[2], row[3], row[4], row[5]) for row in rows]
 

@@ -117,6 +117,7 @@ def get_note(note_id: int, user_id: str) -> Note | None:
 def delete_note(note_id: int, user_id: str) -> bool:
     """Delete one of this user's notes for good; its chunks go with it (ON DELETE CASCADE). False if it isn't theirs."""
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         deleted = conn.execute("DELETE FROM notes WHERE id = %s AND user_id = %s", (note_id, user_id)).rowcount
         if deleted:
             forget_card_questions(conn, user_id)
@@ -142,6 +143,7 @@ def fix_fields(note_id: int, fields: NoteFields, user_id: str) -> Note | None:
     Saving the same text again later keeps the corrections (the upsert only touches content_hash).
     """
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         row = conn.execute(
             "UPDATE notes SET body_part = %s, severity = %s, note_date = %s WHERE id = %s AND user_id = %s"
             " RETURNING id, text, body_part, severity, note_date",

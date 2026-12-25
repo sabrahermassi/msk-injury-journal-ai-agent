@@ -304,6 +304,7 @@ def get_document(document_id: int, user_id: str) -> Document | None:
 def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: str) -> Document | None:
     """Replace the 8 fields of one document. Only these change: the hash, the file, the chunks and the vectors stay."""
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         row = conn.execute(
             "UPDATE documents d SET doc_date = %s, doctor = %s, clinic = %s, diagnosis = %s, medications = %s, follow_ups = %s,"
             " body_part = %s, doc_type = %s WHERE d.id = %s AND d.user_id = %s RETURNING " + COLUMNS,
@@ -325,6 +326,7 @@ def delete_document(document_id: int, user_id: str) -> bool:
     The file goes before the commit: if it can't be removed, the row comes back (FileNotDeleted), so no PDF stays on disk
     without a row. If the commit fails after that, deleting again works, because a missing file is not an error."""
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         row = conn.execute("DELETE FROM documents WHERE id = %s AND user_id = %s RETURNING file_hash", (document_id, user_id)).fetchone()
         if row is None:
             return False

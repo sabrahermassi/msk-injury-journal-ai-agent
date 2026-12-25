@@ -1,8 +1,10 @@
 """Each action in the list writes one audit row, in the change's own transaction, and no row holds text. Real Postgres."""
 
 import os
+import time
 import uuid
 from collections.abc import Iterator
+from datetime import date
 
 import psycopg
 import pytest
@@ -113,10 +115,10 @@ def test_confirm_and_cancel(email: str) -> None:
     for key in (first, second, third):
         proposals.save(user, chat, key, "addNote", {"text": "MARKED"}, "MARKED question")
     proposals.remove(user, chat, first, "ran")
-    proposals.remove(user, chat, second)
+    proposals.remove(user, chat, second, lambda card: "cancelled")
     proposals.start(user, chat, third)
-    proposals.remove(user, chat, third)
-    proposals.remove(user, chat, third)  # already handled
+    proposals.remove(user, chat, third, lambda card: "left_pending" if card.running else "cancelled")
+    proposals.remove(user, chat, third, "ran")  # already handled
     assert rows(user)[1:] == [("proposal_confirmed", first, "ran"), ("proposal_cancelled", second, "cancelled"),
                               ("proposal_cancelled", third, "left_pending")]
 
@@ -175,3 +177,26 @@ def test_the_owner_reads_50_rows_at_a_time(email: str, capsys: pytest.CaptureFix
     assert len(second) == 1 and "invite_used" in second[0] and email not in str(first + second)
     audit_report.main(["--user", email, "--to", "2020-01-01"])
     assert capsys.readouterr().out == "No rows.\n"
+
+
+@pytest.fixture
+def in_paris(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv("TZ", "Europe/Paris")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+@pytest.mark.usefixtures("in_paris")
+def test_the_dates_are_days_on_the_owners_computer(email: str, capsys: pytest.CaptureFixture[str]) -> None:
+    user, _ = make_account(email)
+    with connect(with_vectors=False) as conn:  # 00:30 on 2 December in Paris
+        conn.execute("INSERT INTO audit_log (at, user_id, action, result, request_id) VALUES ('2026-12-01 23:30+00', %s, 'login', 'ok', %s)",
+                     (user, uuid.uuid4()))
+    day = date(2026, 12, 2)
+    assert [row[2] for row in audit_report.read_rows(user, day, day, 1)] == ["login"]
+    assert audit_report.read_rows(user, None, date(2026, 12, 1), 1) == []
+    capsys.readouterr()
+    audit_report.main(["--user", email, "--from", "2026-12-02", "--to", "2026-12-02"])
+    assert capsys.readouterr().out.startswith("2026-12-02 00:30:00")

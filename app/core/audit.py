@@ -37,6 +37,12 @@ class RequestId:
             _request_id.reset(token)
 
 
+def lock_user(conn: psycopg.Connection, user_id: str) -> None:
+    """Run before changing a user's saved row. An account delete locks the user first and then the rows, and recording
+    locks the user too: in the other order, the two could wait for each other."""
+    conn.execute("SELECT 1 FROM users WHERE id = %s FOR KEY SHARE", (user_id,))
+
+
 def record(conn: psycopg.Connection, action: Action, user_id: str | None, thing_id: object = None, result: str = "ok") -> None:
     """Add one row in the caller's transaction. The request id is the query log's where there is one."""
     trace = query_log.current()

@@ -5,6 +5,7 @@ Every read is by user and chat id: another user's key is just an unknown one.
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -32,6 +33,7 @@ def delete_expired() -> None:
 def save(user_id: str, conversation_id: str, key: str, tool: str, arguments: dict[str, Any], question: str | None) -> None:
     """Called before the page shows the card: a card with no row could never be confirmed."""
     with connect(with_vectors=False) as conn:
+        audit.lock_user(conn, user_id)
         conn.execute("DELETE FROM proposals WHERE expires_at <= now()")
         conn.execute(
             "INSERT INTO proposals (user_id, key, conversation_id, tool, args, question, expires_at)"
@@ -65,22 +67,22 @@ def stop(user_id: str, key: str) -> None:
         conn.execute("UPDATE proposals SET running_since = NULL WHERE user_id = %s AND key = %s", (user_id, key))
 
 
-def remove(user_id: str, conversation_id: str, key: str, confirmed: str | None = None) -> Card | None:
-    """The user decided: confirmed is the outcome of a Confirm, None is a Cancel. Only one caller gets the card, so the
-    outcome is remembered and recorded once."""
+def remove(user_id: str, conversation_id: str, key: str, outcome: str | Callable[[Card], str]) -> Card | None:
+    """The user decided. outcome is what a Confirm did, or for a Cancel, how to tell it from the card. Only one caller
+    gets the card, so the outcome is remembered and recorded once."""
+    confirmed = isinstance(outcome, str)
     with connect(with_vectors=False) as conn:
+        audit.lock_user(conn, user_id)
         row = conn.execute(
             "DELETE FROM proposals WHERE user_id = %s AND conversation_id = %s AND key = %s AND (expires_at > now() OR %s)"
             # a write claim counts too: the Confirm that failed may have unmarked a card another one is saving
             " RETURNING tool, args, question, running_since IS NOT NULL OR EXISTS (SELECT 1 FROM write_requests w"
             " WHERE w.user_id = proposals.user_id AND w.idempotency_key = proposals.key AND w.status = 'running')",
-            (user_id, conversation_id, key, confirmed is not None),
+            (user_id, conversation_id, key, confirmed),
         ).fetchone()
         if row is None:
             return None
         card = Card(*row)
-        if confirmed is None:
-            audit.record(conn, "proposal_cancelled", user_id, key, "left_pending" if card.running else "cancelled")
-        else:
-            audit.record(conn, "proposal_confirmed", user_id, key, confirmed)
+        audit.record(conn, "proposal_confirmed" if confirmed else "proposal_cancelled", user_id, key,
+                     outcome if isinstance(outcome, str) else outcome(card))
     return card

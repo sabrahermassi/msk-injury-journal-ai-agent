@@ -87,6 +87,7 @@ def list_facts(user_id: str) -> list[Fact]:
 def forget_fact(fact_id: int, user_id: str) -> bool:
     """Delete one of this user's facts. False if there is no such fact for this user."""
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         deleted = conn.execute("DELETE FROM memory_facts WHERE id = %s AND user_id = %s", (fact_id, user_id)).rowcount
         if deleted:
             forget_card_questions(conn, user_id)

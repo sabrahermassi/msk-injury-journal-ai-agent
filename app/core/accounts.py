@@ -140,6 +140,10 @@ def signed_in(session_id: str) -> User | None:
 
 def log_out(session_id: str) -> None:
     with connect(with_vectors=False) as conn:
+        found = conn.execute("SELECT user_id FROM sessions WHERE id_hash = %s", (digest(session_id),)).fetchone()
+        if found is None:
+            return
+        audit.lock_user(conn, str(found[0]))
         row = conn.execute("DELETE FROM sessions WHERE id_hash = %s RETURNING user_id", (digest(session_id),)).fetchone()
         if row is not None:
             audit.record(conn, "logout", str(row[0]))
