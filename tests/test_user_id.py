@@ -258,6 +258,20 @@ def test_the_models_sql_can_not_switch_to_another_user(attack: str, ann_wrote: t
         run_query(attack.format(ann=ann), ben)
 
 
+@needs_db
+@needs_reader
+@pytest.mark.parametrize("spy", [
+    "SELECT query AS q FROM pg_stat_get_activity(NULL)",
+    "SELECT query_to_xml('SELECT query FROM pg_stat_activity', true, false, '') AS q",
+])
+def test_a_query_of_another_user_can_not_be_read_while_it_runs(spy: str, two_users: tuple[str, str]) -> None:
+    """Every user's query runs as the same database user, and Postgres shows a database user its own running queries."""
+    ann, ben = two_users
+    with connect_reader() as running:
+        running.execute("SELECT 'searched for a private word'")  # stays open, as Ann's query
+        assert "private word" not in f"{run_query(spy, ben).rows}"
+
+
 # ---------- two logged-in users, through the routes ----------
 
 @pytest.fixture

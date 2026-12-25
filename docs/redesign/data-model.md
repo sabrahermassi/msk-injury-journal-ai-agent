@@ -279,6 +279,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 **`injury_reader` in detail**
 
 - Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`, with `default_transaction_read_only = on` and `statement_timeout = '5s'`.
+- `track_activities = off`: every user's query runs as this one role, and Postgres would show each of them the text of the others' running queries.
 - `REVOKE ALL` on every table in `public`, then `GRANT SELECT ON journal`.
 - `setup_db` then checks what the role can really reach, through role membership or `PUBLIC` too, and stops with an error if it can reach anything but the view.
 - It cannot be the same user as `DATABASE_URL`, and it cannot be a superuser.

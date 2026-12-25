@@ -149,6 +149,8 @@ def setup_reader(conn: psycopg.Connection) -> str | None:
         action, name, sql.Literal(str(password))))
     conn.execute(sql.SQL("ALTER ROLE {} SET default_transaction_read_only = on").format(name))
     conn.execute(sql.SQL("ALTER ROLE {} SET statement_timeout = '5s'").format(name))
+    # Every user's query runs as this role, and Postgres shows a role the text of its own running queries (pg_stat_activity).
+    conn.execute(sql.SQL("ALTER ROLE {} SET track_activities = off").format(name))
     conn.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {}").format(name))
     conn.execute(sql.SQL("GRANT SELECT ON journal TO {}").format(name))
     check_reader_isolated(conn, str(user))

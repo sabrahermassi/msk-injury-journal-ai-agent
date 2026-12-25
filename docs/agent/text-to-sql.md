@@ -33,7 +33,7 @@ askDatabase {"sql": "SELECT count(*) FROM journal WHERE body_part = 'knee'", "co
 | 6 | **Show the SQL** with the rows | a wrong filter you can see (`'knees'` instead of `'knee'`) |
 | 7 | **Bounded result**: Postgres cuts every value to 201 characters before sending it; at most 20 columns, 100 rows | `SELECT repeat('x', 10000000) …` filling the service's memory |
 | 8 | **Safe errors**: a database error goes back as a fixed reason (`type error`, `took too long`, `not allowed`), never Postgres's message. Only a misspelled column or table, or a syntax error, keeps its message, since it quotes the SQL, not the data | `SELECT text::int FROM journal`, whose Postgres error would quote a note |
-| 9 | **One user per query**: our code sets the user for the transaction, and the view shows only their notes. No user set: no rows. The reader may not run `set_config`, the one function that could change the user | a query that names another user, also inside a subquery or `query_to_xml` |
+| 9 | **One user per query**: our code sets the user for the transaction, and the view shows only their notes. No user set: no rows. The reader may not run `set_config`, the one function that could change the user. Postgres does not publish the text of the reader's running queries | a query that names another user, also inside a subquery or `query_to_xml`; reading another user's query while it runs |
 
 `setup_db` also checks what the reader can really reach, including access through a role it belongs to
 or through PUBLIC, and stops if it can read anything but the journal view, or if anyone but the admin can run `set_config`. A confirmed query that is
