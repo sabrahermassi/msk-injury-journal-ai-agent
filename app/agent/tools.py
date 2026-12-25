@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.ask_notes.answer import MIN_SCORE, Citation, ask
 from app.ask_notes.stream_answer import AnswerStream
 from app.ask_notes.ingest import ingest_note
-from app.agent.database import SCHEMA, format_result, plain_answer, run_query
+from app.agent.database import SCHEMA, check_query, format_result, plain_answer, run_query
 from app.agent.facts import MAX_FACT_CHARS, save_fact
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core.env import require_env
@@ -46,6 +46,9 @@ class Tool:
     writes: bool = False  # True for tools that change data: they run only after the user confirms
     # A read that sometimes needs the user's OK first: given the checked arguments, True = ask.
     confirm_if: Callable[[Any], bool] | None = None
+    # Before asking for that OK: raises when the call can't work, so the model gets the error instead.
+    # Returns the arguments as they will run, which is what the user is shown.
+    check_first: Callable[[Any], BaseModel] | None = None
     # After the user's OK: what the page shows instead of the raw result, as (plain sentence, details).
     # askDatabase: "4 notes about knee." with the SQL and rows folded under it.
     confirmed: Callable[[Any], tuple[str, str]] | None = None
@@ -424,6 +427,10 @@ def ask_database(args: AskDatabaseArgs, user_id: str) -> str:
     return format_result(run_query(args.sql, user_id), hint_for=user_id)
 
 
+def check_database_query(args: AskDatabaseArgs, user_id: str) -> AskDatabaseArgs:
+    return AskDatabaseArgs(sql=check_query(args.sql, user_id), confidence=args.confidence)
+
+
 def ask_database_confirmed(args: AskDatabaseArgs, user_id: str) -> tuple[str, str]:
     """After Run: a plain sentence for the user, and the SQL with the rows (no hint) folded under it."""
     result = run_query(args.sql, user_id)
@@ -468,6 +475,7 @@ def ask_database_tool(user_id: str) -> Tool:
         run=partial(ask_database, user_id=user_id),
         untrusted=True,
         confirm_if=lambda args: args.confidence == "low",  # unsure: show the SQL and let the user decide
+        check_first=partial(check_database_query, user_id=user_id),
         confirmed=partial(ask_database_confirmed, user_id=user_id),
     )
 

@@ -29,11 +29,13 @@ askDatabase {"sql": "SELECT count(*) FROM journal WHERE body_part = 'knee'", "co
 | 2 | **Wrap**: `SELECT * FROM (<query>) AS q LIMIT 101` | a write inside a `WITH`; returning more than 100 rows |
 | 3 | **Postgres parses it**: `EXPLAIN` plans it without running it; the plan may read only `notes` (through the view) and change nothing | `SELECT rolname FROM pg_roles`, a subquery on `memory_facts` |
 | 4 | **Read-only user**: it can read the `journal` view and nothing else; read-only transactions; 5 s limit | `SELECT * FROM notes`, `set_config('role', 'injury', …)`, `pg_sleep(…)`, and any write even with layers 1–3 gone |
-| 5 | **Confirm when unsure**: with `confidence: low` the agent stops and shows the SQL; **Confirm** runs it, **Cancel** says "Not run." | a guessed query on a vague question |
+| 5 | **Confirm when unsure**: with `confidence: low` the database checks the query first, then the agent stops and shows the SQL (a query it can't run goes back to the model); **Confirm** runs it, **Cancel** says "Not run." | a guessed query on a vague question |
 | 6 | **Show the SQL** with the rows | a wrong filter you can see (`'knees'` instead of `'knee'`) |
 | 7 | **Bounded result**: Postgres cuts every value to 201 characters before sending it; at most 20 columns, 100 rows | `SELECT repeat('x', 10000000) …` filling the service's memory |
 | 8 | **Safe errors**: a database error goes back as a fixed reason (`type error`, `took too long`, `not allowed`), never Postgres's message. Only a misspelled column or table, or a syntax error, keeps its message, since it quotes the SQL, not the data | `SELECT text::int FROM journal`, whose Postgres error would quote a note |
 | 9 | **One user per query**: our code sets the user for the transaction, and the view shows only their notes. No user set: no rows. The reader may not run `set_config`, the one function that could change the user. Postgres does not publish the text of the reader's running queries, and the reader may not stop a session or take an advisory lock | a query that names another user, also inside a subquery or `query_to_xml`; reading or stopping another user's query while it runs; filling the lock table so nobody can connect |
+
+Code drops an `ORDER BY` from a query that returns one max, count or average, because Postgres refuses it.
 
 `setup_db` also checks what the reader can really reach, including access through a role it belongs to
 or through PUBLIC, and stops if it can read anything but the journal view, or if anyone but the admin can run `set_config`, stop a session or take an advisory lock (the writer may take the one a PDF upload needs). A confirmed query that is

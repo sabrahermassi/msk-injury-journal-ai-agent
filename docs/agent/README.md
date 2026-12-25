@@ -81,6 +81,8 @@ flowchart TB
   One copied from an earlier question is refused and the model writes the query again. Dates and numbers
   are not checked ("March 2026" is written `'2026-03-01'`). To list a month's notes, the tool's description
   shows a query on `note_date`.
+- **askDatabase check before Run**: when the agent is unsure it asks you before running a query. The database
+  checks the query first, without reading a row. One it can't run goes back to the model to be written again.
 - **Confirm**: a write stops the loop. You see what will be saved, written by our code from the real arguments.
   Only Confirm saves it, once per idempotency key.
 - **Ask user**: when the question is missing something ("How bad was it?"), the run pauses and your

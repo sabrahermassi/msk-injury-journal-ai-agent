@@ -17,6 +17,7 @@
   --success: #3b7a4a;
   --mark: #f2dd8f; /* highlighted quote */
   --on-mark: #142922;
+  --scrim: rgb(0 0 0 / 30%); /* behind the open menu on a phone */
   --text-body: 1rem; /* 16px, unless the browser is set to larger text */
   --text-secondary: 0.875rem; /* card text, hints, filters, buttons */
   --text-small: 0.75rem; /* dates, captions, tags, chart labels: nothing is smaller */
@@ -620,7 +621,7 @@ button.retry {
     position: fixed;
     inset: 0;
     z-index: 10;
-    background: rgb(0 0 0 / 30%);
+    background: var(--scrim);
   }
 
   main {

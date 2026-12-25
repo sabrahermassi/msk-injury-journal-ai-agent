@@ -21,6 +21,7 @@ goes back as a fixed reason (safe_reason), never as Postgres's message, which ca
 import json
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -48,6 +49,7 @@ REASONS = [
     ("22", "a value could not be converted (type error)"),
     ("42883", "unknown function, or wrong argument types"),
     ("42804", "wrong type (type error)"),
+    ("42803", "wrong use of count, max or avg: not inside WHERE, and no other column or ORDER BY without GROUP BY"),
     ("42", "the query is not valid"),
 ]
 SCHEMA = (
@@ -95,6 +97,20 @@ def nulls_last(sql: str) -> str:
     return "".join(part if i % 2 else DESC_ALONE.sub("DESC NULLS LAST", part) for i, part in enumerate(parts))
 
 
+ONE_AGGREGATE = re.compile(r"^SELECT\s+(?:max|min|count|avg|sum)\s*\([^()]*\)(?:\s+AS\s+\w+)?\s+FROM\s", re.IGNORECASE)
+SEVERAL_ROWS = re.compile(r"\b(?:GROUP\s+BY|UNION|INTERSECT|EXCEPT)\b", re.IGNORECASE)
+# An OFFSET or FETCH changes the result, so an ORDER BY with one after it is left for Postgres to refuse.
+LAST_ORDER_BY = re.compile(r"\s+ORDER\s+BY\s+(?:(?!\b(?:LIMIT|OFFSET|FETCH)\b)[\w\s,])+?(?=\s+LIMIT\s+\d+$|$)", re.IGNORECASE)
+
+
+def without_useless_order(sql: str) -> str:
+    """One max, count or avg gives one row, so its ORDER BY does nothing, and Postgres refuses it.
+    qwen2.5:3b wrote "SELECT MAX(note_date) ... ORDER BY note_date" 3 times of 3, also after the refusal."""
+    if not ONE_AGGREGATE.match(sql) or SEVERAL_ROWS.search(sql):
+        return sql
+    return LAST_ORDER_BY.sub("", sql)
+
+
 def plan_nodes(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
     yield node
     for child in node.get("Plans", []):
@@ -123,8 +139,10 @@ def read_as(conn: psycopg.Connection, user_id: str) -> None:
     conn.execute(sql.SQL("SET LOCAL app.user_id = {}").format(sql.Literal(user_id)))
 
 
-def run_query(model_sql: str, user_id: str) -> QueryResult:
-    model_sql = nulls_last(clean(model_sql))
+@contextmanager
+def checked_query(model_sql: str, user_id: str) -> Iterator[tuple[psycopg.Connection, str, list[str]]]:
+    """All the checks, without reading a row. Gives the open connection, the cleaned SQL and its column names."""
+    model_sql = nulls_last(without_useless_order(clean(model_sql)))
     wrapped = f"SELECT * FROM ({model_sql}) AS q LIMIT {ROW_LIMIT + 1}"
     with connect_reader() as conn:
         try:
@@ -137,11 +155,22 @@ def run_query(model_sql: str, user_id: str) -> QueryResult:
             probe = conn.execute(f"SELECT * FROM ({model_sql}) AS q LIMIT 0")  # only the column names
             columns = [column.name for column in probe.description or []]
             check_columns(columns)
-            rows = conn.execute(bounded(model_sql, columns)).fetchall()
+            yield conn, model_sql, columns
         except psycopg.Error as error:
             if is_database_down(error):  # the connection was lost: not the query's fault
                 raise
             raise UnsafeQueryError(f"the database refused the query: {safe_reason(error)}") from None
+
+
+def check_query(model_sql: str, user_id: str) -> str:
+    """Refuse a query the database can't run, before the user is asked to run it. Returns the SQL that will run."""
+    with checked_query(model_sql, user_id) as (_, runs_as, _columns):
+        return runs_as
+
+
+def run_query(model_sql: str, user_id: str) -> QueryResult:
+    with checked_query(model_sql, user_id) as (conn, model_sql, columns):
+        rows = conn.execute(bounded(model_sql, columns)).fetchall()
     return QueryResult(model_sql, columns, rows[:ROW_LIMIT], len(rows) > ROW_LIMIT)
 
 

@@ -14,15 +14,18 @@ from psycopg.conninfo import conninfo_to_dict
 
 from app.ask_notes.setup_db import check_admin_only_functions, setup_db, setup_reader
 from app.agent import database
+from app.agent.tools import AskDatabaseArgs, ask_database_tool
 from app.agent.database import (
     QueryResult,
     UnsafeQueryError,
     check_plan,
+    check_query,
     clean,
     format_result,
     plain_answer,
     run_query,
     safe_reason,
+    without_useless_order,
 )
 from app.core.db import connect
 
@@ -281,3 +284,45 @@ def test_setup_refuses_anyone_but_the_admin_who_can_run_an_admin_function(notes_
                 check_admin_only_functions(conn)
         finally:
             conn.rollback()
+
+
+@needs_db
+def test_the_check_refuses_a_query_that_could_never_run(notes_count: int) -> None:
+    with pytest.raises(UnsafeQueryError, match="GROUP BY"):
+        check_query("SELECT body_part, MAX(note_date) FROM journal", USER)
+    check_query("SELECT MAX(note_date) FROM journal ORDER BY note_date DESC LIMIT 1", USER)
+
+
+@needs_db
+def test_the_real_tool_checks_a_query_before_asking(notes_count: int) -> None:
+    tool = ask_database_tool(USER)
+    assert tool.check_first is not None
+    with pytest.raises(UnsafeQueryError):
+        tool.check_first(AskDatabaseArgs(sql="SELECT body_part, max(note_date) FROM journal"))
+
+
+@pytest.mark.parametrize("sql, expected", [
+    ("SELECT MAX(note_date) FROM journal WHERE body_part ILIKE '%knee%' ORDER BY note_date DESC LIMIT 1",
+     "SELECT MAX(note_date) FROM journal WHERE body_part ILIKE '%knee%' LIMIT 1"),
+    ("SELECT count(*) AS n FROM journal ORDER BY id, note_date", "SELECT count(*) AS n FROM journal"),
+    ("SELECT note_date FROM journal ORDER BY note_date", "SELECT note_date FROM journal ORDER BY note_date"),
+    ("SELECT count(*) FROM journal GROUP BY body_part ORDER BY body_part",
+     "SELECT count(*) FROM journal GROUP BY body_part ORDER BY body_part"),
+    ("SELECT max(severity) FROM journal WHERE text = 'order by date'",
+     "SELECT max(severity) FROM journal WHERE text = 'order by date'"),
+    ("SELECT count(*) AS n FROM journal ORDER BY n LIMIT 1 OFFSET 1",
+     "SELECT count(*) AS n FROM journal ORDER BY n LIMIT 1 OFFSET 1"),
+    ("SELECT count(*) AS n FROM journal ORDER BY n OFFSET 1", "SELECT count(*) AS n FROM journal ORDER BY n OFFSET 1"),
+    ("SELECT count(*) AS n FROM journal ORDER BY n FETCH FIRST 1 ROW ONLY",
+     "SELECT count(*) AS n FROM journal ORDER BY n FETCH FIRST 1 ROW ONLY"),
+])
+def test_an_order_by_that_does_nothing_is_dropped(sql: str, expected: str) -> None:
+    assert without_useless_order(sql) == expected
+
+
+@needs_db
+def test_the_check_gives_back_the_query_that_will_run(notes_count: int) -> None:
+    checked = ask_database_tool(USER).check_first
+    assert checked is not None
+    args = checked(AskDatabaseArgs(sql="SELECT max(note_date) FROM journal ORDER BY note_date;"))
+    assert isinstance(args, AskDatabaseArgs) and args.sql == "SELECT max(note_date) FROM journal"
