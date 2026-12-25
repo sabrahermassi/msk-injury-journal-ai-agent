@@ -246,11 +246,13 @@ def test_every_table_with_a_user_refuses_a_deleted_one() -> None:
         assert set(accounts.tables_with_a_user(conn)) <= {str(row[0]) for row in guarded}
 
 
-def test_startup_puts_back_a_saved_documents_file_and_removes_the_others(two: tuple[str, str, str], folder: Path) -> None:
+def test_startup_puts_back_a_saved_documents_file_and_removes_a_deleted_accounts(two: tuple[str, str, str], folder: Path) -> None:
     """A delete that died: before its commit the rows are still there, after it they are gone."""
-    ingest_document.final_path(OWN).rename(folder / f"{OWN}.pdf.1.deleting")
-    gone = folder / f"{'c' * 64}.pdf.2.deleting"
-    gone.write_bytes(b"%PDF-1.4")
+    a, _, _ = two
+    ingest_document.final_path(OWN).rename(folder / f"{OWN}.pdf.{a}.deleting")
+    deleted, session = account()
+    assert delete(session).status_code == 204
+    (folder / f"{'c' * 64}.pdf.{deleted}.deleting").write_bytes(b"%PDF-1.4")
     deleting.settle_leftovers()
     assert ingest_document.final_path(OWN).exists()
     assert not list(folder.glob("*.deleting"))
@@ -275,3 +277,10 @@ def test_an_error_after_a_commit_that_worked_still_removes_the_files(folder: Pat
     with pytest.raises(psycopg.OperationalError):
         deleting.delete_account(user, PASSWORD)
     assert not ingest_document.final_path(OWN).exists() and not list(folder.glob("*.deleting"))
+
+
+def test_startup_on_another_database_leaves_a_file_it_knows_nothing_about(folder: Path) -> None:
+    waiting = folder / f"{'c' * 64}.pdf.{uuid.uuid4().hex}.deleting"
+    waiting.write_bytes(b"%PDF-1.4")
+    deleting.settle_leftovers()
+    assert waiting.exists()

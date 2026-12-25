@@ -1,7 +1,6 @@
 """Delete an account and everything it saved. Here and not in app/core, because the PDF files are Ask Notes'."""
 
 import logging
-import secrets
 from pathlib import Path
 
 import psycopg
@@ -45,15 +44,15 @@ def delete_account(user_id: str, password: str) -> None:
                 lock_file(conn, sha)
                 # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.
                 if conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is None:
-                    move_aside(final_path(sha), moved)
+                    move_aside(final_path(sha), user_id, moved)
     finally:
         settle(moved)  # after a failure too: a commit can succeed and still report an error
     logger.info("an account was deleted")
 
 
-def move_aside(path: Path, moved: list[Path]) -> None:
+def move_aside(path: Path, user_id: str, moved: list[Path]) -> None:
     # Not ".tmp": startup removes old .tmp files, and this one is still a saved document's until the commit.
-    aside = path.with_name(f"{path.name}.{secrets.token_hex(8)}.deleting")
+    aside = path.with_name(f"{path.name}.{user_id}.deleting")
     try:
         path.rename(aside)
     except FileNotFoundError:
@@ -65,12 +64,18 @@ def move_aside(path: Path, moved: list[Path]) -> None:
 
 
 def settle(moved: list[Path]) -> None:
-    """Put each renamed file back if a document still has it, else remove it: the database says which, not the error."""
+    """Put each renamed file back if a document still has it, else remove it: the database says which, not the error.
+
+    A database that doesn't know the account leaves the file alone: the app or a test started on another database shares
+    data/docs/, and finds no document for a real user's file."""
     for aside in moved:
-        sha = aside.name.split(".")[0]
+        sha, _, user_id, _ = aside.name.split(".")
         try:
             with connect(with_vectors=False) as conn:
                 lock_file(conn, sha)  # waits for a delete that is still running
+                known = "SELECT 1 FROM users WHERE id = %s UNION ALL SELECT 1 FROM deleted_users WHERE id = %s"
+                if conn.execute(known, (user_id, user_id)).fetchone() is None:
+                    continue
                 kept = conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is not None
                 if kept and not final_path(sha).exists():
                     aside.replace(final_path(sha))
