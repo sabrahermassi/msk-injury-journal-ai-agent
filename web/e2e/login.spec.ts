@@ -238,3 +238,28 @@ test("a late logged-out answer from an earlier log in does not end the new one",
   await page.waitForTimeout(300);
   await expect(progress(page)).toBeVisible();
 });
+
+test("another tab leaves the old account even when the check after the invite fails", async ({ context }) => {
+  const account = { email: EMAIL, down: false };
+  await context.route("**/api/**", (route) => route.abort());
+  const first = await context.newPage();
+  const second = await context.newPage();
+  for (const tab of [first, second]) await answerToday(tab);
+  for (const tab of [first, second]) await tab.unroute("**/api/auth/me");
+  await context.route("**/api/auth/**", (route) => {
+    if (route.request().url().endsWith("/me")) {
+      return route.fulfill(account.down ? { status: 503, json: { error: "The journal is unavailable." } } : { json: { email: account.email } });
+    }
+    account.email = route.request().postDataJSON().email;
+    account.down = true;
+    return route.fulfill({ status: 204 });
+  });
+  await first.goto("/");
+  await expect(first.getByText(EMAIL)).toBeVisible();
+  await second.goto("/invite#the-code");
+  await second.getByLabel("Email").fill("other@example.com");
+  await second.getByLabel("Choose a password").fill(PASSWORD);
+  await second.getByRole("button", { name: "Create account" }).click();
+  await expect(first.locator(".app")).toHaveCount(0);
+  await expect(first.getByText(EMAIL)).toHaveCount(0);
+});

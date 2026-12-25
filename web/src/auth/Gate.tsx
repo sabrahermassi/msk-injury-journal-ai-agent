@@ -51,7 +51,6 @@ export default function Gate() {
         if (!me) return show({ at: "login", notice: null });
         if (!current) return;
         newLogin();
-        tellTabs(me);
         show({ at: "app", me });
       },
       (error: unknown) => show({ at: "failed", message: messageFor(error, "The app could not be reached. Are all 3 services running?") }),
@@ -67,15 +66,21 @@ export default function Gate() {
     setState(next);
   }
 
+  // The cookie changed with this answer: the other tabs hear it now, not after a later request that can fail.
+  function loggedIn(email: string) {
+    tellTabs({ email });
+    leaveLink({ at: "checking" });
+  }
+
   switch (state.at) {
     case "checking":
       return null;
     case "app":
       return <App email={state.me.email} onLogOut={() => { tellTabs(null); setState({ at: "login", notice: null }); }} />;
     case "login":
-      return <LogInPage notice={state.notice} onDone={() => setState({ at: "checking" })} />;
+      return <LogInPage notice={state.notice} onDone={loggedIn} />;
     case "invite":
-      return <InvitePage onDone={() => leaveLink({ at: "checking" })} />;
+      return <InvitePage onDone={loggedIn} />;
     case "reset":
       return <ResetPage onDone={() => leaveLink({ at: "login", notice: "Your password is changed. Log in with the new one." })} />;
     case "failed":

@@ -23,7 +23,7 @@ export function AccountCard({ title, intro, children }: { title: string; intro?:
   );
 }
 
-export function LogInPage({ notice, onDone }: { notice: string | null; onDone: () => void }) {
+export function LogInPage({ notice, onDone }: { notice: string | null; onDone: (email: string) => void }) {
   return (
     <AccountCard title="Log in" intro="Your notes are shown only to you.">
       {notice && <p className="notice" role="status">{notice}</p>}
@@ -33,7 +33,7 @@ export function LogInPage({ notice, onDone }: { notice: string | null; onDone: (
   );
 }
 
-export function InvitePage({ onDone }: { onDone: () => void }) {
+export function InvitePage({ onDone }: { onDone: (email: string) => void }) {
   return (
     <AccountCard title="Create your account" intro="You were invited. This link works once.">
       <AccountForm withEmail newPassword passwordLabel="Choose a password" button="Create account" onDone={onDone}
@@ -58,7 +58,7 @@ function AccountForm({ withEmail = false, newPassword = false, passwordLabel, bu
   passwordLabel: string;
   button: string;
   send: (email: string, password: string) => Promise<void>;
-  onDone: () => void;
+  onDone: (email: string) => void;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -74,7 +74,7 @@ function AccountForm({ withEmail = false, newPassword = false, passwordLabel, bu
     setError(null);
     try {
       await send(email, password);
-      onDone();
+      onDone(email.trim().toLowerCase()); // as the server stores it
     } catch (problem) {
       setError(problem instanceof Refused ? problem.message : messageFor(problem, "Something went wrong. Try again."));
     } finally {
