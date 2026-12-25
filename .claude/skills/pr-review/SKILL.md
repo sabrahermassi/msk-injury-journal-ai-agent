@@ -27,7 +27,7 @@ Before reviewing, read the review comments already on the pull request.
 - Validation: every request is validated (Zod in `api/`, Pydantic in `app/`), and Python's answers are validated in the TS API.
 - LLM output: treated as untrusted. Its shape is validated before use, quotes are checked against the source, and it is never run as code or SQL without checks.
 - SQL: parameters only. Generated SQL is parsed and limited to one read-only SELECT.
-- User isolation: every query on `notes`, `chunks`, `memory_facts` and `write_requests` filters by `user_id`, directly or through its note or document.
+- User isolation: every query on `notes`, `chunks`, `documents`, `memory_facts` and `write_requests` filters by `user_id`, directly or through its note or document.
 - Note and PDF text: reaches a model labelled as data, never as instructions.
 - Docs: a changed route matches its section in `docs/redesign/api-reference.md`, and a changed table or SQL file matches `docs/redesign/data-model.md`. Grep for the section and read only that part.
 - Concurrency: two requests at once can't lose or duplicate data.
