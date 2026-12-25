@@ -934,3 +934,9 @@ def test_a_run_that_fails_after_a_delete_does_not_bring_its_question_back() -> N
     app.state.forget_chats(TEST_USER)
     conversation.keep_question(question, turn)
     assert conversation.paused is None
+
+
+def test_a_failed_notes_search_is_logged_as_an_error() -> None:
+    from app.agent.memory import NOTES_UNSEARCHED
+
+    assert traced(NOTES_UNSEARCHED).outcome == "error"
