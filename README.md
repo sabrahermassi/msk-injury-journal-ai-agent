@@ -311,7 +311,7 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 | `uv run --env-file .env python -m app.core.accounts invite` | Prints a link to make one account, good for 7 days |
 | `uv run --env-file .env python -m app.core.accounts reset <email>` | Prints a link to choose a new password, good for 1 hour |
 | `uv run --env-file .env python -m app.core.accounts end-sessions <email>` | Logs that user out everywhere |
-| `uv run --env-file .env python -m app.core.accounts move-data demo <email>` | Gives every note, PDF, fact and log row of `demo` to that account, all or nothing, and prints counts. Back up and stop the app first |
+| `uv run --env-file .env python -m app.core.accounts move-data demo <email>` | Gives every note, PDF, fact and question-log row of `demo` to that account, all or nothing, and prints counts. Audit rows stay with `demo`. Back up and stop the app first |
 | `uv run --env-file .env python -m app.core.audit_report --user <email>` | Who did what: 50 rows at a time, newest first, ids only. Also `--from`, `--to` (days) and `--page`. No `--user`: everyone |
 
 Before the first browser test, download its browser once: `cd web && npx playwright install chromium`.
