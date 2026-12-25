@@ -42,6 +42,7 @@ from typing import Any, Literal
 
 from app.agent.agent import (
     ASKS_TO_WRITE,
+    BODY_PART,
     TOOL_TIMEOUT_SECONDS,
     AgentResult,
     EventFn,
@@ -154,12 +155,6 @@ FOLLOW_UP = re.compile(r"^\s*(and|but|so|what about|how about)\b|\b(it|that|this
 MIN_SEVERITY = re.compile(r"severity (?:was |is |of )?(?:at least )?(\d{1,2})(?: or (?:more|higher|above))?", re.IGNORECASE)
 NOT_A_BODY_PART = {"left", "right", "upper", "lower", "both", "side"}
 NOTE_ID = re.compile(r"\bnote (\d+)\b")  # "note 7," in searchNotes, "(note 7)" in askNotes quotes
-BODY_PART = re.compile(
-    r"\b(?:(?:left|right|lower|upper)\s+)?(?:head|neck|shoulders?|arms?|elbows?|wrists?|hands?|fingers?|thumbs?"
-    r"|back|spine|chest|ribs?|hips?|legs?|thighs?|hamstrings?|knees?|shins?|calf|calves|ankles?|foot|feet|toes?"
-    r"|heels?|groin|jaw|eyes?)\b",
-    re.IGNORECASE,
-)
 
 
 def neutral(text: str) -> str:
@@ -389,7 +384,8 @@ def run_hybrid(
             if is_database_down(error) or isinstance(error, ModelMissingError):
                 raise
             logger.warning("direct %s failed (%s), sending to the agent", name, type(error).__name__)
-            fallback = agent(question, registry, on_event=on_event, tool_timeout=tool_timeout, **agent_options)
+            fallback = agent(question, registry, on_event=on_event, tool_timeout=tool_timeout, notes_failed=True,
+                             **agent_options)
             return HybridResult(fallback, decision, route_seconds, [f"{name} failed, sent to the agent"])
         step = ToolStep(tool=name, arguments=arguments, result=text, status="ran",
                         seconds=round(time.monotonic() - tool_started, 3))

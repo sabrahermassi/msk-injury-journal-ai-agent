@@ -17,6 +17,7 @@ from app.agent.agent import (
     MAX_STEPS,
     OFFER_TO_SAVE,
     SYSTEM_PROMPT,
+    WHICH_INJURY,
     PendingWrite,
     code_reply,
     confirm_card,
@@ -26,6 +27,7 @@ from app.agent.agent import (
     run_with_timeout,
     without_ids,
 )
+from app.agent.memory import NOTES_UNSEARCHED, Memory, for_memory
 from app.agent.tools import Tool, ToolRegistry, default_registry
 from app.ask_notes.input_check import CRISIS, OUT_OF_SCOPE
 from app.core import llm, query_log
@@ -1478,3 +1480,189 @@ def test_an_advice_refusal_from_ask_notes_is_the_answer_not_the_model_draft() ->
     model = FakeModel(tool_call("askNotes", question="Which painkiller should I take?"), text("Take ibuprofen, 400 mg."))
     result = run_agent("Which painkiller should I take?", registry, chat=model)
     assert result.answer == ADVICE and "ibuprofen" not in result.answer
+
+
+# ---------- no answer when the notes search fails ----------
+
+NOTES_CALLS = {"searchNotes": {"query": "knee"}, "askNotes": {"question": "How is my knee?"},
+               "askDatabase": {"sql": "SELECT count(*) FROM journal"}}
+
+
+def broken_notes_registry(seconds: float = 0.0, *, working: str = "") -> ToolRegistry:
+    """The three notes tools crash (or take `seconds`), except `working`; plus the calculator."""
+    def broken(args: Any) -> str:
+        time.sleep(seconds)
+        raise RuntimeError("boom")
+
+    registry = ToolRegistry("test-user")
+    registry.register(TOOLS.get("calculator"))
+    for name in NOTES_CALLS:
+        tool = TOOLS.get(name)
+        run = (lambda args: "note 7: a pinch on a run") if name == working else broken
+        registry.register(Tool(name, tool.description, tool.args_model, run, untrusted=True))
+    return registry
+
+
+@pytest.mark.parametrize("name", NOTES_CALLS)
+@pytest.mark.parametrize(("seconds", "status"), [(0.0, "error"), (0.5, "timed_out")])
+def test_a_failed_notes_tool_gives_the_fixed_message_never_the_draft(name: str, seconds: float, status: str) -> None:
+    model = FakeModel(tool_call(name, **NOTES_CALLS[name]), text("Your knee is fine."))
+    result = run_agent("How is my knee?", broken_notes_registry(seconds), chat=model, tool_timeout=0.05)
+    assert result.steps[0].status == status
+    assert result.answer == NOTES_UNSEARCHED and result.stop_reason == "answered"
+
+
+def test_a_failed_search_and_a_sum_that_works_still_give_the_fixed_message() -> None:
+    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("calculator", a=1, op="+", b=1),
+                      text("Your knee is 2 times better."))
+    assert run_agent("How is my knee?", broken_notes_registry(), chat=model).answer == NOTES_UNSEARCHED
+
+
+def test_one_notes_tool_that_works_keeps_the_answer() -> None:
+    model = FakeModel(tool_call("askNotes", question="How is my knee?"), tool_call("searchNotes", query="knee"),
+                      text("One note mentions a pinch on a run."))
+    result = run_agent("How is my knee?", broken_notes_registry(working="searchNotes"), chat=model)
+    assert result.answer == "One note mentions a pinch on a run."
+
+
+def test_a_failed_search_is_not_answered_from_memory() -> None:
+    model = FakeModel(tool_call("searchNotes", query="knee"), text("That was on March 9."))
+    result = run_agent("When was that?", broken_notes_registry(), chat=model, history=FOLLOW_UP_HISTORY)
+    assert result.answer == NOTES_UNSEARCHED
+
+
+def test_a_failed_query_can_still_be_corrected_by_the_repair() -> None:
+    queries: list[str] = []
+
+    def query(args: Any) -> str:
+        queries.append(args.sql)
+        if len(queries) == 1:
+            raise ValueError("no such column")
+        return "count\n7"
+
+    registry = ToolRegistry("test-user")
+    tool = TOOLS.get("askDatabase")
+    registry.register(Tool(tool.name, tool.description, tool.args_model, query, untrusted=True))
+    model = FakeModel(tool_call("askDatabase", sql="SELECT nope FROM journal"), text("You have 5 knee notes."),
+                      tool_call("askDatabase", sql="SELECT count(*) FROM journal"), text("You have 7 knee notes."))
+    assert run_agent("How many knee notes do I have?", registry, chat=model).answer == "You have 7 knee notes."
+
+
+def test_a_draft_that_keeps_failing_after_a_failed_search_gets_the_fixed_message() -> None:
+    model = FakeModel(tool_call("searchNotes", query="knee"), *[text("You have 5 knee notes.")] * 3)
+    result = run_agent("How many knee notes do I have?", broken_notes_registry(), chat=model)
+    assert result.answer == NOTES_UNSEARCHED and result.stop_reason == "answered"
+
+
+def test_a_question_that_needs_no_notes_still_gets_its_answer() -> None:
+    model = FakeModel(tool_call("calculator", a=1, op="+", b=1), text("It is 2."))
+    assert run_agent("What is 1 + 1?", broken_notes_registry(), chat=model).answer == "It is 2."
+
+
+def test_the_draft_of_a_failed_search_is_cleared_from_the_page() -> None:
+    events: list[dict[str, Any]] = []
+    replies = iter([tool_call("searchNotes", query="knee"), text("Your knee is fine.")])
+
+    def stream(messages: Any, tools: Any, on_text: Any, **options: Any) -> Message:
+        reply = next(replies)
+        on_text(reply.content or "")
+        return reply
+
+    run_agent("How is my knee?", broken_notes_registry(), stream=stream, on_event=events.append)
+    assert [e["type"] for e in events if e["type"] in ("text", "reset")][-1] == "reset"
+
+
+def test_a_clarifying_question_after_a_failed_search_gives_the_fixed_message() -> None:
+    registry = broken_notes_registry()
+    registry.register(TOOLS.get("askUser"))
+    claim = "I found nothing about your wrist in your notes. Do you want to add one?"
+    model = FakeModel(tool_call("searchNotes", query="wrist"), tool_call("askUser", question=claim))
+    result = run_agent("Did I ever hurt my wrist?", registry, chat=model)
+    assert result.answer == NOTES_UNSEARCHED and result.stop_reason == "answered" and result.paused is None
+
+
+def test_a_search_that_failed_before_code_asked_what_to_save_is_not_forgotten() -> None:
+    registry = broken_notes_registry()
+    registry.register(TOOLS.get("addNote"))
+    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("addNote", text="Swam twenty laps, shoulder ached"),
+                      text("It was fine."))
+    first = run_agent("Save a note.", registry, chat=model)
+    assert first.paused is not None and first.paused.by_code and first.paused.notes_failed and not first.paused.notes_ran
+    result = run_agent("Was it bad?", registry, chat=model, resume=first.paused)
+    assert result.answer == NOTES_UNSEARCHED and len(result.steps) == 0
+
+
+def test_a_search_that_worked_before_a_clarifying_question_still_counts() -> None:
+    registry = broken_notes_registry(working="searchNotes")
+    registry.register(TOOLS.get("askUser"))
+    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("askUser", question="Which one?"),
+                      tool_call("askDatabase", sql="SELECT count(*) FROM journal"), text("It was a pinch."))
+    first = run_agent("Was it bad?", registry, chat=model)
+    assert first.paused is not None and first.paused.notes_ran
+    result = run_agent("The left one", registry, chat=model, resume=first.paused)
+    assert result.answer == "It was a pinch."
+
+
+def test_asking_the_same_question_again_does_not_make_its_words_proof() -> None:
+    history = [{"role": "user", "content": "Is my knee fine?"}, {"role": "assistant", "content": NOTES_UNSEARCHED}]
+    model = FakeModel(tool_call("searchNotes", query="knee"), text("Yes, your knee is fine."))
+    result = run_agent("Is my knee fine?", broken_notes_registry(), chat=model, history=history)
+    assert result.answer == NOTES_UNSEARCHED
+
+
+ANKLE_QUERY = {"sql": "SELECT avg(severity) FROM journal WHERE body_part ILIKE '%ankle%'"}
+ANKLE_HISTORY = [{"role": "user", "content": "Tell me about my ankle"}, {"role": "assistant", "content": "It was sore."}]
+
+
+def test_after_a_query_our_code_refused_the_agent_can_still_ask_which_injury() -> None:
+    registry = broken_notes_registry()
+    registry.register(TOOLS.get("askUser"))
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), tool_call("askUser", question="Which injury do you mean?"))
+    result = run_agent("How bad was it on average?", registry, chat=model, history=ANKLE_HISTORY)
+    assert result.answer == "Which injury do you mean?" and result.stop_reason == "needs_clarification"
+
+
+def test_a_refused_query_and_a_search_that_crashed_still_block_the_question() -> None:
+    registry = broken_notes_registry()
+    registry.register(TOOLS.get("askUser"))
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), tool_call("searchNotes", query="ankle"),
+                      tool_call("askUser", question="Which injury do you mean?"))
+    result = run_agent("How bad was it on average?", registry, chat=model, history=ANKLE_HISTORY)
+    assert result.answer == NOTES_UNSEARCHED
+
+
+def test_a_plain_answer_after_a_refused_query_becomes_our_question_and_the_reply_is_searched() -> None:
+    registry = ToolRegistry("test-user")
+    tool = TOOLS.get("askDatabase")
+    registry.register(Tool(tool.name, tool.description, tool.args_model, lambda args: "avg\n4", untrusted=True))
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), text("It was mild."),
+                      tool_call("askDatabase", **ANKLE_QUERY), text("The average was 4."))
+    first = run_agent("How bad was it on average?", registry, chat=model, history=ANKLE_HISTORY)
+    assert first.answer == WHICH_INJURY and first.stop_reason == "needs_clarification" and first.paused is not None
+    assert not any("mild" in str(m.get("content")) for m in first.messages)  # the guess is gone for the next turn too
+    second = run_agent("my ankle", registry, chat=model, resume=first.paused)
+    assert second.answer == "The average was 4."
+
+
+def test_a_guess_after_our_question_is_still_blocked() -> None:
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), text("It was mild."), text("It was mild."))
+    first = run_agent("How bad was it on average?", broken_notes_registry(), chat=model, history=ANKLE_HISTORY)
+    assert first.paused is not None and first.paused.notes_refused and not first.paused.notes_failed
+    assert run_agent("the ankle one", broken_notes_registry(), chat=model, resume=first.paused).answer == NOTES_UNSEARCHED
+
+
+def test_a_question_that_names_the_injury_is_not_asked_which_one() -> None:
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), text("It was mild."))
+    result = run_agent("How bad was the knee on average?", broken_notes_registry(), chat=model, history=ANKLE_HISTORY)
+    assert result.answer == NOTES_UNSEARCHED
+
+
+def test_the_search_failed_message_does_not_come_back_once_search_works() -> None:
+    question = "Did I hurt my wrist?"
+    first = run_agent(question, broken_notes_registry(), chat=FakeModel(tool_call("askNotes", question=question), text("No.")))
+    assert first.answer == NOTES_UNSEARCHED
+    memory = Memory()
+    memory.add(question, for_memory(first.answer, first.stop_reason))
+    model = FakeModel(tool_call("askNotes", question=question), text(NOTES_UNSEARCHED))
+    second = run_agent(question, refusing_notes_registry([]), chat=model, history=memory.context())
+    assert second.answer == "I could not find that in your notes."
