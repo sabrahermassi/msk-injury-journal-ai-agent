@@ -27,7 +27,8 @@ B = 0.75  # how much long chunks are penalised (the usual default)
 CHUNK_TERMS = """
 WITH eligible AS (
     SELECT c.id, c.note_id, NULL::bigint AS document_id, c.position, c.start_offset, c.end_offset, c.text,
-           n.body_part, n.severity, n.note_date, NULL::int AS page, NULL::text AS section_title, NULL::text AS title
+           n.body_part, n.severity, n.note_date, NULL::int AS page, NULL::text AS section_title, NULL::text AS title,
+           NULL::text AS doctor
     FROM chunks c
     JOIN notes n ON n.id = c.note_id
     WHERE n.user_id = %(user_id)s
@@ -38,7 +39,7 @@ WITH eligible AS (
       AND (%(date_to)s::date IS NULL OR n.note_date <= %(date_to)s)
     UNION ALL
     SELECT c.id, NULL::bigint, c.document_id, c.position, NULL::int, NULL::int, c.text,
-           d.body_part, NULL::int, d.doc_date, c.page, c.section_title, d.original_name
+           d.body_part, NULL::int, d.doc_date, c.page, c.section_title, d.original_name, d.doctor
     FROM chunks c
     JOIN documents d ON d.id = c.document_id
     WHERE %(documents)s
@@ -53,7 +54,7 @@ WITH eligible AS (
       AND (%(doc_date_to)s::date IS NULL OR d.doc_date <= %(doc_date_to)s)
 )
 SELECT e.id, e.note_id, e.document_id, e.position, e.start_offset, e.end_offset, e.text,
-       e.body_part, e.severity, e.note_date, e.page, e.section_title, e.title,
+       e.body_part, e.severity, e.note_date, e.page, e.section_title, e.title, e.doctor,
        t.lexeme, cardinality(t.positions)
 FROM eligible e
 CROSS JOIN LATERAL unnest(to_tsvector('english', concat_ws(' ', e.section_title, e.text))) AS t
@@ -79,6 +80,7 @@ class Doc:
     page: int | None = None
     section_title: str | None = None
     title: str | None = None
+    doctor: str | None = None
     terms: dict[str, int] = field(default_factory=dict)
 
     @property
@@ -130,14 +132,15 @@ class BM25Retriever:
                 doc = docs[row[0]] = Doc(
                     chunk_id=row[0], note_id=row[1], document_id=row[2], position=row[3], start=row[4], end=row[5], text=row[6],
                     body_part=row[7], severity=row[8], note_date=row[9], page=row[10], section_title=row[11], title=row[12],
+                    doctor=row[13],
                 )
-            doc.terms[row[13]] = row[14]
+            doc.terms[row[14]] = row[15]
         ranked = sorted(zip(bm25_scores(question_terms, list(docs.values())), docs.values()), key=lambda p: -p[0])
         return [
             RetrievedChunk(
                 chunk_id=d.chunk_id, note_id=d.note_id, document_id=d.document_id, position=d.position, start=d.start, end=d.end,
                 text=d.text, score=score, body_part=d.body_part, severity=d.severity, note_date=d.note_date,
-                page=d.page, section_title=d.section_title, title=d.title,
+                page=d.page, section_title=d.section_title, title=d.title, doctor=d.doctor,
             )
             for score, d in ranked[:top_k]
             if score > 0  # no shared word: not a keyword match at all

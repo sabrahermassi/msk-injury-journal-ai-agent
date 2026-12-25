@@ -692,6 +692,47 @@ def test_the_validator_passes_good_answers(answer: str, grounding: str) -> None:
     assert check_answer(answer, grounding) == []
 
 
+@pytest.mark.parametrize(("answer", "problem"), [
+    ("It was your left knee.", "left knee"),
+    ("Dr. Smith said to rest.", "Dr. Smith"),
+    ("It started on 2025-03-06.", "2025-03-06"),
+])
+def test_a_side_doctor_or_date_only_the_question_names_is_not_proven(answer: str, problem: str) -> None:
+    from app.agent.agent import check_answer
+
+    said = "Did Dr. Smith see my left knee on 2025-03-06?"
+    result = "note 12, date 2025-03-05: Dr. Lambert looked at the right knee"
+    problems = check_answer(answer, f"{said}\n{result}", user_text=said, sources=result, proof=result)
+    assert len(problems) == 1 and problem in problems[0]
+
+
+@pytest.mark.parametrize("answer", [
+    "Dr. Lambert looked at your right knee on March 5, 2025.",
+    "I couldn't find any notes about your left knee or Dr. Smith.",  # says nothing about them
+    "Do you mean your left knee?",
+    "That's right.",
+])
+def test_a_proven_side_doctor_and_date_pass(answer: str) -> None:
+    from app.agent.agent import check_answer
+
+    said = "Did Dr. Smith see my left knee?"
+    result = "note 12, date 2025-03-05: Dr. Lambert looked at the right knee"
+    assert check_answer(answer, f"{said}\n{result} 5", user_text=said, sources=result, proof=result) == []
+
+
+def test_a_calculator_number_is_still_accepted() -> None:
+    model = FakeModel(tool_call("calculator", a=7, op="-", b=5), text("It is 2 points above."))
+    result = run_agent("How many points above 5 is a pain of 7?", TOOLS, chat=model)
+    assert result.stop_reason == "answered" and result.answer == "It is 2 points above."
+
+
+def test_a_wrong_side_is_sent_back_and_then_fixed() -> None:
+    history = [{"role": "user", "content": "I hurt my right knee."}, {"role": "assistant", "content": "Noted."}]
+    model = FakeModel(text("You told me it was the left knee."), text("You told me it was the right knee."))
+    result = run_agent("Which side did I tell you?", TOOLS, chat=model, history=history)
+    assert result.answer == "You told me it was the right knee."
+
+
 def test_numbers_from_memory_count_as_grounded() -> None:
     history = [{"role": "user", "content": "I run 3 times a week."}, {"role": "assistant", "content": "Noted."}]
     result = run_agent("How often do I run?", TOOLS, chat=FakeModel(text("You run 3 times a week.")), history=history)
