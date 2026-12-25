@@ -33,6 +33,7 @@ export default function Gate() {
     () =>
       onOtherTab((account) =>
         setState((now) => {
+          if (now.at === "checking") return { at: "checking" }; // the answer on its way may be older than this news: ask again
           if (now.at !== "app") return now;
           if (account === null) return { at: "login", notice: "You were logged out. Log in again." };
           return account.email === now.me.email ? now : { at: "checking" };
@@ -41,9 +42,8 @@ export default function Gate() {
     [],
   );
 
-  const checking = state.at === "checking";
   useEffect(() => {
-    if (!checking) return;
+    if (state.at !== "checking") return;
     let current = true;
     const show = (next: State) => current && setState(next);
     fetchMe().then(
@@ -58,7 +58,7 @@ export default function Gate() {
     return () => {
       current = false;
     };
-  }, [checking]);
+  }, [state]);
 
   // The used code leaves the address bar.
   function leaveLink(next: State) {

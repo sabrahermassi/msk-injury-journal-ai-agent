@@ -263,3 +263,40 @@ test("another tab leaves the old account even when the check after the invite fa
   await expect(first.locator(".app")).toHaveCount(0);
   await expect(first.getByText(EMAIL)).toHaveCount(0);
 });
+
+test("a tab still loading asks again when another account logs in meanwhile", async ({ context }) => {
+  const account = { email: EMAIL };
+  let holding = false;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let waiting = 0;
+  await context.route("**/api/**", (route) => route.abort());
+  const first = await context.newPage();
+  const second = await context.newPage();
+  for (const tab of [first, second]) await answerToday(tab);
+  for (const tab of [first, second]) await tab.unroute("**/api/auth/me");
+  await context.route("**/api/auth/**", async (route) => {
+    if (!route.request().url().endsWith("/me")) {
+      account.email = route.request().postDataJSON().email;
+      return route.fulfill({ status: 204 });
+    }
+    const email = account.email; // an answer tells who was logged in when it was asked
+    if (holding && route.request().frame().page() === first) {
+      waiting += 1;
+      await held;
+    }
+    return route.fulfill({ json: { email } });
+  });
+  await second.goto("/invite#the-code");
+  holding = true;
+  await first.goto("/");
+  await expect.poll(() => waiting).toBeGreaterThan(0);
+  holding = false;
+  await second.getByLabel("Email").fill("other@example.com");
+  await second.getByLabel("Choose a password").fill(PASSWORD);
+  await second.getByRole("button", { name: "Create account" }).click();
+  await expect(second.getByText("other@example.com")).toBeVisible();
+  release();
+  await expect(first.getByText("other@example.com")).toBeVisible();
+  await expect(first.getByText(EMAIL)).toHaveCount(0);
+});
