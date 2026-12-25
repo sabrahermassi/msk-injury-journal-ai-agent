@@ -473,6 +473,7 @@ What can go wrong, what guards against it, and what exists today.
 | --- | --- | --- | --- |
 | Ollama down | Save a note | **C:** reject the save. A note without chunks would be saved but not searchable (breaks read-your-writes), so note and chunks go in one transaction. | Built (transaction) |
 | Ollama down | Ask | **A, degraded:** return BM25 keyword matches ("I can't answer right now, these notes match"). BM25 needs no model. | Not built. Today Python ends the stream with an `error` event that says the model is not responding, and the page shows it (the stream's status is already 200). |
+| A notes tool crashes or times out | Ask | **C:** with no notes tool that succeeded, a fixed message says the notes could not be searched; the model's own answer is never shown, also not one from the chat's memory | Built |
 | Ollama down | Browse, report | **A:** filters and the doctor summary are plain SQL and keep working; text search needs the embedding model, so it is off unless the BM25 fallback is built | Built |
 | Ollama down | Emergency check | The phrase lists always work. The guard model is optional: if it is off, slow (5 s timeout) or broken, the lists decide alone. | Built |
 | MiniLM fails to load | Ask | **A, degraded:** fused BM25 + vector without the rerank, logged | Not built |
