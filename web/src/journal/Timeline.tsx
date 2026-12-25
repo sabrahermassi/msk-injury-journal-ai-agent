@@ -14,7 +14,7 @@ const TOP = 12;
 const BOTTOM = 28; // room for the date labels
 const DAY = 24 * 60 * 60 * 1000;
 
-export default function Timeline() {
+export default function Timeline({ edits }: { edits: number }) {
   const [points, setPoints] = useState<TimelinePoint[] | null>(null);
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState(""); // "" = the body part with the most notes
@@ -35,7 +35,7 @@ export default function Timeline() {
     return () => {
       current = false;
     };
-  }, [attempt]);
+  }, [edits, attempt]);
 
   function retry() {
     setError("");

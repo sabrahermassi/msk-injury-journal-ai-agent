@@ -83,6 +83,7 @@ export default function JournalPage({
       .then((answer) => {
         if (thisRequest !== latest.current) return;
         setFound(answer);
+        setNotesError("");
         if (!keepRows) setSearches((n) => n + 1);
       })
       .catch((failure: unknown) => {
@@ -209,7 +210,10 @@ export default function JournalPage({
     if (dateRange === "own") {
       if (dateFrom) filters.date_from = dateFrom;
       if (dateTo) filters.date_to = dateTo;
-    } else if (dateRange) filters.date_from = daysAgo(Number(dateRange));
+    } else if (dateRange) {
+      filters.date_from = daysAgo(Number(dateRange));
+      filters.date_to = daysAgo(0); // a note can be dated ahead
+    }
     const text = query.trim();
     if (!text && Object.keys(filters).length === 0) {
       // nothing to search by: back to the latest notes

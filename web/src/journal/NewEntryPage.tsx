@@ -101,7 +101,6 @@ export default function NewEntryPage({
         {shown !== null && shown.length === 0 && <p className="empty">No notes yet. Write your first one above.</p>}
         {shown !== null && shown.length > 0 && (
           <NoteList
-            key={version}
             notes={shown}
             step={5}
             onDeleted={handleDeleted}

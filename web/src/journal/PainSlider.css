@@ -16,9 +16,13 @@
 }
 
 .pain-filter b {
-  color: var(--fill);
+  color: var(--muted); /* no level chosen: --fill is a border colour, too pale to read */
   font-weight: 600;
   white-space: nowrap;
+}
+
+.pain-filter[data-band] b {
+  color: var(--fill);
 }
 
 .pain-track {

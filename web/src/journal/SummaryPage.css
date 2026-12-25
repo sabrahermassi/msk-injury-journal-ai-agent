@@ -270,10 +270,9 @@ button.sum-remove {
     margin-top: 4px;
   }
 
-  /* A wide enough target that does not make the line taller. */
+  /* Wide to tap, but only as high as its line: a taller target would cover the next line's. */
   button.sum-remove {
     min-width: var(--height-tap);
-    margin: -10px 0 -10px 8px;
   }
 
   /* Print stays beside the title; on a very narrow phone the title wraps and does not run under it. */
