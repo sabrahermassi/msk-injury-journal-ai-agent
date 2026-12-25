@@ -13,6 +13,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -410,6 +411,31 @@ def test_another_user_has_their_own_copy_and_cannot_see_fix_or_open_this_one(mod
     assert fix_document_fields(mine.document.id, values, other_user) is None
     assert document_file(mine.document.id, other_user) is None
     assert document_file(mine.document.id, user) == ingest.final_path(file_hash(pdf()))
+
+
+@needs_db
+def test_each_pdf_action_writes_one_audit_row_without_its_text(models: Models, user: str) -> None:
+    saved = ingest_document(pdf(), "MARKED-knee.pdf", MODEL, user).document.id
+    ingest_document(pdf(), "MARKED-knee.pdf", MODEL, user)  # already there: nothing was saved
+    assert document_file(saved, user) is not None
+    values = DocumentFieldValues(**{**FIX_BODY, "doc_date": None, "doctor": "Dr MARKED"})
+    assert fix_document_fields(saved, values, user) is not None
+    assert delete_document(saved, user)
+    found = rows("SELECT action, thing_id, audit_log::text FROM audit_log WHERE user_id = %s ORDER BY id", user)
+    assert [row[:2] for row in found] == [(action, str(saved)) for action in ("pdf_saved", "pdf_opened", "fields_corrected", "pdf_deleted")]
+    assert "MARKED" not in str(found)
+
+
+@needs_db
+def test_a_pdf_is_not_opened_when_its_audit_row_cannot_be_saved(models: Models, user: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    saved = ingest_document(pdf(), "knee.pdf", MODEL, user).document.id
+
+    def broken(*args: object, **kwargs: object) -> None:
+        raise psycopg.OperationalError("connection failed")
+
+    monkeypatch.setattr("app.core.audit.record", broken)
+    with pytest.raises(psycopg.OperationalError):
+        document_file(saved, user)
 
 
 @needs_db

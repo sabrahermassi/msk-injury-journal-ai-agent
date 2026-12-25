@@ -102,7 +102,7 @@ def two(folder: Path) -> Iterator[tuple[str, str, str]]:
     yield a, session, b
     for user in (a, b):
         with connect(with_vectors=False) as conn:
-            for table in accounts.tables_with_a_user(conn):
+            for table in set(accounts.tables_with_a_user(conn)) - {accounts.AUDIT_TABLE}:
                 conn.execute(sql.SQL("DELETE FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (user,))
             conn.execute("DELETE FROM users WHERE id = %s", (user,))
 

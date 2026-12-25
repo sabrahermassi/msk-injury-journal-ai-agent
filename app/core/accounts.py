@@ -21,6 +21,7 @@ from cryptography.exceptions import InvalidKey
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from psycopg import sql
 
+from app.core import audit
 from app.core.allowed_callers import DEFAULT_ORIGINS, from_setting
 from app.core.db import DATABASE_DOWN, connect, is_database_down
 
@@ -113,12 +114,15 @@ def log_in(email: str, password: str) -> str | None:
         row = conn.execute("SELECT id, password_hash FROM users WHERE email = %s", (cleaned,)).fetchone()
     stored = row[1] if row and row[1] else NO_ACCOUNT_HASH
     if not password_matches(password, stored) or row is None:
+        with connect(with_vectors=False) as conn:  # never the email: an unknown one is recorded with no user
+            audit.record(conn, "login_failed", str(row[0]) if row else None, result="refused")
         return None
     with connect(with_vectors=False) as conn:
         # Locked, so a password reset in between can't leave behind a session made with the old password.
         now = conn.execute("SELECT password_hash FROM users WHERE id = %s FOR UPDATE", (row[0],)).fetchone()
         if now is None or now[0] != stored:
             return None
+        audit.record(conn, "login", str(row[0]))
         return start_session(conn, row[0])
 
 
@@ -136,14 +140,17 @@ def signed_in(session_id: str) -> User | None:
 
 def log_out(session_id: str) -> None:
     with connect(with_vectors=False) as conn:
-        conn.execute("DELETE FROM sessions WHERE id_hash = %s", (digest(session_id),))
+        row = conn.execute("DELETE FROM sessions WHERE id_hash = %s RETURNING user_id", (digest(session_id),)).fetchone()
+        if row is not None:
+            audit.record(conn, "logout", str(row[0]))
 
 
-def end_sessions(user_id: str) -> None:
+def end_sessions(user_id: str, action: audit.Action = "logout") -> None:
     with connect(with_vectors=False) as conn:
         # Waits for a log in that is under way, so its new session is ended too.
         conn.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE", (user_id,))
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+        audit.record(conn, action, user_id, result="all")
 
 
 def make_link(kind: str, user_id: str | None, hours: int) -> str:
@@ -155,6 +162,7 @@ def make_link(kind: str, user_id: str | None, hours: int) -> str:
             " VALUES (%s, %s, %s, now() + make_interval(hours => %s))",
             (digest(code), kind, user_id, hours),
         )
+        audit.record(conn, "owner_invite" if kind == "invite" else "owner_reset", user_id)
     return code
 
 
@@ -189,6 +197,7 @@ def accept_invite(code: str, email: str, password: str) -> str:
             conn.execute("INSERT INTO users (id, email, password_hash) VALUES (%s, %s, %s)", (user_id, email, password_hash))
         except psycopg.errors.UniqueViolation as error:
             raise EmailInUse from error
+        audit.record(conn, "invite_used", user_id)
         return start_session(conn, user_id)
 
 
@@ -205,6 +214,7 @@ def reset_password(code: str, password: str) -> None:
         conn.execute("UPDATE login_links SET used_at = now() WHERE user_id = %s AND used_at IS NULL", (user_id,))
         conn.execute("UPDATE users SET password_hash = %s WHERE id = %s", (password_hash, user_id))
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+        audit.record(conn, "password_reset", user_id)
 
 
 def user_id_of(email: str) -> str | None:
@@ -230,6 +240,7 @@ def terminal_user(email: str | None, setting: str) -> str:
 
 # How someone logs in, not what they saved: moving a session would log the old user's browser in as the new one.
 LOGIN_TABLES = ("sessions", "login_links")
+AUDIT_TABLE = "audit_log"  # append-only: no delete or move touches its rows, but delete_audit_of()
 
 
 def tables_with_a_user(conn: psycopg.Connection) -> list[str]:
@@ -246,13 +257,14 @@ def move_data(old_user: str, new_user: str) -> dict[str, int]:
     moved: dict[str, int] = {}
     with connect(with_vectors=False) as conn:
         for table in tables_with_a_user(conn):
-            if table in LOGIN_TABLES:
+            if table in (*LOGIN_TABLES, AUDIT_TABLE):
                 continue
             query = sql.SQL("UPDATE {} SET user_id = %s WHERE user_id = %s").format(sql.Identifier(table))
             try:
                 moved[table] = conn.execute(query, (new_user, old_user)).rowcount
             except psycopg.errors.UniqueViolation:
                 raise NotMoved(f"Nothing was moved: both users have the same row in {table}.") from None  # its text holds the row
+        audit.record(conn, "owner_move_data", new_user)
     return moved
 
 
@@ -288,7 +300,7 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(str(error)) from None
         print("Rows moved:", *(f"  {table}: {count}" for table, count in moved.items()), sep="\n")
     else:
-        end_sessions(user_id)
+        end_sessions(user_id, "owner_end_sessions")
         print("Every session of this account has ended.")
 
 

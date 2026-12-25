@@ -8,7 +8,7 @@ from psycopg import sql
 
 from app.ask_notes import ingest_document
 from app.ask_notes.ingest_document import FileNotDeleted, final_path, lock_file
-from app.core import accounts
+from app.core import accounts, audit
 from app.core.db import connect
 
 logger = logging.getLogger(__name__)
@@ -36,10 +36,12 @@ def delete_account(user_id: str, password: str) -> None:
             if now is None or now[0] != stored:
                 raise WrongPassword
             rows = conn.execute("DELETE FROM documents WHERE user_id = %s RETURNING file_hash", (user_id,)).fetchall()
-            for table in accounts.tables_with_a_user(conn):
+            for table in set(accounts.tables_with_a_user(conn)) - {accounts.AUDIT_TABLE}:
                 conn.execute(sql.SQL("DELETE FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (user_id,))
             conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
+            conn.execute("SELECT delete_audit_of(%s)", (user_id,))  # it refuses while the users row exists
             conn.execute("INSERT INTO deleted_users (id) VALUES (%s)", (user_id,))  # refuses a save still running
+            audit.record(conn, "account_deleted", None, user_id)
             for sha in sorted({str(found[0]) for found in rows}):  # one order, so two deletes can't wait for each other
                 lock_file(conn, sha)
                 # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.

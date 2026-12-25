@@ -103,7 +103,7 @@ class FakeProposals:
             if (found[0], found[2]) == (user_id, key):
                 self.cards[found] = replace(card, running=False)
 
-    def remove(self, user_id: str, conversation_id: str, key: str) -> Card | None:
+    def remove(self, user_id: str, conversation_id: str, key: str, confirmed: str | None = None) -> Card | None:
         return self.cards.pop((user_id, conversation_id, key), None)
 
     def forget_questions(self, user_id: str) -> None:
