@@ -23,6 +23,7 @@ from app.agent.agent import (
     WHICH_INJURY,
     PendingWrite,
     code_reply,
+    drops_a_body_part,
     confirm_card,
     confirmation_text,
     ready_to_show,
@@ -33,7 +34,7 @@ from app.agent.agent import (
     without_ids,
 )
 from app.agent.memory import NOTES_UNSEARCHED, Memory, for_memory
-from app.agent.tools import Tool, ToolRegistry, default_registry, report_found, reporting_reads
+from app.agent.tools import AskNotesArgs, Tool, ToolRegistry, default_registry, report_found, reporting_reads
 from app.ask_notes.input_check import CRISIS, OUT_OF_SCOPE
 from app.ask_notes.retrieve import RetrievedChunk
 from app.core import llm, query_log
@@ -1758,6 +1759,24 @@ def test_a_refused_query_and_a_search_that_crashed_still_block_the_question() ->
     assert result.answer == NOTES_UNSEARCHED
 
 
+def test_a_refused_query_on_a_question_that_counts_nothing_searches_the_notes_by_code() -> None:
+    ran: list[str] = []
+    registry = ask_notes_registry(ran)
+    registry.register(TOOLS.get("askDatabase"))
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), *[text("In December.")] * 4)
+    result = run_agent("When did I get back from the ski trip?", registry, chat=model, history=ANKLE_HISTORY)
+    assert ran == ["When did I get back from the ski trip?"] and result.answer != NOTES_UNSEARCHED
+
+
+def test_a_follow_up_after_a_refused_query_asks_which_injury_instead_of_searching_it_alone() -> None:
+    ran: list[str] = []
+    registry = ask_notes_registry(ran)
+    registry.register(TOOLS.get("askDatabase"))
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), *[text("In December.")] * 4)
+    result = run_agent("When did it start?", registry, chat=model, history=ANKLE_HISTORY)
+    assert ran == [] and result.answer == WHICH_INJURY
+
+
 def test_a_plain_answer_after_a_refused_query_becomes_our_question_and_the_reply_is_searched() -> None:
     registry = ToolRegistry("test-user")
     tool = TOOLS.get("askDatabase")
@@ -1874,3 +1893,47 @@ def test_a_date_format_is_not_an_unasked_filter() -> None:
 
     sql = "SELECT to_char(note_date, 'FMMonth YYYY') AS month FROM journal WHERE body_part ILIKE '%ankle%'"
     assert unasked_filters(sql, "which month was my worst") == ["ankle"]
+
+
+def test_asknotes_keeps_the_body_part_the_user_named() -> None:
+    asked: list[str] = []
+
+    def ask_notes(args: AskNotesArgs) -> str:
+        asked.append(args.question)
+        return "Answer: your knee."
+
+    registry = ToolRegistry("tester")
+    registry.register(Tool("askNotes", "ask", AskNotesArgs, ask_notes))
+    run_agent("This knee pain is killing me", registry,
+              chat=FakeModel(tool_call("askNotes", question="How bad was it?"), text("Your knee.")))
+    assert asked == ["This knee pain is killing me"]
+
+
+@pytest.mark.parametrize(("said", "rewritten", "lost"), [
+    ("This knee pain is killing me", "How bad was it?", True),
+    ("What did my physio say about my knees?", "What did the physio say about my knee?", False),
+    ("And what helped it?", "What helped my ankle?", False),
+])
+def test_a_rewording_that_drops_a_body_part(said: str, rewritten: str, lost: bool) -> None:
+    assert drops_a_body_part(said, rewritten) is lost
+
+
+def test_a_count_made_up_in_a_long_chat_is_asked_again_without_the_chat() -> None:
+    history = [{"role": "user", "content": "How many knee notes do I have?"}, {"role": "assistant", "content": "10 notes."}]
+    model = FakeModel(text("SELECT avg(severity) FROM journal: 3"), text("SELECT avg(severity) FROM journal: 3"),
+                      text("SELECT avg(severity) FROM journal: 3"))
+    result = run_agent("What was my average pain level?", ToolRegistry("tester"), chat=model, history=history)
+    assert result.stop_reason == "failed_check"
+    assert [m["role"] for m in result.messages[:2]] == ["system", "user"]
+    assert result.messages[1]["content"] == "What was my average pain level?"
+
+
+def test_a_count_after_a_clarifying_reply_keeps_its_messages() -> None:
+    registry = ToolRegistry("tester")
+    registry.register(TOOLS.get("askUser"))
+    paused = run_agent("How many notes are there?", registry, chat=FakeModel(tool_call("askUser", question="Which one?"))).paused
+    assert paused is not None
+    history = [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello."}]
+    result = run_agent("the knee", registry, chat=FakeModel(*[text("There are 3.")] * 4), history=history, resume=paused)
+    assert [m["role"] for m in result.messages[:2]] == ["system", "user"]
+    assert result.messages[1]["content"] == "How many notes are there?"

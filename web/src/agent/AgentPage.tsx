@@ -123,6 +123,11 @@ function counted(keys: string[]): string {
 
 const citedKeys = (turn: Turn) => [...new Set((turn.done?.citations ?? []).map(citedKey))];
 
+// Under a medical warning, "I could not find that in your notes." reads as an answer to the warning
+function onlyTheWarning(turn: Turn): boolean {
+  return turn.done?.emergency?.level === "medical" && turn.done.answer === NOT_FOUND;
+}
+
 // Only for an answer that also passed the agent's checks.
 function resultLine(turn: Turn): string | null {
   const check = turn.steps.findLast((step) => step.type === "check");
@@ -807,7 +812,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
                     {turn.done && !crisis && (
                       <div className="answer">
                         {/* A proposed write shows the card instead: the same words, written by our code. */}
-                        {!turn.done.pending && <p>{turn.done.answer}</p>}
+                        {!turn.done.pending && !onlyTheWarning(turn) && <p>{turn.done.answer}</p>}
                         {resultLine(turn) && (
                           <p className="result-line">
                             <span className="badge">✓ Passed the checks</span> {resultLine(turn)}
@@ -829,7 +834,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
                             )}
                           </p>
                         )}
-                        {turn.done.answer === NOT_FOUND && (
+                        {turn.done.answer === NOT_FOUND && !onlyTheWarning(turn) && (
                           <button type="button" className="secondary" onClick={() => onSearch(turn.question)}>
                             Search your journal for this
                           </button>

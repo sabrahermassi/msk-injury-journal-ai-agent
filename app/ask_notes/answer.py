@@ -150,6 +150,19 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
+# The model starts a quote with a note's date line, sometimes another note's ("May 21" over May 29's words)
+DATE_LINE = re.compile(r"\s*(?:[A-Z][a-z]+ \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})[ \t]*\n")
+
+
+def without_date_line(quote: Quote, chunks: list[RetrievedChunk]) -> Quote:
+    """The quote without its leading date line, only when the whole of it is in no passage."""
+    found = DATE_LINE.match(quote.text)
+    if found is None or any(normalize(quote.text) in normalize(chunk.text) for chunk in chunks):
+        return quote
+    rest = quote.text[found.end():].strip()
+    return quote.model_copy(update={"text": rest}) if rest else quote
+
+
 def place_quotes(quotes: list[Quote], chunks: list[RetrievedChunk], fix_wrong_number: bool = False) -> list[Quote]:
     """A quote that points to no passage (a title in place of the number, or a number that is out of range) is moved to the
     one passage that holds its words. With fix_wrong_number, so is a quote whose number points to a passage that does not
@@ -159,6 +172,7 @@ def place_quotes(quotes: list[Quote], chunks: list[RetrievedChunk], fix_wrong_nu
     the check after it is unchanged."""
     placed = []
     for quote in quotes:
+        quote = without_date_line(quote, chunks)
         text = normalize(quote.text)
         pointed = chunks[quote.chunk_id - 1].text if 1 <= quote.chunk_id <= len(chunks) else None
         if text and (pointed is None or (fix_wrong_number and text not in normalize(pointed))):

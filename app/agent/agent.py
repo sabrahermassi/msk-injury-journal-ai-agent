@@ -848,6 +848,11 @@ def unasked_filters(sql: str, said: str) -> list[str]:
     return found
 
 
+def drops_a_body_part(said: str, rewritten: str) -> bool:
+    """True if the model's rewording lost a body part the user named."""
+    return any(part.lower().removesuffix("s") not in rewritten.lower() for part in BODY_PART.findall(said))
+
+
 def run_agent(
     question: str,
     registry: ToolRegistry,
@@ -1095,6 +1100,12 @@ def run_agent(
             emit({"type": "check", "round": repairs + 1, "problems": problems})
             # decided only when the run would end: until then the repairs may get a failed query run again
             if unsearched() and (not problems or repairs >= MAX_REPAIRS):
+                # "When did I get back from the ski trip?" went to a query that was refused: the notes can still answer it
+                if (not COUNTS_OR_RANKS.search(said) and not FOLLOW_UP.search(said)  # "it" alone can't be searched
+                        and not broke() and "askNotes" in registry.names()
+                        and not any(s.tool == "askNotes" for s in result.steps)):
+                    run_notes_by_code()
+                    continue
                 clear_draft()
                 filtered = any(s.refused and s.result != TOO_MANY_CALLS for s in result.steps)
                 if filtered and not broke() and not BODY_PART.search(said) and asked < MAX_CLARIFICATIONS:
@@ -1119,6 +1130,11 @@ def run_agent(
                 result.stop_reason = "failed_check"
                 return result
             repairs += 1
+            if repairs == 1 and resume is None and history and needs_tool and not result.steps and COUNTS_OR_RANKS.search(said):
+                # In a long chat the 3B model counted from memory and made up the query; asked alone it ran the real one
+                del result.messages[1:1 + len(history)]
+                result.messages.pop()  # the made-up draft
+                continue
             result.messages.append({"role": "user", "content": REPAIR.format(problems="\n".join(problems))})
             continue
 
@@ -1128,6 +1144,9 @@ def run_agent(
             if number > MAX_CALLS_PER_REPLY:
                 add_step(ToolStep(name, arguments, TOO_MANY_CALLS, "error", 0.0, refused=True))
                 continue
+            if name == "askNotes" and drops_a_body_part(said, str(arguments.get("question") or "")):
+                # "This knee pain is killing me" was asked as "How bad was it?" and answered about a heel
+                arguments = {**arguments, "question": said}
             if name == "askDatabase" and (unasked := unasked_filters(str(arguments.get("sql") or ""), said)):
                 words = ", ".join(f"'{w}'" for w in unasked)
                 add_step(ToolStep(name, arguments, UNASKED_FILTER.format(words=words), "error", 0.0, refused=True))

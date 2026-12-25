@@ -406,6 +406,15 @@ test("a crisis message takes the whole width", async ({ page }) => {
   expect(await width(".desk .chat")).toBe(await width(".desk"));
 });
 
+test("under a medical warning, a search that found nothing shows only the warning", async ({ page }) => {
+  const answer = "I could not find that in your notes.";
+  await start(page, [done({ answer, emergency: { level: "medical", message: "Made-up warning." } })]);
+  await ask(page);
+  await expect(page.getByRole("alert")).toContainText("Made-up warning.");
+  await expect(page.getByText(answer)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Search your journal for this" })).toHaveCount(0);
+});
+
 test("a file shown during a run does not stay once it ends, after you looked at another question", async ({ page }) => {
   const file = { type: "found", items: [{ kind: "pdf", document_id: 9, page: 3, title: "Knee MRI", date: null }] };
   await start(page, [done({ citations: [cite] })], [file, { type: "hold" }, done()]);

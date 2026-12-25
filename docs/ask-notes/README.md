@@ -77,7 +77,8 @@ flowchart LR
   title, date, page and section, and a PDF citation opens the file at that page (`/api/documents/:id/file#page=N`).
   The small model often writes a file name or a section title where the passage number belongs. Plain code
   (`place_quotes`) moves such a quote, or one whose number points to the wrong passage, to the one passage that holds its words; a quote found in no passage, or in
-  two, is still rejected by the quote check. On 18 fake PDFs this took the right document and page from 9 to 11 of
+  two, is still rejected by the quote check. A date line the model put at the start of a quote is dropped first,
+  when the whole quote is in no passage. On 18 fake PDFs this took the right document and page from 9 to 11 of
   16 answerable questions (details in the [PDF ingestion spec](../redesign/pdf-ingestion-spec.md)). The 40-question PDF
   golden set (`eval/redesign/documents/golden.json`) scores hit@5 94% and refuses all 8 unanswerable questions, but it
   wrongly refuses 3 of 32 answerable ones (12 before the fixes below). 60 newer questions are harder: hit@5 94%, 9 of 48

@@ -26,6 +26,7 @@ from app.agent.agent import (
     ToolStep,
     run_with_timeout,
 )
+from app.agent.router import with_note_dates
 from app.ask_notes.answer import AskResult, Citation
 from app.ask_notes.input_check import CRISIS, MEDICAL, OUT_OF_SCOPE
 from app.agent import chat as chat_module
@@ -1093,3 +1094,16 @@ def test_leaving_the_stream_marks_the_run_as_stopped(monkeypatch: pytest.MonkeyP
 
     asyncio.run(leave_after_the_first_step())
     assert seen == [True]
+
+
+@pytest.mark.parametrize(("question", "answer", "added"), [
+    ("Did my back pain come back?", "It was a 4 out of 10.", " (From your note of December 13, 2022.)"),
+    ("When did I go back to running?", "In January.", " (From your note of December 13, 2022.)"),
+    ("When did it start?", "On December 13, 2022.", ""),
+    ("What helped my back?", "Heat.", ""),
+    ("What hurts when I run?", "The knee.", ""),
+    ("SHOULDER PAIN WHEN", "It was lifting.", " (From your note of December 13, 2022.)"),
+])
+def test_a_when_question_gets_the_quoted_note_date(question: str, answer: str, added: str) -> None:
+    quoted = Citation(note_id=1, chunk_id=1, start=0, end=4, quote="Back", note_date=date(2022, 12, 13))
+    assert with_note_dates(question, answer, [quoted]) == answer + added

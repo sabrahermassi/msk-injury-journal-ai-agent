@@ -443,3 +443,16 @@ def test_a_question_about_one_body_part_never_reads_another_ones_notes() -> None
     asked.clear()
     assert only_about(["shoulder"], [named, right], search, 5) == [named, right] and asked == []
     assert only_about(["shoulder"], [other], lambda part: [], 5) == []
+
+
+def test_a_wrong_date_line_on_a_quote_is_left_off() -> None:
+    chunks = [chunk(1, "May 21, 2022\nWent swimming, badly."), chunk(2, "May 29, 2022\nSwims went better after a video.")]
+    placed = place_quotes([quote(1, "May 21, 2022\nSwims went better after a video.")], chunks, fix_wrong_number=True)
+    assert [(q.chunk_id, q.text) for q in placed] == [(2, "Swims went better after a video.")]
+    assert find_bad_quotes(placed, chunks) == []
+
+
+def test_a_date_line_that_is_right_stays() -> None:
+    chunks = [chunk(1, "May 21, 2022\nWent swimming, badly.")]
+    kept = quote(1, "May 21, 2022\nWent swimming, badly.")
+    assert place_quotes([kept], chunks) == [kept]
