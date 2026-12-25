@@ -1783,3 +1783,20 @@ def test_the_search_failed_message_does_not_come_back_once_search_works() -> Non
     model = FakeModel(tool_call("askNotes", question=question), text(NOTES_UNSEARCHED))
     second = run_agent(question, refusing_notes_registry([]), chat=model, history=memory.context())
     assert second.answer == "I could not find that in your notes."
+
+
+def test_a_query_the_database_refuses_is_not_offered_to_run() -> None:
+    def check(args: Any) -> None:
+        if "ORDER BY" in args.sql:
+            raise ValueError("the query is not valid")
+
+    tool = TOOLS.get("askDatabase")
+    registry = ToolRegistry("test-user")
+    registry.register(Tool(tool.name, tool.description, tool.args_model, tool.run, untrusted=True,
+                           confirm_if=tool.confirm_if, check_first=check))
+    model = FakeModel(tool_call("askDatabase", sql="SELECT max(note_date) FROM journal ORDER BY note_date"),
+                      tool_call("askDatabase", sql="SELECT max(note_date) FROM journal"))
+    result = run_agent("When was my last note?", registry, chat=model)
+    assert result.stop_reason == "needs_confirmation" and result.pending is not None
+    assert result.pending.arguments["sql"] == "SELECT max(note_date) FROM journal"
+    assert result.steps[0].status == "error"

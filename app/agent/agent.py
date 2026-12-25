@@ -64,7 +64,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
 from ollama import Message  # noqa: TID251 - only the type of a message
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.ask_notes.agrees import CURLY, numbers, unsupported
 from app.ask_notes.answer import Citation, content_stems
@@ -1116,6 +1116,19 @@ def run_agent(
                 except Exception as error:  # noqa: BLE001 - bad arguments go back to the model like any tool error
                     add_step(ToolStep(name, arguments, error_result(name, error), "error", 0.0))
                     continue
+                check_first = registry.get(name).check_first
+                if check_first is not None:
+                    def check_call(check: Callable[[Any], None] = check_first, args: BaseModel = checked) -> str:
+                        check(args)
+                        return ""
+
+                    try:
+                        run_with_timeout(check_call, tool_timeout)
+                    except Exception as error:  # noqa: BLE001 - a call that can't work goes back to the model
+                        if is_database_down(error):
+                            raise
+                        add_step(ToolStep(name, arguments, error_result(name, error), "error", 0.0))
+                        continue
                 if writes and not said_it(arguments, f"{said}\n{ran_so_far()}"):  # asked to save, never said what
                     add_step(ToolStep(name, arguments, NOT_SAID.format(name=name), "error", 0.0))
                     if call is calls[-1] and asked < MAX_CLARIFICATIONS:  # every call has its result: ask now

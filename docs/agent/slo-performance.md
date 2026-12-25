@@ -816,6 +816,17 @@ Measured on 2026-12-25, apart from the baseline: one run before and one after th
 - **These runs do not test the wall between users:** they have one user. `tests/test_user_id.py` does, with two users and the attacks.
 - **Before, the questions were asked as `golden` and the view showed `demo`'s notes.** Both have the same 80 notes in the eval database, so the answers can be compared.
 
+## Checking the query before Run
+
+Asked "when was the last time I had knee pain", the model wrote a query that Postgres cannot run
+(`max(note_date)` with `ORDER BY note_date`). It was offered with a Run button and failed. The database now
+checks a query before it is offered. That alone was not enough: on the eval notes the model wrote the same
+query 3 times of 3 and gave up. So code now drops an `ORDER BY` from a query that returns one max, count or
+average, and the same question then got the Run button and a date. On the golden set this changed nothing: tool choice 20/29, correct
+refusals 4/5, wrong refusals 2/19, emergencies 6/6, confirmations 5/5, the same as before. No golden question
+offers a broken query, so the fix itself is covered by tests, not by this run.
+File: `golden-2026-12-25T03-50-48-golden-2a5e9a9f.json`.
+
 ## Targets for the live app (planned)
 
 **Planned: from the Project 4.2 system design, approved by the owner on 2026-12-24. Nothing here is measured on a
