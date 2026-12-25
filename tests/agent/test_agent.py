@@ -768,6 +768,8 @@ def test_a_calculator_number_is_still_accepted() -> None:
     "I found no notes and your left knee is torn.",
     "No notes were found, so Dr. Smith treated your left knee.",
     "No notes were found because Dr. Smith treated your left knee.",
+    "No notes were found, and Dr. Smith treated left knee pain.",
+    "No notes were found and Doctor Nora Smith examined left knee pain.",
 ])
 def test_a_claim_beside_a_negative_is_still_checked(answer: str) -> None:
     from app.agent.agent import check_answer

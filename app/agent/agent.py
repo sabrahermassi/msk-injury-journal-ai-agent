@@ -347,6 +347,7 @@ CLAUSE_END = re.compile(
     r"(?<![Dd]r\.)(?<=[.!?;])\s+|\n|(?<=\S)\s+(?:but|however|although|because|so(?!\s+far\b))\s+|,\s+(?=not\b)"
     r"|(?<=\S)\s+and\s+(?=(?:[\w'.]+\s+){1,5}?(?:is|are|was|were|has|had|hurts?|said|saw|told|"
     r"(?!recorded|mentioned|logged|saved|listed|described)\w+ed)\b(?!\s+(?:left|right)\b))"
+    r"|(?<=\S)\s+and\s+(?=(?:dr\.?|doctor)\s+(?:[\w'.]+\s+){1,3}?\w+ed\s+(?:left|right)\b)"
     # "Dr. Smith said it is torn, do you want more?": only the last part is a question
     r"|,\s+(?=(?:do|did|does|is|are|was|were|would|could|can|should|shall|which|what|when|where|who|how)\b[^,.?!\n]{0,200}\?)",
     re.IGNORECASE,
