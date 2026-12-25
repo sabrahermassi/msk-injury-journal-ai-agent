@@ -11,6 +11,7 @@ from app.agent.router import router as agent_router
 from app.ask_notes import guard
 from app.ask_notes.best_search import warm_up
 from app.ask_notes.account_router import router as account_router
+from app.ask_notes.delete_account import settle_leftovers
 from app.ask_notes.documents_router import UPLOAD_LIMIT
 from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
@@ -35,6 +36,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Tests use TestClient(app) without `with`, so this doesn't run in tests."""
     install_log_redaction()  # names, emails and phone numbers never reach a log line, whoever wrote it
     remove_leftover_temporary_files()  # a .tmp file in data/docs/ is an upload that died before its rename
+    settle_leftovers()
     warm_up()
     guard.warm_up()
     llm.warm_up()

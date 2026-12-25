@@ -4,8 +4,10 @@ import logging
 import secrets
 from pathlib import Path
 
+import psycopg
 from psycopg import sql
 
+from app.ask_notes import ingest_document
 from app.ask_notes.ingest_document import FileNotDeleted, final_path, lock_file
 from app.core import accounts
 from app.core.db import connect
@@ -21,13 +23,13 @@ def delete_account(user_id: str, password: str) -> None:
     """Every row of this user in every table with a user_id, then the account, in one transaction.
 
     A PDF file goes too, unless another user saved the same one. A transaction can't bring a removed file back, so each
-    file is only renamed until the commit: if anything fails, the rows and the files both stay."""
+    file is only renamed until the commit, and settle() then keeps or removes it."""
     with connect(with_vectors=False) as conn:
         row = conn.execute("SELECT password_hash FROM users WHERE id = %s", (user_id,)).fetchone()
     stored = str(row[0]) if row and row[0] else accounts.NO_ACCOUNT_HASH
     if not accounts.password_matches(password, stored) or row is None:
         raise WrongPassword
-    moved: list[tuple[Path, Path]] = []  # (the file's name, its name until the commit)
+    moved: list[Path] = []  # the files under their names until the commit
     try:
         with connect(with_vectors=False) as conn:
             # Locked, so a log in or a password reset under way waits, and finds no account.
@@ -44,19 +46,12 @@ def delete_account(user_id: str, password: str) -> None:
                 # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.
                 if conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is None:
                     move_aside(final_path(sha), moved)
-    except BaseException:
-        for path, aside in moved:
-            aside.replace(path)
-        raise
-    for _, aside in moved:
-        try:
-            aside.unlink(missing_ok=True)
-        except OSError as error:  # the account is gone already, so this can only be logged
-            logger.error("a deleted account's file %s stays on disk: %s", aside.name, type(error).__name__)
+    finally:
+        settle(moved)  # after a failure too: a commit can succeed and still report an error
     logger.info("an account was deleted")
 
 
-def move_aside(path: Path, moved: list[tuple[Path, Path]]) -> None:
+def move_aside(path: Path, moved: list[Path]) -> None:
     # Not ".tmp": startup removes old .tmp files, and this one is still a saved document's until the commit.
     aside = path.with_name(f"{path.name}.{secrets.token_hex(8)}.deleting")
     try:
@@ -66,4 +61,27 @@ def move_aside(path: Path, moved: list[tuple[Path, Path]]) -> None:
     except OSError as error:
         logger.error("account not deleted, a file could not be removed: %s", type(error).__name__)
         raise FileNotDeleted from error
-    moved.append((path, aside))
+    moved.append(aside)
+
+
+def settle(moved: list[Path]) -> None:
+    """Put each renamed file back if a document still has it, else remove it: the database says which, not the error."""
+    for aside in moved:
+        sha = aside.name.split(".")[0]
+        try:
+            with connect(with_vectors=False) as conn:
+                lock_file(conn, sha)  # waits for a delete that is still running
+                kept = conn.execute("SELECT 1 FROM documents WHERE file_hash = %s LIMIT 1", (sha,)).fetchone() is not None
+                if kept and not final_path(sha).exists():
+                    aside.replace(final_path(sha))
+                else:
+                    aside.unlink(missing_ok=True)
+        except FileNotFoundError:  # another process settled it first
+            continue
+        except (psycopg.Error, OSError) as error:  # the next start tries again
+            logger.error("file %s not settled: %s", aside.name, type(error).__name__)
+
+
+def settle_leftovers() -> None:
+    """At startup: a process that died during an account delete leaves its renamed files."""
+    settle(list(ingest_document.DOCS_DIR.glob("*.deleting")))

@@ -140,7 +140,7 @@ FROM notes WHERE user_id = current_setting('app.user_id', true);
 - **The SQL tool:** the model writes that query, so the `journal` view does the filtering, not the query.
 - **Where it comes from:** the session, looked up on every request (`CurrentUser` in `app/core/auth_router.py`), never the request itself. The terminal programs and the MCP server look up the email they are given. The evals have their own users: `golden` for the agent, `eval` for search. Every other function must be given the user, and `tests/test_user_id.py` refuses a default. The agent's tools are made for one user, and the model never sees or picks it.
 - **Moving rows:** `app.core.accounts move-data` gives every row of one user to an account, in one transaction. It finds the tables by their `user_id` column, and leaves `sessions` and `login_links` alone.
-- **Deleting an account** (`app/ask_notes/delete_account.py`) removes this user's rows from every table with a `user_id`, their `users` row, and each PDF file no other user has, in one transaction. `chunks` go with their note or document.
+- **Deleting an account** (`app/ask_notes/delete_account.py`) removes this user's rows from every table with a `user_id`, their `users` row, and each PDF file no other user has, in one transaction. A file is renamed until the commit, then the database says whether it stays; startup settles any left over. `chunks` go with their note or document.
 - **No default in the database:** `notes.user_id` has none, so a save that names no user is refused.
 
 ### Deleted accounts: `deleted_users`
