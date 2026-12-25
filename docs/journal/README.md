@@ -91,9 +91,10 @@ agent uses.
 ## Doctor summary
 
 - A sidebar page to show at a visit. You choose one or more pain areas and press "Write my summary"; the button is grey until you choose, and until then the page shows an outline of what will come.
-- The result is one sheet by topic: when it started, where it hurts, how it has gone, what you tried, what helped, what did not, tests and diagnosis, medicines, and where you are now.
-- Every line has a numbered source on the side. A note source opens the note, with the quoted words marked; a PDF source opens the PDF.
-- You can remove a wrong line. Print shows the sheet and its sources. Nothing is saved: the sheet is gone after a reload, and when the facts it used change.
+- The result is one sheet by topic: when it started, where it hurts, how it has gone, what you tried, what helped, what did not, tests and diagnosis, medicines, and where you are now. Topics with nothing in them are listed together at the end, under "Nothing found for".
+- Every line has a numbered source on the side. A note source opens the note under it, with the quoted words marked; a PDF source opens the PDF.
+- "At a glance" above the sheet and "Quick facts" beside it repeat saved facts, by plain code. They have no source numbers.
+- You can remove a wrong line, and its fact leaves the banner and quick facts too. Print shows only the sheet and its sources. Nothing is saved: the sheet is gone after a reload, and when the facts it used change.
 - Entries with no body part are not offered, because they can be about different injuries. The page says how many there are.
 - **Facts, by plain code** (`app/journal/summary.py`, `GET /journal/summary`, no model): first date, first cause noted, side, first, latest and highest pain, and the diagnoses, follow-ups and medications from the PDFs. They are only as right as the saved fields, which the model read and you can correct.
 - Body parts are grouped with "left", "right", "both" and "bilateral" removed. "Back" and "lower back" stay separate injuries.
