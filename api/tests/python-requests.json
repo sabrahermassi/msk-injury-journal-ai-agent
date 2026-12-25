@@ -52,6 +52,21 @@
     "title": "ConfirmRequest",
     "type": "object"
   },
+  "DeleteAccountRequest": {
+    "additionalProperties": false,
+    "properties": {
+      "password": {
+        "maxLength": 2000,
+        "title": "Password",
+        "type": "string"
+      }
+    },
+    "required": [
+      "password"
+    ],
+    "title": "DeleteAccountRequest",
+    "type": "object"
+  },
   "DocumentFieldsRequest": {
     "additionalProperties": false,
     "description": "The corrected fields. All 8 are required (a missing one would clear it); null means the PDF does not say.",

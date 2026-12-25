@@ -154,3 +154,33 @@ describe("Choosing a new password, and who am I", () => {
     expect((await fromPage(app).get("/api/auth/me")).body).toEqual({ email: "a@example.com" });
   });
 });
+
+describe("Delete my account", () => {
+  const remove = () => fromPage(app).post("/api/account/delete").set("Cookie", `session=${ID}`).send({ password: PASSWORD });
+
+  it("sends the password with the session, then clears the cookie", async () => {
+    pythonAnswers(204, null);
+    const response = await remove();
+    expect(response.status).toBe(204);
+    expect(response.headers["set-cookie"][0]).toMatch(/^session=; Path=\/; Expires=Thu, 01 Jan 1970/);
+    expect(sent).toEqual([{ path: "/account/delete", body: { password: PASSWORD }, session: ID }]);
+  });
+
+  it.each([
+    [403, "wrong_password"],
+    [401, "no_session"],
+    [503, "file_not_deleted"],
+  ])("keeps the cookie on a %i", async (status, code) => {
+    pythonAnswers(status, { detail: { code, message: "What to do next." } });
+    const response = await remove();
+    expect(response.status).toBe(status);
+    expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("refuses any other field", async () => {
+    pythonAnswers(204, null);
+    const response = await fromPage(app).post("/api/account/delete").send({ password: PASSWORD, user_id: "demo" });
+    expect(response.status).toBe(400);
+    expect(sent).toEqual([]);
+  });
+});

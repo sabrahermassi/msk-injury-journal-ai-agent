@@ -31,6 +31,7 @@ export interface AuthClient {
   resetPassword(request: ResetRequest): Promise<void>;
   logOut(everywhere: boolean): Promise<void>;
   me(): Promise<Me>;
+  deleteAccount(password: string): Promise<void>;
 }
 
 async function call(path: string, method: "GET" | "POST", body?: unknown): Promise<Response> {
@@ -57,6 +58,9 @@ export const authClient: AuthClient = {
   },
   async logOut(everywhere) {
     await call(everywhere ? "/auth/logout-all" : "/auth/logout", "POST");
+  },
+  async deleteAccount(password) {
+    await call("/account/delete", "POST", { password });
   },
   me: async () => Me.parse(await (await call("/auth/me", "GET")).json()),
 };

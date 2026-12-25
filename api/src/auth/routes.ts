@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { SESSION_COOKIE } from "../python.js";
 import { sendFailure } from "../python-errors.js";
 import { AccountRefused, BadEmail, type AuthClient } from "./python-client.js";
-import { InviteRequest, LogInRequest, REFUSALS, ResetRequest } from "./schemas.js";
+import { DeleteAccountRequest, InviteRequest, LogInRequest, REFUSALS, ResetRequest } from "./schemas.js";
 
 const NOT_AVAILABLE = "The AI service is not available. Try again.";
 const COOKIE_DAYS = 30; // Python ends every session by then, and sooner when it is not used
@@ -22,7 +22,7 @@ function refused(res: Response, error: unknown): void {
   else sendFailure(res, error, NOT_AVAILABLE);
 }
 
-// /api/auth: log in, log out, log out everywhere, who am I, and the invite and reset links.
+// /api/auth: log in, log out, log out everywhere, who am I, the invite and reset links. And /api/account/delete.
 export function authRoutes(python: AuthClient): Router {
   const router = Router();
 
@@ -72,6 +72,20 @@ export function authRoutes(python: AuthClient): Router {
   };
   router.post("/api/auth/logout", logOut(false));
   router.post("/api/auth/logout-all", logOut(true));
+
+  router.post("/api/account/delete", async (req, res) => {
+    const parsed = DeleteAccountRequest.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid password." });
+      return;
+    }
+    try {
+      await python.deleteAccount(parsed.data.password);
+      res.clearCookie(SESSION_COOKIE, cookieOptions(req)).status(204).end();
+    } catch (error) {
+      refused(res, error);
+    }
+  });
 
   router.get("/api/auth/me", async (_req, res) => {
     try {

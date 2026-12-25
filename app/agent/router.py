@@ -82,6 +82,11 @@ def forget_chats(user_id: str) -> None:
     conversations.forget_memories(user_id)
 
 
+def drop_chats(user_id: str) -> None:
+    """A deleted account keeps no chat. app/api.py hands this to the delete account route."""
+    conversations.drop_user(user_id)
+
+
 MAX_TRACE_CHARS = 2000  # a tool result longer than this is cut in the trace (the model still gets all of it)
 FAILED = "The agent failed. Try again."
 

@@ -34,6 +34,7 @@ afterEach(() => {
 });
 
 const ROUTES: [string, () => request.Test][] = [
+  ["deleting the account", () => fromPage(app).post("/api/account/delete").send({ password: "x" })],
   ["who am I", () => fromPage(app).get("/api/auth/me")],
   ["log out", () => fromPage(app).post("/api/auth/logout")],
   ["log out everywhere", () => fromPage(app).post("/api/auth/logout-all")],

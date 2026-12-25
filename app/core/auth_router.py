@@ -58,6 +58,10 @@ class ResetRequest(StrictRequest):
     password: str = Field(max_length=MAX_FIELD)
 
 
+class DeleteAccountRequest(StrictRequest):
+    password: str = Field(max_length=MAX_FIELD)
+
+
 class SessionStarted(BaseModel):
     session_id: str
 

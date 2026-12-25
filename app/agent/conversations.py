@@ -82,6 +82,12 @@ class Conversations:
         with self.lock:
             return self.items.get((user_id, conversation_id))
 
+    def drop_user(self, user_id: str) -> None:
+        """A deleted account: its chats go, with their waiting saves."""
+        with self.lock:
+            for key in [key for key in self.items if key[0] == user_id]:
+                del self.items[key]
+
     def forget_memories(self, user_id: str) -> None:
         """After a delete: every chat of this user forgets its earlier messages, its summary and a waiting question, so the agent
         can't repeat what was deleted. It takes no chat's `lock`: a delete must not wait for a summary's model call."""
