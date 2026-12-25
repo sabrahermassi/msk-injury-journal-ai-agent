@@ -47,7 +47,7 @@ from app.agent.chat import LEFT_PENDING, NOT_RUN, NOT_SAVED, recall
 from app.agent.conversations import Conversation, Conversations, Proposal
 from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.hybrid import run_hybrid
-from app.agent.memory import CANCELLED, for_memory
+from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
 from app.agent.tools import collecting_citations, default_registry
 from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
@@ -102,6 +102,8 @@ def log_outcome(trace: query_log.QueryTrace, result: AgentResult) -> None:
     trace.outcome = OUTCOMES.get(result.stop_reason)
     if result.stop_reason == "answered" and any(same_text(result.answer, refusal) for refusal in REFUSALS):
         trace.scope, trace.outcome = "out_of_scope", "refused"
+    elif result.stop_reason == "answered" and same_text(result.answer, NOTES_UNSEARCHED):
+        trace.outcome = "error"
     elif result.stop_reason == "answered" and same_text(result.answer, NOT_FOUND):
         # askNotes found nothing (the rerank cutoff, or the model said so): countable as a false refusal
         trace.outcome = "not_found"
