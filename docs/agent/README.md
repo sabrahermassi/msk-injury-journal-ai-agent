@@ -148,6 +148,7 @@ The model writes the answer; plain code checks it (`check_answer` in `agent.py`)
 | Check | Fails when |
 |---|---|
 | Numbers | A number isn't in your messages, the memory or a tool result of this run. "8", "8.0" and "08" count as the same; "-8" and "8" don't |
+| Dates, sides, doctors | A date, a side ("left knee") or a doctor ("Dr. Marlow") isn't in the memory or a tool result of this run. The question doesn't count (see below) |
 | Save claims | "I saved", "I've added", "has been logged" and similar: nothing is saved before Confirm |
 | Raw tool call | The answer is `{"name": …}` or holds `<tool_call>` |
 | Links | A link, image or email address you didn't type this run |
@@ -224,7 +225,7 @@ Every layer that depends on the model obeying has a code layer behind it.
 | A save you didn't want                 | Writes run only if your newest message asks for one, and only after Confirm; one idempotency key = one save | [web page](#the-web-page)                             |
 | An instruction hidden in a note        | Note text is labeled as data, followed by a reminder of your question; writes are blocked in code, and links in the model's answers | [prompt-injection](prompt-injection.md)               |
 | SQL that changes or leaks data         | One SELECT only, Postgres checks the plan, a read-only user, only the `journal` view, 100 rows max          | [text-to-sql](text-to-sql.md)                         |
-| A made-up number or a false "saved"    | The answer check, then a repair round, then a fixed answer                                                  | [answer check](#the-answer-check-in-detail)           |
+| A made-up number, date, side or doctor, or a false "saved" | The answer check, then a repair round, then a fixed answer                                                  | [answer check](#the-answer-check-in-detail)           |
 | A guess when the question is unclear   | askUser, at most 2 questions per run                                                                        | [clarifying](#clarifying-questions-in-detail)         |
 | A run that never ends                  | 6 model calls, 90 s, 30 s per tool                                                                          | this page                                             |
 | Another app reading your notes via MCP | Read tools only, local stdio only, logs hold the tool name, status and time, never note text                | [mcp-server](mcp-server.md)                           |

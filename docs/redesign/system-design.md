@@ -202,7 +202,7 @@ flowchart TB
      - calculator.
      - askUser: a clarifying question. The run pauses, at most 2 per run.
    - **Answer checks:**
-     - Numbers and links.
+     - Numbers, dates, sides, doctors and links.
      - Quotes.
      - Words taken from unquoted passages.
      - For a medical question, the warning still stands.
