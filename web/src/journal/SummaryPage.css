@@ -10,12 +10,10 @@
   justify-content: center;
 }
 
-.sum-toolbar .sum-print {
-  margin-left: auto;
-}
-
-.start .sum-toolbar .sum-print {
-  margin-left: 0;
+.sum-print {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 
 .sum-picker {
@@ -103,22 +101,154 @@
   width: 65%;
 }
 
-.sum-sheet h2 {
+.sum-glance {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 22px;
+  padding: 20px 24px;
+  background: linear-gradient(100deg, var(--sage), var(--card) 70%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.sum-glance h2,
+.sum-side h2 {
+  margin: 0;
+  font-size: 1.1875rem;
+}
+
+.sum-glance p {
+  margin: 4px 0 0;
+  line-height: 1.55;
+}
+
+.sum-round {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sage);
+  color: var(--sage-text);
+}
+
+.sum-leaf {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.sum-leaf img {
+  width: 30px;
+}
+
+.sum-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+.sum-title h2 {
   margin: 0 0 4px;
   font-size: 1.75rem;
 }
 
+.sum-part {
+  display: flex;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.sum-part > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--sage-text);
+}
+
+.sum-part > div {
+  min-width: 0;
+}
+
 .sum-part h3 {
-  margin: 22px 0 4px;
+  margin: 0 0 4px;
   font-family: var(--serif);
   font-size: 1.1875rem;
   font-weight: 500;
 }
 
-.sum-part p {
+.sum-part ul {
   margin: 0;
+  padding-left: 18px;
   line-height: 1.8;
   overflow-wrap: anywhere;
+}
+
+.sum-blank {
+  color: var(--muted);
+}
+
+.sum-side {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch; /* room for the sources to stay in view */
+  gap: 16px;
+  min-width: 0;
+}
+
+.sum-facts h3 {
+  margin: 14px 0 4px;
+  font-size: var(--text-body);
+}
+
+.sum-facts dl {
+  margin: 8px 0 0;
+}
+
+.sum-facts dl > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.sum-facts .sum-round {
+  grid-row: span 2;
+}
+
+.sum-facts dt {
+  align-self: end;
+  color: var(--muted);
+  font-size: var(--text-secondary);
+}
+
+.sum-facts dd {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+}
+
+.sum-sources-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sum-side .sources {
+  margin-top: 12px;
+}
+
+.sum-tools {
+  white-space: nowrap;
 }
 
 button.sum-mark {
@@ -151,6 +281,13 @@ button.sum-remove {
   margin-bottom: 10px;
 }
 
+@media (max-width: 760px) {
+  .sum-print {
+    position: static;
+    margin-top: 12px;
+  }
+}
+
 /* Print: the sheet and its sources, so the browser's "Save as PDF" gives a clean page. */
 @media print {
   .sidebar,
@@ -158,6 +295,9 @@ button.sum-remove {
   .summary .page-head,
   .summary .note,
   .summary .loading,
+  .sum-glance,
+  .sum-facts,
+  .sum-print,
   .sum-toolbar,
   .sum-hint.sum-left-out,
   .sum-blank,
@@ -174,9 +314,12 @@ button.sum-remove {
     break-inside: avoid;
   }
 
+  .sum-side {
+    margin-top: 16px;
+  }
+
   .summary .side {
     position: static;
     max-height: none;
-    margin-top: 16px;
   }
 }
