@@ -81,7 +81,7 @@ from app.ask_notes.input_check import (
     sends_to_help,
     undoes_warning,
 )
-from app.agent.memory import FACTS_HEADER
+from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED
 from app.agent.tools import NOT_ANSWERED, ToolRegistry, UnknownToolError, collecting_citations, default_registry, keep_citations
 from app.core import llm, query_log
 from app.core.data_label import DATA_LABEL
@@ -328,7 +328,6 @@ REPAIR = (
     "Write the answer again and fix only these. Use only numbers from the tool results and messages above."
 )
 NOTES_TOOLS = ("searchNotes", "askNotes", "askDatabase")
-NOTES_UNSEARCHED = "I couldn't search your notes just now, so I can't answer. Try again in a moment."
 FAILED_CHECK = (
     "I couldn't give an answer that passed my checks, so I won't guess. "
     "Try asking again, or more specifically."
@@ -391,6 +390,7 @@ class ToolStep:
     result: str
     status: StepStatus
     seconds: float
+    refused: bool = False  # our code never ran it (status "error"), so nothing is broken
 
 
 @dataclass(frozen=True)
@@ -989,11 +989,11 @@ def run_agent(
             name, arguments = call.function.name, dict(call.function.arguments)
             tool_started = clock()
             if number > MAX_CALLS_PER_REPLY:
-                add_step(ToolStep(name, arguments, TOO_MANY_CALLS, "error", 0.0))
+                add_step(ToolStep(name, arguments, TOO_MANY_CALLS, "error", 0.0, refused=True))
                 continue
             if name == "askDatabase" and (unasked := unasked_filters(str(arguments.get("sql") or ""), said)):
                 words = ", ".join(f"'{w}'" for w in unasked)
-                add_step(ToolStep(name, arguments, UNASKED_FILTER.format(words=words), "error", 0.0))
+                add_step(ToolStep(name, arguments, UNASKED_FILTER.format(words=words), "error", 0.0, refused=True))
                 continue
             if name == ASK_USER:
                 if len(calls) > 1:  # pausing here would leave the reply's other calls without a result
@@ -1018,7 +1018,9 @@ def run_agent(
                 if under_warning and undoes_warning(clarifying):  # shown under the warning too
                     add_step(ToolStep(name, arguments, KEEPS_WARNING, "error", 0.0))
                     continue
-                if notes_unsearched(result.steps, notes_failed, notes_ran):  # the question can hold a claim too
+                # the question can hold a claim too. After a query our code only refused, asking is the way forward
+                broke = notes_failed or any(s.tool in NOTES_TOOLS and not s.refused for s in result.steps)
+                if broke and notes_unsearched(result.steps, notes_failed, notes_ran):
                     result.answer = NOTES_UNSEARCHED
                     result.stop_reason = "answered"
                     return result

@@ -15,7 +15,6 @@ from app.agent.agent import (
     GAVE_UP,
     KEEPS_WARNING,
     MAX_STEPS,
-    NOTES_UNSEARCHED,
     OFFER_TO_SAVE,
     SYSTEM_PROMPT,
     PendingWrite,
@@ -27,6 +26,7 @@ from app.agent.agent import (
     run_with_timeout,
     without_ids,
 )
+from app.agent.memory import NOTES_UNSEARCHED, Memory, for_memory
 from app.agent.tools import Tool, ToolRegistry, default_registry
 from app.ask_notes.input_check import CRISIS, OUT_OF_SCOPE
 from app.core import llm, query_log
@@ -1605,3 +1605,41 @@ def test_asking_the_same_question_again_does_not_make_its_words_proof() -> None:
     model = FakeModel(tool_call("searchNotes", query="knee"), text("Yes, your knee is fine."))
     result = run_agent("Is my knee fine?", broken_notes_registry(), chat=model, history=history)
     assert result.answer == NOTES_UNSEARCHED
+
+
+ANKLE_QUERY = {"sql": "SELECT avg(severity) FROM journal WHERE body_part ILIKE '%ankle%'"}
+ANKLE_HISTORY = [{"role": "user", "content": "Tell me about my ankle"}, {"role": "assistant", "content": "It was sore."}]
+
+
+def test_after_a_query_our_code_refused_the_agent_can_still_ask_which_injury() -> None:
+    registry = broken_notes_registry()
+    registry.register(TOOLS.get("askUser"))
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), tool_call("askUser", question="Which injury do you mean?"))
+    result = run_agent("How bad was it on average?", registry, chat=model, history=ANKLE_HISTORY)
+    assert result.answer == "Which injury do you mean?" and result.stop_reason == "needs_clarification"
+
+
+def test_a_refused_query_and_a_search_that_crashed_still_block_the_question() -> None:
+    registry = broken_notes_registry()
+    registry.register(TOOLS.get("askUser"))
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), tool_call("searchNotes", query="ankle"),
+                      tool_call("askUser", question="Which injury do you mean?"))
+    result = run_agent("How bad was it on average?", registry, chat=model, history=ANKLE_HISTORY)
+    assert result.answer == NOTES_UNSEARCHED
+
+
+def test_an_answer_after_a_refused_query_is_still_blocked() -> None:
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), text("It was mild."))
+    result = run_agent("How bad was it on average?", broken_notes_registry(), chat=model, history=ANKLE_HISTORY)
+    assert result.answer == NOTES_UNSEARCHED
+
+
+def test_the_search_failed_message_does_not_come_back_once_search_works() -> None:
+    question = "Did I hurt my wrist?"
+    first = run_agent(question, broken_notes_registry(), chat=FakeModel(tool_call("askNotes", question=question), text("No.")))
+    assert first.answer == NOTES_UNSEARCHED
+    memory = Memory()
+    memory.add(question, for_memory(first.answer, first.stop_reason))
+    model = FakeModel(tool_call("askNotes", question=question), text(NOTES_UNSEARCHED))
+    second = run_agent(question, refusing_notes_registry([]), chat=model, history=memory.context())
+    assert second.answer == "I could not find that in your notes."

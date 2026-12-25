@@ -7,7 +7,8 @@ import pytest
 from ollama import Message  # noqa: TID251 - the type of a message
 
 from app.agent import hybrid, tools
-from app.agent.agent import NOTES_UNSEARCHED, run_agent
+from app.agent.agent import run_agent
+from app.agent.memory import NOTES_UNSEARCHED
 from app.agent.agent import AgentResult
 from app.agent.hybrid import (Calibration, Decision, Label, Router, body_part_in, calibrate, neutral, rule, run_hybrid,
                                   shown_answer,

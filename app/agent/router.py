@@ -34,7 +34,6 @@ from starlette.concurrency import run_in_threadpool
 from app.agent.agent import (
     FAILED_CHECK,
     NOT_UNDERSTOOD,
-    NOTES_UNSEARCHED,
     AgentResult,
     Event,
     confirm_card,
@@ -48,7 +47,7 @@ from app.agent.chat import LEFT_PENDING, NOT_RUN, NOT_SAVED, recall
 from app.agent.conversations import Conversation, Conversations, Proposal
 from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.hybrid import run_hybrid
-from app.agent.memory import CANCELLED, for_memory
+from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
 from app.agent.tools import collecting_citations, default_registry
 from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
