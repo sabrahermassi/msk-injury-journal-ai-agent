@@ -21,8 +21,12 @@ function byDate(a: Entry, b: Entry): number {
 }
 
 // One note. Its edit fields or its delete question open below it, never both, so the two buttons stay where they are.
-function NoteRow({ note, onDeleted, onEdited }: { note: JournalNote; onDeleted: () => void; onEdited: () => void }) {
-  const [open, setOpen] = useState<"edit" | "delete" | null>(null);
+function NoteRow({ note, onEditing, onDeleted, onEdited }: { note: JournalNote; onEditing: (editing: boolean) => void; onDeleted: () => void; onEdited: () => void }) {
+  const [open, setOpened] = useState<"edit" | "delete" | null>(null);
+  const setOpen = (next: "edit" | "delete" | null) => {
+    setOpened(next);
+    onEditing(next === "edit");
+  };
   const [deleting, setDeleting] = useState(false);
   const [lost, setLost] = useState(""); // why a save failed after its form was closed
   const deleteButton = useRef<HTMLButtonElement>(null);
@@ -99,12 +103,13 @@ export default function NoteList({
   onEdited: (noteId: number) => void;
 }) {
   const [shown, setShown] = useState(step);
+  const [editing, setEditing] = useState<ReadonlySet<number>>(new Set()); // a newer note must not push an open form out of view
   const entries: Entry[] = [
     ...notes.map((note): Entry => ({ kind: "note", note })),
     ...documents.map((document): Entry => ({ kind: "document", document })),
   ];
   if (documents.length > 0) entries.sort(byDate);
-  const visible = entries.slice(0, shown);
+  const visible = entries.filter((entry, at) => at < shown || (entry.kind === "note" && editing.has(entry.note.id)));
   return (
     <>
       <ul className="results">
@@ -113,6 +118,14 @@ export default function NoteList({
             <NoteRow
               key={`note-${entry.note.id}`}
               note={entry.note}
+              onEditing={(open) =>
+                setEditing((ids) => {
+                  const next = new Set(ids);
+                  if (open) next.add(entry.note.id);
+                  else next.delete(entry.note.id);
+                  return next;
+                })
+              }
               onDeleted={() => onDeleted(entry.note.id)}
               onEdited={() => onEdited(entry.note.id)}
             />
@@ -136,9 +149,9 @@ export default function NoteList({
           ),
         )}
       </ul>
-      {entries.length > shown && (
+      {entries.length > visible.length && (
         <button type="button" className="secondary show-more" onClick={() => setShown((n) => n + step)}>
-          Show more ({entries.length - shown} left)
+          Show more ({entries.length - visible.length} left)
         </button>
       )}
     </>

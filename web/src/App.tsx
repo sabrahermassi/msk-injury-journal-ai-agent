@@ -142,6 +142,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
         {page === "today" && (
           <div className="page">
             <TodayPage
+              edits={edits}
               onNewEntry={() => newEntry("note")}
               onViewAll={() => {
                 setSearchFor({ text: "" });
@@ -172,7 +173,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
           }} />
         </div>
         <div className="page" hidden={page !== "summary"}>
-          <SummaryPage visit={summaryVisit} />
+          <SummaryPage visit={summaryVisit} edits={edits} />
         </div>
         <div className="page" hidden={page !== "settings"}>
           <SettingsPage email={email} onLogOut={onLogOut} onDelete={() => go("delete")} />

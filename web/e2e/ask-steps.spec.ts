@@ -62,27 +62,27 @@ const rows = (page: Page) => page.getByRole("list", { name: "What the agent did"
 test("the current step names the tool that is running", async ({ page }) => {
   await start(page, [model("searchNotes"), tool("searchNotes"), model("askNotes")]);
   await ask(page);
-  await expect(rows(page)).toHaveText([/Checked for emergency signs/, /Chose to search your notes/, /Searched your notes/, "Reading your notes and PDFs…"]);
+  await expect(rows(page)).toHaveText([/Chose to search your notes/, /Searched your notes/, "Reading your notes and PDFs…"]);
 });
 
 test("after a tool has finished, the agent is thinking, not running it again", async ({ page }) => {
   await start(page, [tool("searchNotes")]);
   await ask(page);
-  await expect(rows(page)).toHaveText([/Checked for emergency signs/, /Searched your notes/, "Thinking…"]);
+  await expect(rows(page)).toHaveText([/Searched your notes/, "Thinking…"]);
 });
 
 test("a failed step says so, and a check the agent recovered from is a retry", async ({ page }) => {
   await start(page, [tool("askDatabase", "error"), tool("searchNotes", "timed_out"), check("made up"), check(), done()]);
   await ask(page);
   await expect(rows(page)).toHaveText([
-    /Checked for emergency signs/, /Wrote a database query/, /Looking through your journal: failed/, /Searching your notes: took too long/, /Trying again/, /Checked the answer/,
+    /Wrote a database query/, /Looking through your journal: failed/, /Searching your notes: took too long/, /Trying again/, /Checked the answer/,
   ]);
 });
 
 test("the check that ended the run is shown as failed", async ({ page }) => {
   await start(page, [check("made up"), check("made up"), done({ stop_reason: "failed_check" })]);
   await ask(page);
-  await expect(rows(page)).toHaveText([/Checked for emergency signs/, /Trying again/, /did not pass a check/]);
+  await expect(rows(page)).toHaveText([/Trying again/, /did not pass a check/]);
 });
 
 for (const [button, outcome, label, state] of [
@@ -147,6 +147,35 @@ test("going back to a question opens the found note you picked there", async ({ 
   await expect(page.locator(".note")).toHaveCount(0);
   await page.getByRole("button", { name: /First\?/ }).click();
   await expect(page.locator(".note")).toContainText(QUOTE);
+});
+
+test("a running question leaves alone the found note you went back to", async ({ page }) => {
+  const found = { type: "found", items: [{ kind: "note", note_id: 7, note_date: "2024-03-11", body_part: "left calf" }] };
+  await start(page, [found, done()], [{ type: "hold" }, done()]);
+  await ask(page, "First?");
+  await page.getByRole("button", { name: /left calf/i }).first().click();
+  await ask(page, "Second?");
+  await page.getByRole("button", { name: /First\?/ }).click();
+  await expect(page.locator(".note")).toContainText(QUOTE);
+  await finish(page);
+  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
+  await expect(page.locator(".note")).toContainText(QUOTE);
+});
+
+test("a stopped question keeps no file it opened by itself, even after a pick elsewhere", async ({ page }) => {
+  const found = { type: "found", items: [{ kind: "note", note_id: 7, note_date: "2024-03-11", body_part: "left calf" }] };
+  await start(page, [found, done()], [found]);
+  await ask(page, "First?");
+  await page.getByRole("button", { name: /left calf/i }).first().click();
+  await ask(page, "Second?");
+  await expect(page.locator(".note")).toContainText(QUOTE);
+  await page.getByRole("button", { name: /First\?/ }).click();
+  await page.getByRole("button", { name: /left calf/i }).first().click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  const second = page.getByRole("button", { name: /Second\?/ });
+  await second.click();
+  await expect(second).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("complementary", { name: "Sources" })).toHaveCount(0);
 });
 
 test("a PDF source shows its quote and links to its page", async ({ page }) => {
@@ -299,7 +328,7 @@ test("every step and file stays shown, while the agent works and after", async (
   await page.getByRole("button", { name: "Stop" }).click();
   await ask(page);
   await expect(rows(page)).toHaveText([
-    /Checked for emergency signs/, /Chose to read your notes/, /Searched your journal/, /Found 2 notes and 1 PDF page/,
+    /Chose to read your notes/, /Searched your journal/, /Found 2 notes and 1 PDF page/,
     /Read them together and wrote the answer/, /Used 1 of 3/, /Checked the answer/,
   ]);
   await expect(history.getByRole("list", { name: "Quotes from your notes" }).getByRole("button")).toHaveAttribute("aria-current", "true");
@@ -323,7 +352,7 @@ test("a database query and its rows are steps, before and after your OK", async 
   await expect(history).toContainText(sql);
   await page.getByRole("button", { name: "Run" }).click();
   await expect(rows(page)).toHaveText([
-    /Checked for emergency signs/, /Wrote a database query/, /Done after your OK/, /Ran it: 1 row/, /Answered/,
+    /Wrote a database query/, /Done after your OK/, /Ran it: 1 row/, /Answered/,
   ]);
   await expect(history.getByRole("cell", { name: "2026-04-02" })).toBeVisible();
   await expect(page.locator(".confirm-card")).not.toContainText("SELECT");
@@ -375,4 +404,30 @@ test("a file shown during a run does not stay once it ends, after you looked at 
   await expect(page.getByRole("status").first()).toHaveText("Answer ready.");
   await history.getByRole("button", { name: /Second\?/ }).click();
   await expect(page.getByRole("complementary", { name: "Sources" })).toHaveCount(0);
+});
+
+test("a cancelled query does not say it returned something", async ({ page }) => {
+  const query = { key: "22222222-2222-4222-8222-222222222222", tool: "askDatabase", arguments: { sql: "SELECT 1" }, card: { title: "Look up your notes?", text: "SELECT 1", action: "Run" } };
+  await start(page, [done({ stop_reason: "needs_confirmation", pending: query })]);
+  await page.route("**/api/agent/confirm", (route) => route.fulfill({ json: { message: "Not run.", outcome: "cancelled" } }));
+  await ask(page);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(rows(page).last()).toContainText("Cancelled");
+  await expect(page.locator(".confirm-card")).not.toContainText("what it returned");
+});
+
+test("a cell that says No rows is still a row", async ({ page }) => {
+  const result = "SQL: SELECT text FROM journal\n1 row:\ntext\nNo rows.";
+  await start(page, [{ ...tool("askDatabase"), result }, done()]);
+  await ask(page);
+  await expect(rows(page).filter({ hasText: "Ran it: 1 row" })).toBeVisible();
+});
+
+test("Stop takes away the note the agent opened by itself", async ({ page }) => {
+  const one = { type: "found", items: [{ kind: "note", note_id: 7, note_date: "2024-03-11", body_part: "left calf" }] };
+  await start(page, [one]);
+  await ask(page);
+  await expect(page.locator(".note")).toBeVisible();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.locator(".note")).toHaveCount(0);
 });

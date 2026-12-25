@@ -357,7 +357,7 @@ test("search sends the pain level and date range chosen, and Clear resets them",
   await expect(page.locator(".pain-filter")).toContainText("4 or more");
   await page.getByRole("combobox", { name: "Date" }).selectOption("30");
   await page.locator(".search").getByRole("button", { name: "Search" }).click();
-  await expect.poll(() => asked.at(-1)).toEqual({ filters: { min_severity: 4, date_from: "2026-11-25" } });
+  await expect.poll(() => asked.at(-1)).toEqual({ filters: { min_severity: 4, date_from: "2026-11-25", date_to: "2026-12-25" } });
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(pain).toHaveValue("0");
   await expect(page.getByRole("combobox", { name: "Date" })).toHaveValue("");
@@ -588,4 +588,23 @@ test("a save that fails after its form is closed still says so", async ({ page }
   await edit.click();
   release();
   await expect(page.getByRole("alert").filter({ visible: true })).toHaveText("Your changes were not saved. Made-up outage.");
+});
+
+test("saving a new note keeps an edit that is open below", async ({ page }) => {
+  await fakes(page);
+  await page.route("**/api/notes", async (route) => {
+    const newer = [1, 2, 3, 4, 5].map((n) => ({ ...NOTE, id: 100 + n, text: `Newer ${n}.` }));
+    await page.route("**/api/journal", (later) => later.fulfill({ json: [...newer, NOTE] })); // pushes the edited one past five
+    return route.fulfill({ json: { note_id: 101, created: true } });
+  });
+  await page.route("**/api/notes/101", (route) => route.fulfill({ json: { ...NOTE, id: 101 } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("button", { name: "Edit details" }).click();
+  const open = page.locator(".results .confirm");
+  await open.getByRole("textbox", { name: "Body part" }).fill("ankle");
+  await page.getByRole("textbox", { name: "New note" }).fill("Made-up note.");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(rows(page)).toHaveCount(6);
+  await expect(open.getByRole("textbox", { name: "Body part" })).toHaveValue("ankle");
 });

@@ -15,13 +15,16 @@ export default function SettingsPage({ email, onLogOut, onDelete }: { email: str
       onLogOut();
     } catch (problem) {
       // Only a refusal is certain. With no answer, or a server error, you may have been logged out before it failed.
+      const unsure = "Logging out could not be confirmed, so you may still be logged in.";
       const fallback =
         problem instanceof Refused
           ? "You are still logged in. Try again."
           : problem instanceof TypeError
             ? "The connection was lost, so you may still be logged in. Try again."
-            : "Logging out could not be confirmed, so you may still be logged in. Try again.";
-      setFailed({ everywhere, message: messageFor(problem, fallback) });
+            : `${unsure} Try again.`;
+      // The server's own message says what is wrong, not whether you were logged out.
+      const server = messageFor(problem, "");
+      setFailed({ everywhere, message: server ? `${unsure} ${server}` : fallback });
       setBusy(false);
     }
   }

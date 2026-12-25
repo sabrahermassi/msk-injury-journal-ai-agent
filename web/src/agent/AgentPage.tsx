@@ -227,13 +227,13 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 // format_result in app/agent/database.py: "SQL: …", then "No rows.", or a count, the column names and one line per row.
 function table(result: string): { label: string; columns: string[]; rows: string[][] } | null {
   const lines = result.split("\n");
-  if (lines.includes("No rows.")) return { label: "no rows", columns: [], rows: [] };
   const at = lines.findIndex((line) => /^\d+ rows?\b.*:$/.test(line));
-  if (at < 0) return null;
+  // only without a count line: a cell may hold these words too
+  if (at < 0) return lines.includes("No rows.") ? { label: "no rows", columns: [], rows: [] } : null;
   const columns = (lines[at + 1] ?? "").split(" | ");
   const rows = lines.slice(at + 2).map((line) => line.split(" | "));
   // a cell with a line break, or a result that was cut: shown as the text it is instead
-  return rows.every((row) => row.length === columns.length) ? { label: lines[at].slice(0, -1), columns, rows } : null;
+  return rows.length === Number.parseInt(lines[at], 10) && rows.every((row) => row.length === columns.length) ? { label: lines[at].slice(0, -1), columns, rows } : null;
 }
 
 const ranRow = (result: string, time?: string): Row => {
@@ -252,9 +252,8 @@ function stepRows(turn: Turn): Row[] {
   if (turn.steps.length === 0 && !turn.done && turn.error) return [];
   // The emergency check is plain code that runs before the agent, on every question (router.answer).
   const emergency = turn.done?.emergency ?? turn.emergency;
-  const rows: Row[] = [
-    { label: "Checked for emergency signs", state: "done", detail: emergency ? "A warning is shown above the answer." : "No emergency signs found." },
-  ];
+  // a row only when a warning fired: the check misses wordings, so it never says that all is clear
+  const rows: Row[] = emergency ? [{ label: "Checked for emergency signs", state: "done", detail: "A warning is shown above the answer." }] : [];
   // A failed check the agent went on from is a retry. Only the one that ended the run failed.
   const last = turn.done?.stop_reason === "failed_check" ? turn.steps.findLast((step) => step.type === "check") : undefined;
   const choice = turn.steps.find((step) => step.type === "model_call" && step.tools.length > 0);
@@ -372,7 +371,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
   useEffect(() => () => controller.current?.abort(), []);
 
   useEffect(() => {
-    if (opened?.reveal) highlight.current?.scrollIntoView({ block: "nearest" });
+    if (opened?.reveal) (opened.citation ? highlight : panel).current?.scrollIntoView({ block: "nearest" });
   }, [opened]);
 
   // In one column the PDF card is below the history.
@@ -474,7 +473,10 @@ export default function AgentPage({ visible, askFor, onSearch }: {
     picked.current = index;
     update(index, { file: item });
     if (item.kind === "note") void openNote(index, item.note_id, null);
-    else closeNote();
+    else {
+      setShownCard((times) => times + 1);
+      closeNote();
+    }
   }
 
   // A question of the history: open its steps and what it read, or close the one that is open.
@@ -484,6 +486,8 @@ export default function AgentPage({ visible, askFor, onSearch }: {
     setSourcesOf(index);
     const { file, done, shownQuote } = turns[index];
     const citation = done?.citations[shownQuote];
+    // A file of a finished question is one you picked; the running question's file may be its own.
+    if (file && !(running && index === turns.length - 1)) picked.current = index;
     if (file?.kind === "note") void openNote(index, file.note_id, null); // a found file picked over the quotes
     else if (!file && citation) readSource(index, shownQuote, citation);
     else closeNote();
@@ -509,13 +513,24 @@ export default function AgentPage({ visible, askFor, onSearch }: {
     if (event.type === "emergency") update(index, { emergency: { level: event.level, message: event.message } });
     if (event.type === "done") {
       update(index, { done: event, draft: "" });
-      if (picked.current !== index) update(index, { file: null }); // the file shown while it ran
-      if (picked.current !== null) return;
       const first = event.citations[0];
-      if (first && !isDocumentCitation(first)) void openNote(index, first.note_id, first, true);
-      else closeNote();
+      if (picked.current === null && first && !isDocumentCitation(first)) {
+        update(index, { file: null }); // the file shown while it ran
+        void openNote(index, first.note_id, first, true);
+      } else dropAutoRead(index);
     }
-    if (event.type === "error") update(index, { error: event.message });
+    if (event.type === "error") {
+      update(index, { error: event.message });
+      dropAutoRead(index);
+    }
+  }
+
+  // The file a run opened by itself goes when it ends. One you picked in this question stays.
+  function dropAutoRead(index: number) {
+    if (picked.current === index) return;
+    update(index, { file: null });
+    if (picked.current === null) closeNote();
+    else setOpened((current) => (current?.turn === index ? null : current)); // your pick elsewhere stays open
   }
 
   async function ask(text: string) {
@@ -545,7 +560,10 @@ export default function AgentPage({ visible, askFor, onSearch }: {
         },
         current.signal,
       );
-      if (!finished) update(index, { error: "Connection lost." });
+      if (!finished) {
+        update(index, { error: "Connection lost." });
+        dropAutoRead(index);
+      }
     } catch (error) {
       if (current.signal.aborted) return;
       update(index, {
@@ -554,6 +572,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
             ? "The question was rejected. Check it isn't empty or longer than 2000 characters."
             : "Connection lost.",
       });
+      dropAutoRead(index);
     } finally {
       if (controller.current === current) setRunning(false);
     }
@@ -564,6 +583,7 @@ export default function AgentPage({ visible, askFor, onSearch }: {
     controller.current?.abort();
     setRunning(false);
     update(turns.length - 1, { error: "Stopped.", draft: "" });
+    dropAutoRead(turns.length - 1);
     input.current?.focus();
   }
 
@@ -1037,7 +1057,7 @@ function ConfirmCardView({ card, turn, onDecide }: { card: ConfirmCard; turn: Tu
       {turn.done?.pending?.tool === "askDatabase" ? (
         <>
           {turn.decided ? (
-            <p className="confirm-note">The query and what it returned are in the agent history.</p>
+            (turn.outcome === "ran" || turn.outcome === "replayed") && <p className="confirm-note">The query and what it returned are in the agent history.</p>
           ) : (
             <>
               <p className="confirm-note">It only reads your journal. Nothing changes.</p>

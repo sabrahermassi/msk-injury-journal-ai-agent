@@ -21,7 +21,7 @@ agent uses.
 ## How it works
 
 - **Filters are plain SQL**: body part matches when it contains the text, any case ("knee" also finds
-  "Right knee"); Lowest pain is a minimum (6 includes 7); Date is the last 30 days, 3 months or year, or your own From and To, which include both days. No
+  "Right knee"); Lowest pain is a minimum (6 includes 7); Date is the last 30 days, 3 months or year up to today, or your own From and To, which include both days. No
   language model guesses them, unlike the agent's searchNotes, which has no date filter and reads the
   filters from your words. A note without a date never matches a date filter. The page filters your PDFs
   itself, with the same body part and date rules.

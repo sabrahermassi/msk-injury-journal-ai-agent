@@ -36,10 +36,10 @@ function greeting(hour: number) {
 }
 
 // Mounted only while shown, so every visit loads the newest notes.
-export default function TodayPage({ onNewEntry, onViewAll }: { onNewEntry: () => void; onViewAll: () => void }) {
-  const latest = useLatestNotes();
+export default function TodayPage({ edits, onNewEntry, onViewAll }: { edits: number; onNewEntry: () => void; onViewAll: () => void }) {
+  const latest = useLatestNotes(edits); // a correction still on its way when the page opened
   const recent = latest.notes?.slice(0, RECENT) ?? null;
-  const record = useRecord(1);
+  const record = useRecord(1 + edits);
   const [openId, setOpenId] = useState<number | null>(null); // the row showing its whole note
 
   const rail = (
@@ -51,7 +51,7 @@ export default function TodayPage({ onNewEntry, onViewAll }: { onNewEntry: () =>
 
   return (
     <PageLayout welcome title={greeting(new Date().getHours())} intro={<span className="warm">Healing isn't linear, but every step counts.</span>} rail={rail}>
-      <Timeline />
+      <Timeline edits={edits} />
 
       <div className="section-top">
         <h2 className="section-title">Latest entries</h2>

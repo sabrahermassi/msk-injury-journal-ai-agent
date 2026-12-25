@@ -138,7 +138,7 @@ function OpenedNote({ note, quote, onClose }: { note: Note; quote?: string; onCl
 
 // The PDF sections come from code, so "none" is certain there. The others depend on what the AI picked, and it misses things.
 function emptyWords(section: SectionId): string {
-  if (section === "started") return "no cause in your notes.";
+  if (section === "started") return "no cause was picked up. Check your notes.";
   return section === "tests" || section === "medicines" ? "nothing in your PDFs." : "the AI found nothing here. Check your notes.";
 }
 
@@ -343,7 +343,7 @@ function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) 
 
 // You choose pain areas; the facts come from plain code, and the AI only picks which of your sentences go under which topic.
 // `visit` goes up each time the page is shown: the facts reload.
-export default function SummaryPage({ visit }: { visit: number }) {
+export default function SummaryPage({ visit, edits }: { visit: number; edits: number }) {
   const [injuries, setInjuries] = useState<InjurySummary[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0); // "Try again" adds one
@@ -381,7 +381,7 @@ export default function SummaryPage({ visit }: { visit: number }) {
     return () => {
       current = false;
     };
-  }, [visit, attempt]);
+  }, [visit, edits, attempt]);
 
   const areas = named(injuries ?? []);
   const chosen = areas.filter((area) => picked.includes(area.body_part));
