@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import leaf from "../art/leaf.png";
 import { fetchNote, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
 import { messageFor } from "../server-message";
 import Failed from "./Failed";
 import { fetchHighlights, fetchSummary, type InjurySummary } from "./api";
-import { buildSheet, SECTIONS, type Area, type Pick, type SectionId, type Source } from "./sheet";
+import { buildSheet, glance, SECTIONS, shownFacts, type Area, type Pick, type SectionId, type Source } from "./sheet";
+import SummaryIcon from "./SummaryIcon";
 import { sentenceCase } from "./words";
 import "./SummaryPage.css";
 
@@ -127,9 +129,47 @@ function OpenedNote({ note, quote, onClose }: { note: Note; quote?: string; onCl
 }
 
 // The PDF sections come from code, so "none" is certain there. The others depend on what the AI picked, and it misses things.
-function emptyWords(section: SectionId, writing: boolean): string {
-  if (writing) return "Nothing yet.";
-  return section === "tests" || section === "medicines" ? "Nothing in your PDFs." : "The AI found nothing here. Check your notes.";
+function emptyWords(section: SectionId): string {
+  return section === "tests" || section === "medicines" ? "nothing in your PDFs." : "the AI found nothing here. Check your notes.";
+}
+
+const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function QuickFacts({ areas, removed }: { areas: Area[]; removed: string[] }) {
+  return (
+    <section className="card sum-facts">
+      <h2>Quick facts</h2>
+      {areas.map((area) => {
+        const { first, highest, latest } = shownFacts(area, removed);
+        const entries = [area.note_count && counted(area.note_count, "note"), area.documents.length && counted(area.documents.length, "PDF")];
+        const facts = [
+          ["started", "First recorded", first && shortDate(first)],
+          ["pain", "Highest pain", highest !== null && `${highest} / 10`],
+          ["now", "Latest pain", latest && `${latest.level} / 10 · ${shortDate(latest.date)}`],
+          ["entries", "Entries", entries.filter(Boolean).join(", ")],
+        ] as const;
+        return (
+          <div key={area.body_part}>
+            {areas.length > 1 && <h3>{sentenceCase(area.body_part)}</h3>}
+            <dl>
+              {facts.map(
+                ([icon, label, value]) =>
+                  value && (
+                    <div key={label}>
+                      <span className="sum-round">
+                        <SummaryIcon name={icon} />
+                      </span>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ),
+              )}
+            </dl>
+          </div>
+        );
+      })}
+    </section>
+  );
 }
 
 function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) {
@@ -145,6 +185,8 @@ function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) 
     heading,
     lines: built[id].filter((line) => !removed.includes(line.key)),
   }));
+  const blank = SECTIONS.filter(([id]) => !built[id].length); // a topic you emptied yourself is not "nothing found"
+  const unread = written.writing || written.error !== "";
   // Numbered in the order the sheet first uses them.
   const sources = new Map<string, Source>();
   for (const { lines } of sheet) for (const line of lines) for (const source of line.sources) sources.set(source.key, source);
@@ -164,92 +206,137 @@ function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) 
   const total = written.areas.reduce((sum, area) => sum + area.note_count, 0);
 
   return (
-    <div className="columns">
-      <div className="column">
-        {written.writing && (
-          <p className="loading" role="status">
-            Reading your notes: {written.read} of {total}.
-          </p>
-        )}
-        {written.error && <Failed message={written.error} onRetry={onRetry} />}
-        {written.unchecked && <p className="sum-hint">Some of the AI's picks could not be checked against your notes, so they are not shown.</p>}
-        {removed.length > 0 && (
-          <button type="button" className="secondary sum-undo" onClick={() => setRemoved((all) => all.slice(0, -1))}>
-            Undo remove
-          </button>
-        )}
-        <article className="card sum-sheet">
-          <h2>{title(written.areas)}</h2>
-          <p className="sum-hint">{dateRange(written.areas)}</p>
-          {sheet.map(({ id, heading, lines }) => (
-            <section key={id} className={lines.length ? "sum-part" : "sum-part sum-blank"}>
-              <h3>{heading}</h3>
-              {lines.length ? (
-                <p>
-                  {lines.map((line) => (
-                    <span key={line.key} className="sum-line">
-                      {line.text}
-                      {line.sources.map((source) => (
-                        <button type="button" key={source.key} className="sum-mark" aria-label={`Source ${numbers.get(source.key)}`} onClick={() => show(source)}>
-                          {numbers.get(source.key)}
-                        </button>
-                      ))}
-                      <button type="button" className="sum-remove" aria-label={`Remove: ${line.text}`} onClick={() => setRemoved((all) => [...all, line.key])}>
-                        ×
-                      </button>{" "}
-                    </span>
-                  ))}
-                </p>
-              ) : (
-                <p className="sum-hint">{emptyWords(id, written.writing)}</p>
-              )}
-            </section>
+    <>
+      <section className="sum-glance">
+        <span className="sum-leaf">
+          <img src={leaf} alt="" />
+        </span>
+        <div>
+          <h2>At a glance</h2>
+          {written.areas.map((area) => (
+            <p key={area.body_part}>{glance(area, removed)}</p>
           ))}
-        </article>
+        </div>
+      </section>
+      <div className="columns">
+        <div className="column">
+          {written.writing && (
+            <p className="loading" role="status">
+              Reading your notes: {written.read} of {total}.
+            </p>
+          )}
+          {written.error && <Failed message={written.error} onRetry={onRetry} />}
+          {written.unchecked && <p className="sum-hint">Some of the AI's picks could not be checked against your notes, so they are not shown.</p>}
+          {removed.length > 0 && (
+            <button type="button" className="secondary sum-undo" onClick={() => setRemoved((all) => all.slice(0, -1))}>
+              Undo remove
+            </button>
+          )}
+          <article className="card">
+            <header className="sum-title">
+              <span className="sum-round">
+                <SummaryIcon name="body" />
+              </span>
+              <div>
+                <h2>{title(written.areas)}</h2>
+                <p className="sum-hint">{dateRange(written.areas)}</p>
+              </div>
+            </header>
+            {sheet.map(
+              ({ id, heading, lines }) =>
+                lines.length > 0 && (
+                  <section key={id} className="sum-part">
+                    <SummaryIcon name={id} />
+                    <div>
+                      <h3>{heading}</h3>
+                      <ul>
+                        {lines.map((line) => (
+                          <li key={line.key} className="sum-line">
+                            {line.text}
+                            <span className="sum-tools">
+                              {line.sources.map((source) => (
+                                <button type="button" key={source.key} className="sum-mark" aria-label={`Source ${numbers.get(source.key)}`} onClick={() => show(source)}>
+                                  {numbers.get(source.key)}
+                                </button>
+                              ))}
+                              <button type="button" className="sum-remove" aria-label={`Remove: ${line.text}`} onClick={() => setRemoved((all) => [...all, line.key])}>
+                                ×
+                              </button>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </section>
+                ),
+            )}
+            {blank.length > 0 && (
+              <section className="sum-part sum-blank">
+                <SummaryIcon name="info" />
+                <div>
+                  <h3>{unread ? "Nothing yet for" : "Nothing found for"}</h3>
+                  <ul>
+                    {blank.map(([id, heading]) => (
+                      <li key={id}>
+                        {heading}
+                        {!unread && `: ${emptyWords(id)}`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+            )}
+          </article>
+        </div>
+        <div className="sum-side">
+          <QuickFacts areas={written.areas} removed={removed} />
+          <aside className="side card" aria-label="Sources">
+            <h2 className="sum-sources-head">
+              Sources <span className="pill">{counted(sources.size, "source")}</span>
+            </h2>
+            <ol className="sources">
+              {[...sources.values()].map((source) => {
+                const body = (
+                  <>
+                    <span className="source-number">{numbers.get(source.key)}</span>
+                    <span>
+                      {source.kind === "note" && source.quote && <q>{source.quote}</q>}
+                      <span className="cite-source">
+                        {source.kind === "note" ? "Note" : `${source.title} · Open PDF`}, {source.date ? shortDate(source.date) : "no date"}
+                      </span>
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={source.key}>
+                    {source.kind === "pdf" ? (
+                      <a className="cite" href={documentFileUrl(source.documentId)} target="_blank" rel="noopener noreferrer" aria-current={current === source.key} onClick={() => show(source)}>
+                        {body}
+                      </a>
+                    ) : (
+                      <button type="button" className="cite" aria-current={current === source.key} onClick={() => show(source)}>
+                        {body}
+                      </button>
+                    )}
+                    {current === source.key && problem && <p className="error">{problem}</p>}
+                    {current === source.key && opened && (
+                      <OpenedNote
+                        note={opened.note}
+                        quote={opened.quote}
+                        onClose={() => {
+                          setOpened(null);
+                          setCurrent("");
+                        }}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </aside>
+        </div>
       </div>
-      <aside className="side card" aria-label="Sources">
-        <h2>Sources</h2>
-        <ol className="sources">
-          {[...sources.values()].map((source) => {
-            const body = (
-              <>
-                <span className="source-number">{numbers.get(source.key)}</span>
-                <span>
-                  {source.kind === "note" && source.quote && <q>{source.quote}</q>}
-                  <span className="cite-source">
-                    {source.kind === "note" ? "Note" : `${source.title} · Open PDF`}, {source.date ? shortDate(source.date) : "no date"}
-                  </span>
-                </span>
-              </>
-            );
-            return (
-              <li key={source.key}>
-                {source.kind === "pdf" ? (
-                  <a className="cite" href={documentFileUrl(source.documentId)} target="_blank" rel="noopener noreferrer" aria-current={current === source.key} onClick={() => show(source)}>
-                    {body}
-                  </a>
-                ) : (
-                  <button type="button" className="cite" aria-current={current === source.key} onClick={() => show(source)}>
-                    {body}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-        {problem && <p className="error">{problem}</p>}
-        {opened && (
-          <OpenedNote
-            note={opened.note}
-            quote={opened.quote}
-            onClose={() => {
-              setOpened(null);
-              setCurrent("");
-            }}
-          />
-        )}
-      </aside>
-    </div>
+    </>
   );
 }
 
@@ -335,11 +422,6 @@ export default function SummaryPage({ visit }: { visit: number }) {
       <button type="button" onClick={write} disabled={!chosen.length || writing}>
         {writing ? "Writing…" : "Write my summary"}
       </button>
-      {written && (
-        <button type="button" className="secondary sum-print" onClick={() => window.print()} disabled={writing}>
-          Print
-        </button>
-      )}
     </div>
   );
 
@@ -348,6 +430,11 @@ export default function SummaryPage({ visit }: { visit: number }) {
       <div className={written ? undefined : "start"}>
         <header className={written ? "page-head" : "page-head start-head"}>
           <h1>Doctor summary</h1>
+          {written && (
+            <button type="button" className="secondary sum-print" onClick={() => window.print()} disabled={writing}>
+              <SummaryIcon name="print" /> Print
+            </button>
+          )}
           <p>{written ? "Your own sentences, sorted by AI. Every line has its source on the side." : "Choose where it hurts, and get one story to show your doctor."}</p>
         </header>
         {toolbar}
