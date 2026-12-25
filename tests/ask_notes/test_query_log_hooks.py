@@ -10,6 +10,7 @@ from datetime import date
 import pytest
 
 from app.agent.tools import AskNotesArgs, ask_notes
+from app.ask_notes import answer
 from app.ask_notes.answer import MIN_SCORE
 from app.ask_notes.retrieve import RetrievedChunk
 from app.core import query_log
@@ -122,3 +123,19 @@ def test_a_second_call_replaces_the_first_calls_facts(replies: list[str], saved_
     assert (trace.scope, trace.outcome, trace.chunk_ids, trace.scores) == ("urgent", "refused", [], [])
     assert (trace.quote_check, trace.dropped_by_threshold) == (None, None)
     assert trace.input_tokens == 100 and trace.retrieval_ms == retrieval_ms  # kept, not reset
+
+
+def test_the_log_holds_the_passages_the_model_was_given_after_a_top_up(
+    replies: list[str], saved_traces: list[QueryTrace], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mixed = [chunk.model_copy(update={"body_part": part}) for chunk, part in zip(CHUNKS, ["ankle", "shoulder"])]
+    topped = CHUNKS[0].model_copy(update={"chunk_id": 9, "body_part": "shoulder"})
+    monkeypatch.setattr(
+        "app.ask_notes.answer.best_search", lambda q, m, f, k, u: [topped] if f and f.body_part else mixed
+    )
+    replies.append(NOT_IN_NOTES)
+    with query_log.tracing("agent", user_id="test-user"):
+        answer.ask(QUESTION, "nomic-embed-text", user_id="test-user", body_parts=["shoulder"])
+    trace = only_trace(saved_traces)
+    assert trace.chunk_ids == [mixed[1].chunk_id, 9] and trace.scores == [mixed[1].score, topped.score]
+

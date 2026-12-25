@@ -177,7 +177,7 @@ holds the user's earlier questions, so a name from one of those passes.
 
 Two queries are sent back before they run: one that filters on a word you didn't use, and one single average for a question about
 "better" or "worse", which needs the pain by date. The answer to a query rounds an average to one decimal, and says
-"Nothing in your journal matches" when there is no value.
+"Your journal has no value for that" when there is no value.
 
 ## Clarifying questions in detail
 

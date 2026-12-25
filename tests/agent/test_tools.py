@@ -232,6 +232,10 @@ def test_a_misspelled_body_part_is_spelled_as_in_the_notes(typed: str, meant: st
     ("is my knee or my hip worse", ["hip", "knee"]),
     ("do my knees hurt after running", ["knee"]),
     ("when did I get back to running", []),
+    ("when was I back to normal", []),
+    ("what helped my shoulder and back", ["back", "shoulder"]),
+    ("did my knee or back get worse", ["back", "knee"]),
+    ("did I get back pain", ["back"]),
     ("what helped my lower back", ["back"]),
     ("what helped the left side", []),
 ])

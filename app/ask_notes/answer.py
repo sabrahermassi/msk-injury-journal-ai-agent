@@ -409,10 +409,15 @@ def ask(
         return log_result(AskResult(answer=scope_message(scope), citations=[], refused=True, scope=logged_scope(scope)))
     if body_parts:
         base = filters or SearchFilters()
+        trace = query_log.current()
+        dropped = trace.dropped_by_threshold if trace else None
         chunks = only_about(
             body_parts, chunks,
             lambda part: search_chunks(question, embed_model, base.model_copy(update={"body_part": part}), top_k, user_id), top_k,
         )
+        if trace is not None:  # each top-up search logged its own results: the row holds what the model is given
+            trace.chunk_ids, trace.scores = [c.chunk_id for c in chunks], [c.score for c in chunks]
+            trace.dropped_by_threshold = dropped
     if not chunks:
         return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
     if on_found:  # before the model writes: the page can say what is being read

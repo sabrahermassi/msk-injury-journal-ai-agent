@@ -25,6 +25,7 @@ from app.agent.database import (
     plain_answer,
     run_query,
     safe_reason,
+    NO_VALUE,
     NOTHING_FOUND,
     without_useless_order,
 )
@@ -330,6 +331,6 @@ def test_the_check_gives_back_the_query_that_will_run(notes_count: int) -> None:
     assert isinstance(args, AskDatabaseArgs) and args.sql == "SELECT max(note_date) FROM journal"
 
 
-@pytest.mark.parametrize(("value", "said"), [(None, NOTHING_FOUND), ("3.8571428571428571", "Avg: 3.9"), ("3.0000000000000000", "Avg: 3")])
+@pytest.mark.parametrize(("value", "said"), [(None, NO_VALUE), ("3.8571428571428571", "Avg: 3.9"), ("3.0000000000000000", "Avg: 3")])
 def test_an_average_is_rounded_and_no_value_is_never_unknown(value: str | None, said: str) -> None:
     assert plain_answer(QueryResult("SELECT avg(severity) FROM journal", ["avg"], [(value,)], False)) == said

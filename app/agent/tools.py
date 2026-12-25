@@ -373,14 +373,18 @@ def spelled(question: str, parts: list[str]) -> str:
 
 NOT_A_BODY_PART = {"left", "right", "upper", "lower", "both", "side"}
 WHERE_WORDS = NOT_A_BODY_PART | {"and", "the", "front", "outer", "inner", "outside", "inside", "middle", "top", "bottom", "area"}
-# "when did I get back to running" names no body part
-GET_BACK = re.compile(r"(?<!\bmy )(?<!\blower )(?<!\bupper )(?<!\bthe )\bback\b", re.IGNORECASE)
+# "when did I get back to running" names no body part. Only these phrasings: a "back" wrongly dropped loses the back notes.
+GOING_BACK = re.compile(
+    r"\b(?:get|gets|got|gotten|getting|go|goes|going|gone|went|come|comes|came|coming) back\b(?! (?:pain|ache|injury|spasm))"
+    r"|(?<!\bmy )(?<!\blower )(?<!\bupper )(?<!\bthe )\bback (?=to (?:\w+ing|normal|work)\b)",
+    re.IGNORECASE,
+)
 
 
 def parts_named(question: str, parts: list[str]) -> list[str]:
     """The words of the saved body parts that the question names: "knee" and "hip" in "is my knee or my hip worse"."""
     names = {word for part in parts for word in re.findall(r"[a-z]{3,}", part.lower())} - WHERE_WORDS
-    said = set(re.findall(r"[a-z]+", GET_BACK.sub(" ", question).lower()))
+    said = set(re.findall(r"[a-z]+", GOING_BACK.sub(" ", question).lower()))
     return sorted(name for name in names if name in said or f"{name}s" in said)
 
 

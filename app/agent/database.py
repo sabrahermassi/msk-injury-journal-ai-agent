@@ -272,6 +272,8 @@ def searched_for(sql: str) -> str:
 
 
 NOTHING_FOUND = "Nothing in your journal matches. Try naming a body part, or search your journal for your own words."
+# rows can match with that field left empty, so this does not say that no note matched
+NO_VALUE = "Your journal has no value for that. Try naming a body part, or search your journal for your own words."
 
 
 def shown(value: Any) -> str:
@@ -297,8 +299,8 @@ def plain_answer(result: QueryResult) -> str:
             if re.search(r"\bWHERE\b", result.sql, re.IGNORECASE):
                 return f"{notes} {'matches' if int(str(value)) == 1 else 'match'}."
             return f"{notes}."
-        if value is None:  # max() or avg() over no rows
-            return NOTHING_FOUND
+        if value is None:  # max() or avg() over no rows, or over rows where the field is empty
+            return NO_VALUE
         name = result.columns[0].replace("_", " ").capitalize()
         return f"{name}: {shown(value)}"
     found = f"{len(result.rows)} result{'' if len(result.rows) == 1 else 's'}"

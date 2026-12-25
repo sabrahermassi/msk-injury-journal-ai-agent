@@ -15,7 +15,7 @@ main:has(.ask-start) {
   flex-direction: column;
   justify-content: center;
   width: 100%;
-  height: calc(100dvh - var(--page-top) - var(--page-bottom));
+  min-height: calc(100dvh - var(--page-top) - var(--page-bottom));
   padding-top: 24px; /* evens out the page's deeper bottom padding */
 }
 

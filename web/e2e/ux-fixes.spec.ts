@@ -608,3 +608,11 @@ test("saving a new note keeps an edit that is open below", async ({ page }) => {
   await expect(rows(page)).toHaveCount(6);
   await expect(open.getByRole("textbox", { name: "Body part" })).toHaveValue("ankle");
 });
+
+test("in a short window the Ask page starts at its heading, not above the screen", async ({ page }) => {
+  await fakes(page);
+  await page.setViewportSize({ width: 910, height: 430 });
+  await openAsk(page);
+  const heading = await page.getByRole("heading", { level: 1 }).filter({ visible: true }).boundingBox();
+  expect(heading!.y).toBeGreaterThanOrEqual(0);
+});
