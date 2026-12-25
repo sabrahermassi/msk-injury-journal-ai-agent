@@ -420,55 +420,56 @@ class AskDatabaseArgs(BaseModel):
     )
 
 
-def ask_database(args: AskDatabaseArgs) -> str:
-    return format_result(run_query(args.sql))
+def ask_database(args: AskDatabaseArgs, user_id: str) -> str:
+    return format_result(run_query(args.sql, user_id), hint_for=user_id)
 
 
-def ask_database_confirmed(args: AskDatabaseArgs) -> tuple[str, str]:
+def ask_database_confirmed(args: AskDatabaseArgs, user_id: str) -> tuple[str, str]:
     """After Run: a plain sentence for the user, and the SQL with the rows (no hint) folded under it."""
-    result = run_query(args.sql)
-    return plain_answer(result), format_result(result, hint=False)
+    result = run_query(args.sql, user_id)
+    return plain_answer(result), format_result(result)
 
 
-ASK_DATABASE = Tool(
-    name="askDatabase",
-    description=(
-        "Answer questions that need counting, totals, averages, earliest or latest dates, or ranking across "
-        f"all of the user's notes, by writing one PostgreSQL SELECT query. The only table is {SCHEMA}. "
-        # Asked "How many notes do I have?" after knee questions, the model copied the old example
-        # (WHERE body_part = 'knee') word for word, and got 0: body parts are stored like 'right knee'.
-        "Count all notes: SELECT count(*) FROM journal. Filter only on what the question names. "
-        "A body part may have a side ('right knee'): match it with ILIKE, for example body_part ILIKE '%ankle%'. "
-        # "most painful" returned null, because DESC puts empty values first in Postgres
-        "Some notes have no severity or body part: sort with ORDER BY severity DESC NULLS LAST. "
-        # "What did I write in March 2026?" became a count with an ankle filter
-        "To list the notes of a month or dates (searchNotes has no date filter): SELECT note_date, body_part, "
-        "severity, text FROM journal WHERE note_date >= '2026-03-01' AND note_date < '2026-04-01' ORDER BY note_date. "
-        # Without examples the model failed on rankings (the empty body part came first), "most notes in a month", averages and
-        # arithmetic. They use other body parts and years than the golden set, so a test question is never an example.
-        "Examples. Most common body part: SELECT body_part, count(*) FROM journal WHERE body_part IS NOT NULL "
-        "GROUP BY body_part ORDER BY count(*) DESC LIMIT 1. "
-        # No text value like 'YYYY-MM' here: the agent refuses a query with a text value the question does not
-        # mention, and the model copied that example 6 times in the golden run (db-3).
-        "Busiest month of a year: SELECT extract(month FROM note_date) AS month, count(*) FROM journal "
-        "WHERE note_date >= '2020-01-01' AND note_date < '2021-01-01' GROUP BY month ORDER BY count(*) DESC LIMIT 1. "
-        "Average in a year: SELECT avg(severity) FROM journal WHERE severity IS NOT NULL "
-        "AND note_date >= '2020-01-01' AND note_date < '2021-01-01'. "
-        "How many points above 3 is the worst wrist note: SELECT max(severity) - 3 FROM journal "
-        "WHERE body_part ILIKE '%wrist%'. "
-        "How many points did the elbow drop between two dates: SELECT (SELECT max(severity) FROM journal "
-        "WHERE body_part ILIKE '%elbow%' AND note_date = '2020-03-01') - (SELECT max(severity) FROM journal "
-        "WHERE body_part ILIKE '%elbow%' AND note_date = '2020-04-01'). "
-        "Use max() for each date: a date can have two notes, and a plain subquery with two rows is an error. "
-        "Do the arithmetic in SQL, and answer with the number. "
-        "Returns the SQL and the rows. Not for searching notes by topic: use searchNotes or askNotes."
-    ),
-    args_model=AskDatabaseArgs,
-    run=ask_database,
-    untrusted=True,
-    confirm_if=lambda args: args.confidence == "low",  # unsure: show the SQL and let the user decide
-    confirmed=ask_database_confirmed,
-)
+def ask_database_tool(user_id: str) -> Tool:
+    return Tool(
+        name="askDatabase",
+        description=(
+            "Answer questions that need counting, totals, averages, earliest or latest dates, or ranking across "
+            f"all of the user's notes, by writing one PostgreSQL SELECT query. The only table is {SCHEMA}. "
+            # Asked "How many notes do I have?" after knee questions, the model copied the old example
+            # (WHERE body_part = 'knee') word for word, and got 0: body parts are stored like 'right knee'.
+            "Count all notes: SELECT count(*) FROM journal. Filter only on what the question names. "
+            "A body part may have a side ('right knee'): match it with ILIKE, for example body_part ILIKE '%ankle%'. "
+            # "most painful" returned null, because DESC puts empty values first in Postgres
+            "Some notes have no severity or body part: sort with ORDER BY severity DESC NULLS LAST. "
+            # "What did I write in March 2026?" became a count with an ankle filter
+            "To list the notes of a month or dates (searchNotes has no date filter): SELECT note_date, body_part, "
+            "severity, text FROM journal WHERE note_date >= '2026-03-01' AND note_date < '2026-04-01' ORDER BY note_date. "
+            # Without examples the model failed on rankings (the empty body part came first), "most notes in a month", averages
+            # and arithmetic. They use other body parts and years than the golden set, so a test question is never an example.
+            "Examples. Most common body part: SELECT body_part, count(*) FROM journal WHERE body_part IS NOT NULL "
+            "GROUP BY body_part ORDER BY count(*) DESC LIMIT 1. "
+            # No text value like 'YYYY-MM' here: the agent refuses a query with a text value the question does not
+            # mention, and the model copied that example 6 times in the golden run (db-3).
+            "Busiest month of a year: SELECT extract(month FROM note_date) AS month, count(*) FROM journal "
+            "WHERE note_date >= '2020-01-01' AND note_date < '2021-01-01' GROUP BY month ORDER BY count(*) DESC LIMIT 1. "
+            "Average in a year: SELECT avg(severity) FROM journal WHERE severity IS NOT NULL "
+            "AND note_date >= '2020-01-01' AND note_date < '2021-01-01'. "
+            "How many points above 3 is the worst wrist note: SELECT max(severity) - 3 FROM journal "
+            "WHERE body_part ILIKE '%wrist%'. "
+            "How many points did the elbow drop between two dates: SELECT (SELECT max(severity) FROM journal "
+            "WHERE body_part ILIKE '%elbow%' AND note_date = '2020-03-01') - (SELECT max(severity) FROM journal "
+            "WHERE body_part ILIKE '%elbow%' AND note_date = '2020-04-01'). "
+            "Use max() for each date: a date can have two notes, and a plain subquery with two rows is an error. "
+            "Do the arithmetic in SQL, and answer with the number. "
+            "Returns the SQL and the rows. Not for searching notes by topic: use searchNotes or askNotes."
+        ),
+        args_model=AskDatabaseArgs,
+        run=partial(ask_database, user_id=user_id),
+        untrusted=True,
+        confirm_if=lambda args: args.confidence == "low",  # unsure: show the SQL and let the user decide
+        confirmed=partial(ask_database_confirmed, user_id=user_id),
+    )
 
 
 # ---------- tool 7: askUser, a clarifying question ----------
@@ -497,16 +498,14 @@ ASK_USER = Tool(
 
 
 def default_registry(user_id: str) -> ToolRegistry:
-    """This user's registry. The model never sees or picks the user: it is no tool's argument.
-
-    askDatabase is the exception: it reads the journal view, which holds only the notes of "demo" (#220, part C)."""
+    """This user's registry. The model never sees or picks the user: it is no tool's argument."""
     registry = ToolRegistry(user_id)
     registry.register(CALCULATOR)
     registry.register(search_notes_tool(user_id))
     registry.register(ask_notes_tool(user_id))
     registry.register(add_note_tool(user_id))
     registry.register(remember_fact_tool(user_id))
-    registry.register(ASK_DATABASE)
+    registry.register(ask_database_tool(user_id))
     registry.register(ASK_USER)
     return registry
 

@@ -60,7 +60,7 @@ def fake_agent(called: list[str]) -> Any:
 
 @pytest.fixture(autouse=True)
 def no_database(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hybrid, "known_body_parts", lambda: ["right knee", "lower back", "wrist"])
+    monkeypatch.setattr(hybrid, "known_body_parts", lambda user_id: ["right knee", "lower back", "wrist"])
 
 
 # ---------- the code rules ----------
@@ -193,16 +193,16 @@ def test_body_part_in_the_question(question: str, part: str | None) -> None:
 
 
 def test_search_arguments_add_the_filters_the_question_names() -> None:
-    assert search_arguments("Show my knee notes") == {"query": "Show my knee notes", "body_part": "knee"}
-    assert search_arguments("Find notes where the severity was 7 or more")["min_severity"] == 7
-    assert "min_severity" not in search_arguments("Find notes where the severity was 70 or more")
+    assert search_arguments("Show my knee notes", "test-user") == {"query": "Show my knee notes", "body_part": "knee"}
+    assert search_arguments("Find notes where the severity was 7 or more", "test-user")["min_severity"] == 7
+    assert "min_severity" not in search_arguments("Find notes where the severity was 70 or more", "test-user")
 
 
 def test_search_without_the_body_part_list_still_works() -> None:
-    def down() -> list[str]:
+    def down(user_id: str) -> list[str]:
         raise ConnectionError("database is down")
 
-    assert search_arguments("Show my knee notes", down) == {"query": "Show my knee notes"}
+    assert search_arguments("Show my knee notes", "test-user", down) == {"query": "Show my knee notes"}
 
 
 # ---------- the examples and the calibration ----------
@@ -390,3 +390,16 @@ def test_searchnotes_does_not_stream() -> None:
     run_hybrid("show wrist notes", router_for({"show wrist notes": 5}), registry([]), fake_agent([]),
                on_event=events.append)
     assert [e["type"] for e in events] == ["route", "tool"]
+
+
+def test_the_body_parts_are_those_of_the_user_who_asks(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked_for: list[str] = []
+
+    def body_parts(user_id: str) -> list[str]:
+        asked_for.append(user_id)
+        return ["wrist"]
+
+    monkeypatch.setattr(hybrid, "known_body_parts", body_parts)
+    tools = registry([])
+    run_hybrid("show wrist notes", router_for({"show wrist notes": 5}), tools, fake_agent([]))
+    assert asked_for == [tools.user_id]

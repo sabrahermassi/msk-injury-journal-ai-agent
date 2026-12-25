@@ -246,7 +246,7 @@ flowchart TB
 7. **Ask from an MCP client** (stdio)
    - The client starts the MCP server on the machine.
    - The emergency check runs on the question of askNotes and the query of searchNotes. askDatabase takes only SQL, so the check does not see the user's words for that tool.
-   - searchNotes, askNotes or askDatabase run as in flow 1, as the default user, with note text labelled as data.
+   - searchNotes, askNotes or askDatabase run as in flow 1, as the user in `MCP_USER_EMAIL`, with note text labelled as data.
    - The result goes back to the client.
    - Nothing is written.
 

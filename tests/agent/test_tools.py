@@ -181,16 +181,17 @@ def test_a_confirmed_query_gives_a_plain_answer_and_details(monkeypatch: pytest.
     from app.agent.writes import WriteResult, confirm_write
 
     sql = "SELECT count(*) FROM journal WHERE body_part ILIKE '%knee%'"
-    monkeypatch.setattr(tools, "run_query", lambda query: QueryResult(query, ["count"], [(4,)], False))
+    monkeypatch.setattr(tools, "run_query", lambda query, user_id: QueryResult(query, ["count"], [(4,)], False))
     request = PendingWrite("askDatabase", {"sql": sql, "confidence": "low"}, "k", writes=False)
     assert confirm_write(request, default_registry("test-user")) == WriteResult("4 notes about knee.", "ran", f"SQL: {sql}\n1 row:\ncount\n4")
 
 
 def test_ask_database_description_has_examples_that_are_not_golden_questions() -> None:
     """Experiment 2: ranking without empty values, busiest month, average, arithmetic in SQL."""
-    from app.agent.tools import ASK_DATABASE
+    from app.agent.tools import ask_database_tool
 
-    text = ASK_DATABASE.description
+    ask_database = ask_database_tool("test-user")
+    text = ask_database.description
     needed_in_text = ("body_part IS NOT NULL", "extract(month FROM note_date)", "avg(severity)", "max(severity) - 3",
                       "arithmetic in SQL", "(SELECT max(severity) FROM journal", "a date can have two notes")
     for needed in needed_in_text:
@@ -203,9 +204,10 @@ def test_ask_database_description_has_examples_that_are_not_golden_questions() -
 def test_the_month_example_is_not_blocked_by_the_unasked_filter_check() -> None:
     """Experiment 3: the model copied the example, and the check refused 'YYYY-MM' six times in a row."""
     from app.agent.agent import unasked_filters
-    from app.agent.tools import ASK_DATABASE
+    from app.agent.tools import ask_database_tool
 
-    start = ASK_DATABASE.description.index("Busiest month of a year: ") + len("Busiest month of a year: ")
-    example = ASK_DATABASE.description[start:ASK_DATABASE.description.index(" LIMIT 1.", start) + len(" LIMIT 1")]
+    ask_database = ask_database_tool("test-user")
+    start = ask_database.description.index("Busiest month of a year: ") + len("Busiest month of a year: ")
+    example = ask_database.description[start:ask_database.description.index(" LIMIT 1.", start) + len(" LIMIT 1")]
     assert example.startswith("SELECT extract(month FROM note_date)")
     assert unasked_filters(example, "In which month of 2020 did I write the most notes?") == []

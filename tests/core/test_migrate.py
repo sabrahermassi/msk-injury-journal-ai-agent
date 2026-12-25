@@ -106,6 +106,7 @@ def test_an_old_database_and_a_fresh_one_end_the_same_and_the_rows_are_kept(new_
     def rows() -> dict[str, list[tuple[Any, ...]]]:
         return {t: old.execute(sql.SQL("SELECT * FROM {} ORDER BY 1, 2").format(sql.Identifier(t))).fetchall() for t in tables}
 
+    old.execute("SET app.user_id = 'demo'")  # the new journal view shows only this user; the old one always showed demo
     before = rows()
     assert all(before.values())  # a table without a row would prove nothing
     migrate(old)

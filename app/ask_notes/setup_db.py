@@ -20,6 +20,7 @@ def setup_db() -> None:
         with conn.transaction():
             setup_writer(conn)  # first: it refuses a writer that is also the reader, before the reader is touched
             setup_reader(conn)
+            check_user_setting_protected(conn)
 
 
 # The tables the service reads and writes. A new table is added here, then setup_db is run again.
@@ -170,6 +171,22 @@ def check_reader_isolated(conn: psycopg.Connection, user: str) -> None:
         raise ValueError(
             f"{user} can still reach {names}. It must only read the journal view: remove its other grants, "
             "its role memberships and any grant to PUBLIC, then run setup_db again."
+        )
+
+
+def check_user_setting_protected(conn: psycopg.Connection) -> None:
+    """The journal view shows the notes of the user in app.user_id. SQL that may run set_config could name another
+    user, so only the admin may. Checked on every run: a later GRANT can give it back."""
+    can_change = conn.execute(
+        "SELECT rolname FROM pg_roles WHERE NOT rolsuper AND rolname <> current_user"
+        " AND has_function_privilege(oid, 'pg_catalog.set_config(text, text, boolean)', 'EXECUTE') ORDER BY 1"
+    ).fetchall()
+    if can_change:
+        names = ", ".join(row[0] for row in can_change)
+        raise ValueError(
+            f"{names} can run set_config, so askDatabase could read another user's notes. As the admin, run "
+            "REVOKE EXECUTE ON FUNCTION pg_catalog.set_config(text, text, boolean) FROM PUBLIC; "
+            "remove any other grant of it, then run setup_db again."
         )
 
 

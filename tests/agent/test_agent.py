@@ -444,15 +444,16 @@ def test_a_write_the_user_asked_for_is_proposed(question: str) -> None:
 
 def database_registry(ran: list[str]) -> ToolRegistry:
     """askDatabase's real arguments and confirm rule, with a fake run (no database)."""
-    from app.agent.tools import ASK_DATABASE
+    from app.agent.tools import ask_database_tool
 
+    ask_database = ask_database_tool("test-user")
     def run(args: Any) -> str:
         ran.append(args.sql)
         return "SQL: ...\n1 row:\nn\n23"
 
     registry = ToolRegistry("test-user")
-    registry.register(Tool(ASK_DATABASE.name, ASK_DATABASE.description, ASK_DATABASE.args_model, run,
-                           confirm_if=ASK_DATABASE.confirm_if))
+    registry.register(Tool(ask_database.name, ask_database.description, ask_database.args_model, run,
+                           confirm_if=ask_database.confirm_if))
     return registry
 
 
@@ -772,11 +773,12 @@ def test_a_question_about_the_notes_never_gets_an_answer_without_a_tool() -> Non
 
 def test_the_database_example_does_not_push_a_filter() -> None:
     """The old example (WHERE body_part = 'knee') was copied into "How many notes do I have?"."""
-    from app.agent.tools import ASK_DATABASE
+    from app.agent.tools import ask_database_tool
 
-    assert "body_part = 'knee'" not in ASK_DATABASE.description
-    assert "SELECT count(*) FROM journal." in ASK_DATABASE.description and "ILIKE" in ASK_DATABASE.description
-    assert "NULLS LAST" in ASK_DATABASE.description  # "most painful" returned the notes with no severity
+    ask_database = ask_database_tool("test-user")
+    assert "body_part = 'knee'" not in ask_database.description
+    assert "SELECT count(*) FROM journal." in ask_database.description and "ILIKE" in ask_database.description
+    assert "NULLS LAST" in ask_database.description  # "most painful" returned the notes with no severity
 
 
 def test_sql_in_an_answer_needs_a_real_query() -> None:

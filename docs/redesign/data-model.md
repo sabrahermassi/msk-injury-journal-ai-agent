@@ -123,20 +123,22 @@ Holds ids and fingerprints only, never note text.
 ```sql
 CREATE VIEW journal WITH (security_barrier) AS
 SELECT id, note_date, body_part, injury, cause, severity, text
-FROM notes WHERE user_id = 'demo';
+FROM notes WHERE user_id = current_setting('app.user_id', true);
 ```
 
-- Only the `demo` user's notes. No other user's rows, no chunks, no vectors, no other table.
+- Only the notes of the user set for the query. With no user set: no rows. No chunks, no vectors, no other table.
+- **Who sets the user:** `read_as` in `app/agent/database.py`, with `SET LOCAL app.user_id`, which ends with the transaction. The model never sees or picks it.
+- **The model's SQL can't change it:** `SET` can't run inside a `SELECT`, and only the admin may run `set_config`. Migration 003 takes that right from `PUBLIC`, and `setup_db` stops if anyone else has it.
 - `security_barrier` stops a function in the reader's `WHERE` from seeing rows the view hides.
 
 ### `user_id` on every row
 
 - **Present on:** `notes`, `documents`, `query_log`, `memory_facts` and `write_requests`. `chunks` reach it through `notes` or `documents`.
 - **Why:** login needed no new column: it existed, and every query already filtered on it.
-- **Not enough for the SQL tool:** the `journal` view filters on the fixed value `'demo'`, not on the signed-in user. Project 4.2 must change the view to filter on the signed-in user before `askDatabase` can answer for anyone else.
+- **The SQL tool:** the model writes that query, so the `journal` view does the filtering, not the query.
 - **Where it comes from:** the session, looked up on every request (`CurrentUser` in `app/core/auth_router.py`), never the request itself. The terminal programs and the MCP server look up the email they are given. The evals have their own users: `golden` for the agent, `eval` for search. Every other function must be given the user, and `tests/test_user_id.py` refuses a default. The agent's tools are made for one user, and the model never sees or picks it.
 - **Moving rows:** `app.core.accounts move-data` gives every row of one user to an account, in one transaction. It finds the tables by their `user_id` column, and leaves `sessions` and `login_links` alone.
-- **Still fixed in the database:** the `journal` view. It changes in #220, part C. `notes.user_id` has no default, so a save that names no user is refused.
+- **No default in the database:** `notes.user_id` has none, so a save that names no user is refused.
 
 ### Accounts: `users`, `sessions`, `login_links`
 
@@ -271,7 +273,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 | --- | --- | --- | --- |
 | `injury` | `POSTGRES_USER` in `docker-compose.yml`, a superuser | Everything. Owns the tables. | `setup_db` and the benchmark's role setup (`ADMIN_DATABASE_URL`). Also the AI service, until `ADMIN_DATABASE_URL` is set. |
 | `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the nine tables; use their sequences. Nothing else. | The AI service for every read and write. |
-| `injury_reader` | `READER_DATABASE_URL`, made by `setup_db` | Log in, and `SELECT` on the `journal` view. Nothing else. | The agent's SQL tool (`askDatabase`). |
+| `injury_reader` | `READER_DATABASE_URL`, made by `setup_db` | Log in, and `SELECT` on the `journal` view, which shows the user set for the query. Nothing else. | The agent's SQL tool (`askDatabase`). |
 | `redesign_eval` | Made by `app/redesign/compare.py`, `NOLOGIN` | Reads one temporary copy of one user's rows. | The re-architecture benchmark, for the model's untrusted SQL. |
 
 **`injury_reader` in detail**
@@ -280,6 +282,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 - `REVOKE ALL` on every table in `public`, then `GRANT SELECT ON journal`.
 - `setup_db` then checks what the role can really reach, through role membership or `PUBLIC` too, and stops with an error if it can reach anything but the view.
 - It cannot be the same user as `DATABASE_URL`, and it cannot be a superuser.
+- It cannot run `set_config`. `setup_db` stops if any user but the admin can, and prints the command that fixes it.
 
 **`injury_writer` in detail** (built in `setup_writer`, `app/ask_notes/setup_db.py`)
 
@@ -460,14 +463,14 @@ days. Only the admin reads them. A backup holds them until it is deleted, after 
 | --- | --- | --- | --- |
 | `injury` (admin) | `ADMIN_DATABASE_URL` | Everything. Migrations and setup only | built |
 | `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; `answer_reports`: add, delete, read `user_id` only; read `schema_migrations`, from #234 | #218 to #236 |
-| `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | #220 |
+| `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | built |
 | `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add, and read `at` and `action`, for the alerts. Worker reports: all. `answer_reports`: delete old rows, read `created_at` only. Query log and steps: also read, for the alerts, and delete old rows. `backup_runs`: read, for the late-backup alert | #222, #225, #229, #230, #234, #236, #245 |
 | `injury_backup` | `BACKUP_DATABASE_URL` | Read every table and every sequence, run `set_config`. Write backup records only | #236 |
 
 - A right on a table does not cover its id sequence. A user that adds rows also needs `USAGE` on that table's sequence.
 - The backup rights were tried on an empty Postgres 17 with all these tables: `pg_dump` as `injury_backup`, then a restore, both worked. Without the sequences or `set_config`, `pg_dump` stops.
-- The `journal` view becomes `WHERE user_id = current_setting('app.user_id', true)`: with no user set it shows nothing.
-- `EXECUTE` on `set_config` is taken from `PUBLIC`, so the model's SQL cannot change that setting. Only the admin and `injury_backup` have it: `pg_dump` calls it when it connects. The check in `setup_db` (#220) allows those two and no one else.
+- The `journal` view is `WHERE user_id = current_setting('app.user_id', true)`: with no user set it shows nothing.
+- `EXECUTE` on `set_config` is taken from `PUBLIC`, so the model's SQL cannot change that setting. Only the admin has it now. `injury_backup` needs it too, because `pg_dump` calls it when it connects: #236 adds that user to the check in `setup_db`, which today allows only the admin.
 
 ### Moving the owner's data from `demo`
 
