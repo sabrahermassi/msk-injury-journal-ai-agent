@@ -56,13 +56,13 @@ test("a wrong password says so, the right one opens the app, and log out closes 
   expect(state.sent.map((call) => call.path)).toEqual(["login", "login", "logout"]);
 });
 
-test("log out that fails says you are still logged in", async ({ page }) => {
+test("log out with a server error does not claim you are still logged in", async ({ page }) => {
   await api(page, true);
   await page.route("**/api/auth/logout", (route) => route.fulfill({ status: 502, json: { error: "x" } }));
   await page.goto("/");
   await settings(page).click();
   await page.getByRole("button", { name: "Log out", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText("You are still logged in. Try again.");
+  await expect(page.getByRole("alert")).toHaveText("Logging out could not be confirmed, so you may still be logged in. Try again.");
   await expect(settingsPage(page)).toBeVisible();
 });
 
@@ -75,13 +75,13 @@ test("log out everywhere ends every session", async ({ page }) => {
   expect(state.sent.map((call) => call.path)).toEqual(["logout-all"]);
 });
 
-test("log out everywhere that fails says you are still logged in", async ({ page }) => {
+test("log out everywhere with a server error does not claim you are still logged in", async ({ page }) => {
   await api(page, true);
   await page.route("**/api/auth/logout-all", (route) => route.fulfill({ status: 502, json: { error: "x" } }));
   await page.goto("/");
   await settings(page).click();
   await page.getByRole("button", { name: "Log out everywhere" }).click();
-  await expect(page.getByRole("alert")).toHaveText("You are still logged in. Try again.");
+  await expect(page.getByRole("alert")).toHaveText("Logging out could not be confirmed, so you may still be logged in. Try again.");
   await expect(settingsPage(page)).toBeVisible();
 });
 

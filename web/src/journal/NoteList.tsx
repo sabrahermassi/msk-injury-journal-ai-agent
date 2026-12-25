@@ -23,6 +23,7 @@ function byDate(a: Entry, b: Entry): number {
 function NoteRow({ note, onDeleted, onEdited }: { note: JournalNote; onDeleted: () => void; onEdited: () => void }) {
   const [open, setOpen] = useState<"edit" | "delete" | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [lost, setLost] = useState(""); // why a save failed after its form was closed
   const deleteButton = useRef<HTMLButtonElement>(null);
   return (
     <li>
@@ -38,7 +39,10 @@ function NoteRow({ note, onDeleted, onEdited }: { note: JournalNote; onDeleted: 
           className="secondary"
           disabled={deleting}
           aria-expanded={open === "edit"}
-          onClick={() => setOpen(open === "edit" ? null : "edit")}
+          onClick={() => {
+            setLost("");
+            setOpen(open === "edit" ? null : "edit");
+          }}
         >
           Edit details
         </button>
@@ -55,7 +59,12 @@ function NoteRow({ note, onDeleted, onEdited }: { note: JournalNote; onDeleted: 
         </button>
       </div>
       {open === "edit" && (
-        <CheckFields noteId={note.id} onSkip={() => setOpen(null)} onSaved={onEdited} onFixed={() => setOpen(null)} />
+        <CheckFields noteId={note.id} onSkip={() => setOpen(null)} onSaved={onEdited} onFixed={() => setOpen(null)} onLost={setLost} />
+      )}
+      {lost && (
+        <p className="error" role="alert">
+          Your changes were not saved. {lost}
+        </p>
       )}
       {open === "delete" && (
         <DeleteQuestion

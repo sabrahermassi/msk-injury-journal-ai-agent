@@ -1,12 +1,14 @@
 """The agent's web endpoints. Fake agent and fake writes: no model, no database."""
 
+import asyncio
 import json
 import threading
 import uuid
 from dataclasses import replace
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from datetime import date
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import psycopg
 import pytest
@@ -1021,3 +1023,52 @@ def test_a_failed_notes_search_is_logged_as_an_error() -> None:
     from app.agent.memory import NOTES_UNSEARCHED
 
     assert traced(NOTES_UNSEARCHED).outcome == "error"
+
+
+@pytest.mark.parametrize("left", [False, True])
+def test_a_reply_nobody_saw_is_not_kept_in_the_chat(left: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    use(monkeypatch, FakeAgent())
+    conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
+    stopped = threading.Event()
+    if left:
+        stopped.set()
+    agent_router.answer("40 + 2", conversation, lambda event: None, TEST_USER, "chat", stopped)
+    assert (conversation.memory.context() == []) is left
+
+
+def test_a_stopped_reply_to_a_question_leaves_the_question_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(agent_router, "run_agent", asking_agent([], []))
+    conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
+    question = PausedRun("How bad was it?", [], 1)
+    conversation.paused = question
+    stopped = threading.Event()
+    stopped.set()
+    agent_router.answer("My knee", conversation, lambda event: None, TEST_USER, "chat", stopped)
+    assert conversation.paused is question
+
+
+def test_leaving_the_stream_marks_the_run_as_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    left, checked = threading.Event(), threading.Event()
+    seen: list[bool] = []
+
+    def slow_answer(question: str, conversation: Any, emit: Any, user_id: str, conversation_id: str,
+                    stopped: threading.Event) -> AgentResult:
+        emit({"type": "model_call", "n": 1, "seconds": 0.1, "tools": []})
+        left.wait(5)
+        seen.append(stopped.is_set())
+        checked.set()
+        return AgentResult("Done.", "answered", 1)
+
+    monkeypatch.setattr(agent_router, "answer", slow_answer)
+
+    async def leave_after_the_first_step() -> None:
+        request = agent_router.AgentRequest(conversation_id=uuid.uuid4(), question="40 + 2")
+        response = await agent_router.agent_stream(request, SimpleNamespace(id=TEST_USER))  # type: ignore[arg-type]
+        body = cast(AsyncGenerator[str, None], response.body_iterator)
+        await anext(body)
+        await body.aclose()
+        left.set()
+        await asyncio.to_thread(checked.wait, 5)
+
+    asyncio.run(leave_after_the_first_step())
+    assert seen == [True]

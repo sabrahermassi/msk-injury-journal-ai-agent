@@ -21,6 +21,7 @@ import asyncio
 import json
 import logging
 import os
+import threading
 import time
 from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any, Literal
@@ -163,7 +164,8 @@ def use_hybrid() -> bool:
     return (value or "agent").lower() == "hybrid"
 
 
-def answer(question: str, conversation: Conversation, emit: Any, user_id: str, conversation_id: str) -> AgentResult:
+def answer(question: str, conversation: Conversation, emit: Any, user_id: str, conversation_id: str,
+           stopped: threading.Event | None = None) -> AgentResult:
     """Run the agent for this user, with this conversation's memory. A proposed write is kept until the user decides.
     If the agent asked a clarifying question last time and this message answers it, that run goes on.
     A new request (ends with "?", "never mind", ...) or a late reply drops the question and starts fresh.
@@ -217,6 +219,10 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     if paused is not None and result.paused is None and result.stop_reason == "time_budget":
         # the reply ran out of time, not the user: keep the question so "Ask again" still answers it
         conversation.keep_question(paused, turn)
+    if stopped is not None and stopped.is_set():  # the page left: nobody saw this reply, so it is not part of the chat
+        if paused is not None:
+            conversation.keep_question(paused, turn)
+        return result
     if result.paused is not None:
         conversation.keep_question(result.paused, turn)  # an older run never overwrites a newer one's question
         with conversation.lock:
@@ -339,13 +345,14 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
     def emit(event: Event) -> None:  # called from the worker thread
         loop.call_soon_threadsafe(events.put_nowait, for_trace(event))
 
+    stopped = threading.Event()  # Stop or a lost connection: the run goes on, its reply is dropped
     trace = query_log.start("agent", user.id)  # the task and the worker threads below see this trace
 
     async def work() -> None:
         started = time.monotonic()
         try:
             result = await run_in_threadpool(answer, request.question, conversation, emit, user.id,
-                                             str(request.conversation_id))
+                                             str(request.conversation_id), stopped)
             log_outcome(trace, result)
             last = done_event(result, time.monotonic() - started)
         except ModelUnavailableError as error:
@@ -363,12 +370,15 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
     task = asyncio.create_task(work())
 
     async def body() -> AsyncIterator[str]:
-        while True:
-            event = await events.get()
-            yield as_text(event)
-            if event["type"] in ("done", "error"):
-                break
-        await task
+        try:
+            while True:
+                event = await events.get()
+                yield as_text(event)
+                if event["type"] in ("done", "error"):
+                    break
+            await task
+        finally:
+            stopped.set()  # also after a whole reply, when the run has already kept what it keeps
 
     headers = {"X-Request-ID": str(trace.request_id)}
     return StreamingResponse(body(), media_type="text/event-stream", headers=headers)

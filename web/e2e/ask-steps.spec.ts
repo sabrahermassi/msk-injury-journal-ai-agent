@@ -137,6 +137,18 @@ test("a note that fails to load does not leave the one before it open", async ({
   await expect(page.locator(".note")).toHaveCount(0);
 });
 
+test("going back to a question opens the found note you picked there", async ({ page }) => {
+  const found = { type: "found", items: [{ kind: "note", note_id: 7, note_date: "2024-03-11", body_part: "left calf" }] };
+  await start(page, [found, done()], [done()]);
+  await ask(page, "First?");
+  await page.getByRole("button", { name: /left calf/i }).first().click();
+  await expect(page.locator(".note")).toContainText(QUOTE);
+  await ask(page, "Second?");
+  await expect(page.locator(".note")).toHaveCount(0);
+  await page.getByRole("button", { name: /First\?/ }).click();
+  await expect(page.locator(".note")).toContainText(QUOTE);
+});
+
 test("a PDF source shows its quote and links to its page", async ({ page }) => {
   const pdf = { document_id: 3, chunk_id: 9, page: 2, section_title: "Plan", title: "Made-up report", doc_date: null, quote: QUOTE };
   await start(page, [done({ citations: [pdf] })]);

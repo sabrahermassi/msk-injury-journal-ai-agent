@@ -415,3 +415,37 @@ test("sources sit beside the answer on a computer and under it on a phone", asyn
   await page.setViewportSize({ width: 390, height: 800 });
   expect((await box(sources)).y).toBeGreaterThan((await box(turn)).y);
 });
+
+test("saving one field keeps what was corrected elsewhere meanwhile", async ({ page }) => {
+  await fakes(page);
+  const sent: unknown[] = [];
+  await page.route("**/api/notes/7/fields", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: {} });
+  });
+  await openSearch(page);
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await expect(page.getByRole("slider", { name: "Pain level", exact: true })).toBeVisible();
+  await page.route("**/api/notes/7", (route) => route.fulfill({ json: { ...NOTE, severity: 8 } })); // another page's correction
+  await page.getByRole("textbox", { name: "Body part" }).fill("ankle");
+  await page.getByRole("button", { name: "Save fixes" }).click();
+  await expect.poll(() => sent).toEqual([{ body_part: "ankle", severity: 8, note_date: "2024-03-05" }]);
+});
+
+test("a save that fails after its form is closed still says so", async ({ page }) => {
+  await fakes(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/notes/7/fields", async (route) => {
+    await held;
+    return route.fulfill({ status: 503, json: { error: "Made-up outage." } });
+  });
+  await openSearch(page);
+  const edit = page.getByRole("button", { name: "Edit details" });
+  await edit.click();
+  await page.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
+  await page.getByRole("button", { name: "Save fixes" }).click();
+  await edit.click();
+  release();
+  await expect(page.getByRole("alert").filter({ visible: true })).toHaveText("Your changes were not saved. Made-up outage.");
+});

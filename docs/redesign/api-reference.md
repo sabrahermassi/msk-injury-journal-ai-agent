@@ -108,7 +108,7 @@ The `done` event:
 
 - **An emergency is answered even when the session can't be used** (none, ended, or the database is down). A crisis gets only the crisis message. A medical emergency gets the warning, then an `error` event with the reason. Nothing is read or saved. Without a session only the phrase lists check the question; with the database down the crisis guard does too.
 - Once the stream has started, the status is already `200`, so errors arrive as an `error` event, never as a status code.
-- If the page closes, the TS API stops reading. The Python run still finishes in the background, bounded by the agent's own limits.
+- If the page closes or Stop is pressed, the TS API stops reading. The Python run still finishes in the background, bounded by the agent's own limits, but its reply is not kept in the chat memory and it leaves no Confirm card.
 
 ### `POST /api/agent/confirm`
 

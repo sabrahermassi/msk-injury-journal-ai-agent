@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchNote } from "../ask-notes/api";
 import { messageFor } from "../server-message";
-import { fixFields, type NoteFields } from "./api";
+import { fixFields } from "./api";
 import Failed from "./Failed";
 import PainSlider from "./PainSlider";
 
@@ -13,12 +13,14 @@ export default function CheckFields({
   onSkip,
   onSaved,
   onFixed,
+  onLost,
 }: {
   noteId: number;
   created?: boolean; // left out: an older note is being edited, not a new one checked
   onSkip: () => void;
   onSaved: () => void; // the note changed, even if this form has closed meanwhile
   onFixed: () => void;
+  onLost?: (message: string) => void; // the save failed after this form had closed
 }) {
   const [fixing, setFixing] = useState(false); // the fixes are being saved: the fields are locked
   const [error, setError] = useState("");
@@ -62,19 +64,27 @@ export default function CheckFields({
   const changed = fieldsLoaded && JSON.stringify([bodyPart, severity, noteDate]) !== loaded;
 
   function handleFix() {
-    const fields: NoteFields = {
-      body_part: bodyPart.trim() || null,
-      severity: severity ? Number(severity) : null,
-      note_date: noteDate || null,
-    };
+    const [partWas, severityWas, dateWas] = JSON.parse(loaded) as string[];
     setFixing(true);
     setError("");
-    fixFields(noteId, fields)
+    // All three fields are replaced, so an untouched one is read again: it may have been corrected on another page meanwhile.
+    fetchNote(noteId)
+      .then((now) =>
+        fixFields(noteId, {
+          body_part: bodyPart === partWas ? now.body_part : bodyPart.trim() || null,
+          severity: severity === severityWas ? now.severity : severity ? Number(severity) : null,
+          note_date: noteDate === dateWas ? now.note_date : noteDate || null,
+        }),
+      )
       .then(() => {
         onSaved();
         if (shown.current) onFixed();
       })
-      .catch((failure: unknown) => setError(messageFor(failure, "Saving the fixes failed. Check the details and try again.")))
+      .catch((failure: unknown) => {
+        const message = messageFor(failure, "Saving the fixes failed. Check the details and try again.");
+        if (shown.current) setError(message);
+        else onLost?.(message);
+      })
       .finally(() => setFixing(false));
   }
 
