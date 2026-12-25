@@ -28,7 +28,7 @@ def delete_expired() -> None:
         conn.execute("DELETE FROM proposals WHERE expires_at <= now()")
 
 
-def save(user_id: str, conversation_id: str, key: str, tool: str, arguments: dict[str, Any], question: str) -> None:
+def save(user_id: str, conversation_id: str, key: str, tool: str, arguments: dict[str, Any], question: str | None) -> None:
     """Called before the page shows the card: a card with no row could never be confirmed."""
     with connect(with_vectors=False) as conn:
         conn.execute("DELETE FROM proposals WHERE expires_at <= now()")
@@ -69,13 +69,9 @@ def remove(user_id: str, conversation_id: str, key: str) -> Card | None:
     with connect(with_vectors=False) as conn:
         row = conn.execute(
             "DELETE FROM proposals WHERE user_id = %s AND conversation_id = %s AND key = %s AND expires_at > now()"
-            " RETURNING tool, args, question, running_since IS NOT NULL",
+            # a write claim counts too: the Confirm that failed may have unmarked a card another one is saving
+            " RETURNING tool, args, question, running_since IS NOT NULL OR EXISTS (SELECT 1 FROM write_requests w"
+            " WHERE w.user_id = proposals.user_id AND w.idempotency_key = proposals.key AND w.status = 'running')",
             (user_id, conversation_id, key),
         ).fetchone()
     return Card(*row) if row else None
-
-
-def forget_questions(user_id: str) -> None:
-    """After a delete: the stored questions could repeat what was deleted. The cards stay."""
-    with connect(with_vectors=False) as conn:
-        conn.execute("UPDATE proposals SET question = NULL WHERE user_id = %s", (user_id,))

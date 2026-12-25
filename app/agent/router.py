@@ -53,7 +53,6 @@ from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.hybrid import run_hybrid
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
-from app.agent.proposals import forget_questions
 from app.agent.tools import collecting_citations, default_registry
 from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
@@ -82,10 +81,8 @@ conversations = Conversations()
 
 
 def forget_chats(user_id: str) -> None:
-    """Every open web chat of this user forgets its memory, and waiting cards lose their question. app/api.py hands this to
-    the delete routes of the earlier projects."""
+    """Every open web chat of this user forgets its memory. app/api.py hands this to the delete routes of the earlier projects."""
     conversations.forget_memories(user_id)
-    forget_questions(user_id)
 
 
 def drop_chats(user_id: str) -> None:
@@ -185,6 +182,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
         paused = still_waiting(waiting, question)
         conversation.memory.warned |= level == "medical"
         warned = conversation.memory.warned
+        memory = conversation.memory  # a delete during this run gives the chat a new one
         history = [] if paused else conversation.memory.context(recall(question, user_id))
     if paused is not None and paused.medical:  # "Today" answers a question asked under the warning
         level = "medical"
@@ -222,7 +220,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     elif result.pending is not None:
         try:
             proposals.save(user_id, conversation_id, result.pending.key, result.pending.tool, result.pending.arguments,
-                           question)
+                           question if conversation.memory is memory else None)
         except Exception:
             if paused is not None:  # no card was shown: a retry still answers the waiting question
                 conversation.keep_question(paused, turn)

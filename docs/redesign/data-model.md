@@ -362,7 +362,7 @@ CREATE INDEX ON audit_log (user_id, at);
 CREATE INDEX ON audit_log (at);
 ```
 
-`proposals` is built (`007_proposals.sql`). Beyond the SQL above it has the `refuse_deleted_user` trigger, so a run that is still going when an account is deleted stores nothing. `args` and `question` hold health text, so the row is deleted when the save is done or cancelled, or after 24 hours: expired rows go when the service starts and when a new proposal is saved. `running_since` marks a Confirm at work, so a Cancel at the same moment does not say "Not saved."
+`proposals` is built (`007_proposals.sql`). Beyond the SQL above it has the `refuse_deleted_user` trigger, so a run that is still going when an account is deleted stores nothing. `args` and `question` hold health text, so the row is deleted when the save is done or cancelled, or after 24 hours: expired rows go when the service starts and when a new proposal is saved. Deleting a note, PDF or fact clears `question` in the same transaction. `running_since` marks a Confirm at work, so a Cancel at the same moment does not say "Not saved."
 
 The audit log never holds text from a note, a question, a file name or an email. The app's users may only add and
 read. Two `SECURITY DEFINER` functions are the only deletes: a deleted account's rows, and rows older than 1 year.

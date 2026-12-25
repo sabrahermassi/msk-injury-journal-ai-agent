@@ -113,11 +113,11 @@ class FakeProposals:
 
 
 @pytest.fixture(autouse=True)
-def fresh(monkeypatch: pytest.MonkeyPatch) -> None:
+def fresh(monkeypatch: pytest.MonkeyPatch) -> FakeProposals:
     store = FakeProposals()
     monkeypatch.setattr(agent_router, "proposals", store)
-    monkeypatch.setattr(agent_router, "forget_questions", store.forget_questions)
     monkeypatch.setattr(agent_router, "conversations", Conversations())
+    return store
     monkeypatch.setattr(agent_router, "recall", lambda question, user_id: [])
 
 
@@ -284,6 +284,18 @@ def test_a_save_is_reported_even_if_its_card_cannot_be_removed(monkeypatch: pyte
     conversation_id, key = propose(monkeypatch, FakeConfirm(WriteResult("Saved your note.", "ran")))
     monkeypatch.setattr("app.agent.router.proposals.remove", down)
     assert decide(conversation_id, key).json() == {"message": "Saved your note.", "outcome": "ran"}
+
+
+def test_a_delete_during_a_run_stores_no_question(monkeypatch: pytest.MonkeyPatch, fresh: FakeProposals) -> None:
+    class DeletingAgent(FakeAgent):
+        def __call__(self, question: str, registry: ToolRegistry, *, history: Sequence[Mapping[str, Any]], on_event: EventFn,
+                     resume: PausedRun | None = None, stream: Any = None) -> AgentResult:
+            app.state.forget_chats(TEST_USER)
+            return super().__call__(question, registry, history=history, on_event=on_event)
+
+    use(monkeypatch, DeletingAgent(propose=True))
+    ask("Save: my knee hurts", str(uuid.uuid4()))
+    assert [card.question for card in fresh.cards.values()] == [None]
 
 
 def test_only_the_newest_conversations_are_kept() -> None:
@@ -982,8 +994,10 @@ def test_the_chats_forget_after_a_fact_is_deleted_and_not_after_a_404(monkeypatc
 
 
 @pytest.mark.parametrize("decision", ["confirm", "cancel"])
-def test_a_card_decided_after_a_delete_does_not_bring_its_question_back(decision: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_card_decided_after_a_delete_does_not_bring_its_question_back(decision: str, monkeypatch: pytest.MonkeyPatch,
+                                                                       fresh: FakeProposals) -> None:
     conversation_id, key = propose(monkeypatch, FakeConfirm(WriteResult("Saved your note.", "ran")))
+    fresh.forget_questions(TEST_USER)  # the delete's own transaction, then the chats forget
     app.state.forget_chats(TEST_USER)
     assert decide(conversation_id, key, decision).status_code == 200
     assert agent_router.conversations.get(TEST_USER, conversation_id).memory.context() == []

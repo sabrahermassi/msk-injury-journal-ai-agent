@@ -27,6 +27,7 @@ from app.ask_notes.pdf_check import PdfRefused, check_bytes, check_pdf_isolated
 from app.ask_notes.pdf_chunker import chunk_pdf
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed, fields_of
 from app.ask_notes.pdf_prefix import texts_to_embed
+from app.core.cards import forget_card_questions
 from app.core.db import connect
 from app.core.embed import embed_documents
 from app.core.model_call import ModelUnavailableError
@@ -322,6 +323,7 @@ def delete_document(document_id: int, user_id: str) -> bool:
         row = conn.execute("DELETE FROM documents WHERE id = %s AND user_id = %s RETURNING file_hash", (document_id, user_id)).fetchone()
         if row is None:
             return False
+        forget_card_questions(conn, user_id)
         sha = str(row[0])
         lock_file(conn, sha)  # else two users deleting it together would each see the other's row, and both keep the file
         # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.

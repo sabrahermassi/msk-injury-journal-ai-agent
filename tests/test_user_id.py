@@ -377,7 +377,9 @@ def test_another_users_chat_id_is_an_unknown_one(two_logins: tuple[TestClient, T
     assert ben.post("/agent/stream", json={"conversation_id": chat_id, "question": "My knee"}).status_code == 200
     assert seen == [two_users[1], [], None]
     assert ben.post("/agent/confirm", json={"conversation_id": chat_id, "key": key, "decision": "confirm"}).status_code == 404
-    app.state.forget_chats(two_users[1])  # Ben deletes a note
+    confirm(default_registry(two_users[1]), "rememberFact", fact="I am left-handed")
+    (fact,) = ben.get("/facts").json()["facts"]
+    assert ben.delete(f"/facts/{fact['id']}").status_code == 204  # Ben's delete forgets Ben's chats and questions only
     assert chat.memory.summary == "About a knee." and chat.paused is question
     card = proposals.remove(two_users[0], chat_id, key)
     assert card is not None and card.question == "Save it"

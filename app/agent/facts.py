@@ -13,6 +13,7 @@ import hashlib
 import logging
 from dataclasses import dataclass
 
+from app.core.cards import forget_card_questions
 from app.core.db import connect
 from app.core.embed import embed_documents, embed_query
 
@@ -84,6 +85,8 @@ def forget_fact(fact_id: int, user_id: str) -> bool:
     """Delete one of this user's facts. False if there is no such fact for this user."""
     with connect() as conn:
         deleted = conn.execute("DELETE FROM memory_facts WHERE id = %s AND user_id = %s", (fact_id, user_id)).rowcount
+        if deleted:
+            forget_card_questions(conn, user_id)
     if deleted:
         logger.info("fact %s deleted", fact_id)
     return deleted == 1

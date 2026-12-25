@@ -4,20 +4,22 @@ import json
 import os
 import threading
 import uuid
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.agent import proposals
+from app.agent import facts, proposals
 from app.agent import router as agent_router
 from app.agent.agent import AgentResult, PendingWrite
 from app.agent.conversations import Conversations
-from app.agent.proposals import Card, forget_questions
+from app.agent.proposals import Card
 from app.agent.tools import Tool, ToolRegistry
 from app.api import app
+from app.ask_notes.ingest import delete_note
+from app.ask_notes.ingest_document import delete_document
 from app.ask_notes.setup_db import setup_db
 from app.core.db import connect
 from tests.conftest import TEST_USER
@@ -164,8 +166,40 @@ def test_a_failed_confirm_unmarks_only_its_own_mark(writes: Writes) -> None:
     assert proposals.start(TEST_USER, chat, key) == Card("addNote", {"text": TEXT}, f"Save: {TEXT}", False)
 
 
-def test_a_delete_clears_the_stored_question_and_keeps_the_card(writes: Writes) -> None:
+def made_up_row(user_id: str, kind: str) -> int:
+    queries = {
+        "note": "INSERT INTO notes (user_id, content_hash, text) VALUES (%s, %s, 'made up') RETURNING id",
+        "document": "INSERT INTO documents (user_id, file_hash, file_path, original_name, page_count)"
+                    " VALUES (%s, %s, 'made-up', 'made-up.pdf', 1) RETURNING id",
+        "fact": "INSERT INTO memory_facts (user_id, fact, content_hash, embedding, embed_model)"
+                " VALUES (%s, 'made up', %s, array_fill(1, ARRAY[768])::vector, 'm') RETURNING id",
+    }
+    with connect(with_vectors=False) as conn:
+        row = conn.execute(queries[kind], (user_id, uuid.uuid4().hex * 2)).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+@pytest.mark.parametrize("kind, delete", [("note", delete_note), ("document", delete_document), ("fact", facts.forget_fact)])
+def test_a_real_delete_clears_this_users_stored_question_and_keeps_the_card(
+        writes: Writes, kind: str, delete: Callable[[int, str], bool]) -> None:
     chat, key = propose()
-    forget_questions(TEST_USER)
+    other = "test-other-user"
+    proposals.save(other, chat, str(uuid.uuid4()), "addNote", {"text": TEXT}, "Theirs")
+    assert not delete(made_up_row(other, kind), TEST_USER)  # not this user's: nothing is cleared
+    assert delete(made_up_row(TEST_USER, kind), TEST_USER)
     assert rows() == [(None, json.dumps({"text": TEXT}))]
+    with connect(with_vectors=False) as conn:
+        theirs = conn.execute("SELECT question FROM proposals WHERE user_id = %s", (other,)).fetchall()
+        for table in ("proposals", "notes", "documents", "memory_facts"):
+            conn.execute(f"DELETE FROM {table} WHERE user_id = %s", (other,))  # noqa: S608 - names from this test
+    assert theirs == [("Theirs",)]
     assert decide(chat, key).json()["outcome"] == "ran"
+
+
+def test_cancel_sees_a_write_claim_even_when_the_mark_is_gone(writes: Writes) -> None:
+    chat, key = propose()
+    with connect(with_vectors=False) as conn:
+        conn.execute("INSERT INTO write_requests (user_id, idempotency_key, tool, args_hash, status)"
+                     " VALUES (%s, %s, 'addNote', 'x', 'running')", (TEST_USER, key))
+    assert decide(chat, key, "cancel").json()["outcome"] == "left_pending"
