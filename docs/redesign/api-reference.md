@@ -297,6 +297,14 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `PUT /documents/{document_id}/fields` | as `/api/documents/:id/fields` | `200`, the document | TS API |
 | `GET /documents/{document_id}/file` | none | `200`, the PDF bytes | TS API |
 | `DELETE /documents/{document_id}` | none | `204`, no body | TS API |
+| `POST /auth/login` | `{email, password}` | `200`, `{session_id}` | not yet (#220) |
+| `POST /auth/logout`, `POST /auth/logout-all` | `X-Session-Id` header | `204`: this session, or every session of the user, has ended | not yet (#220) |
+| `GET /auth/me` | `X-Session-Id` header | `200`, `{email}` | not yet (#220) |
+| `POST /auth/invite` | `{code, email, password}` | `200`, `{session_id}` of the new account | not yet (#220) |
+| `POST /auth/reset` | `{code, password}` | `204`: the password is changed, and every session and other reset link of the user has ended | not yet (#220) |
+
+**The account routes** are built in Python only: no page or other route uses them yet. They refuse with `detail` as `{"code", "message"}`:
+`401` `bad_login` (a wrong password and an unknown email alike), `401` `no_session`, `400` `bad_link` (unknown, used or ended), `409` `email_in_use`, `422` `weak_password` (12 to 1,024 characters). A body that fails the Pydantic model (a missing field, an email that can't be one, a field over 2,000 characters) gets the usual `422` list, without the `input` FastAPI adds: it would repeat the password or the code.
 
 **How Python answers errors.** The body is `{"detail": ...}`, with one exception: an unhandled exception (`500`) gets Starlette's default plain-text answer, `Internal Server Error`, not JSON. A client must not assume every error body parses as JSON.
 
@@ -305,7 +313,7 @@ FastAPI answers on `:8000`. The page never calls it directly. The test page `/do
 | `400` | The `Content-Length` header is not a number. `POST /documents`: no file, or more than one (`bad_upload`). |
 | `404` | `GET /notes/{id}`, `PUT /notes/{id}/fields` or `DELETE /notes/{id}`: no such note for this user. `DELETE /facts/{id}`: no such fact for this user. `POST /agent/confirm`: no pending proposal with this key. |
 | `413` | The body is larger than 1,000,000 bytes. A declared `Content-Length` over the limit is refused before the body is read. Without one, the body is read and counted until it goes over the limit. `POST /documents` is the exception: it allows about 10 MB and answers the coded `too_large` body in both cases. |
-| `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. `POST /documents` is the exception: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
+| `422` | The request fails the Pydantic model: a missing or unknown field, a value out of range, a NUL character. `detail` is FastAPI's list of problems. Two exceptions. `weak_password` on the account routes is a coded object. `POST /documents`: its refusals (`too_many_pages`, `no_text`, `empty`, `unreadable`) are `422` with `detail` as an object, `{"code": ..., "message": ...}`, not a list. |
 | `503` | Ollama is down, can't be reached or is too slow, after one retry (any endpoint). The database can't be reached (any endpoint, except the upload's `save_failed`). `POST /agent/confirm`: the write failed. `DELETE /documents/{document_id}`: the file could not be removed, so nothing was deleted. |
 | `500` | Anything else. |
 

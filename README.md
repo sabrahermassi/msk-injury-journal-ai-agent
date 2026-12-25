@@ -302,6 +302,14 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 | `cd web && npm run test:e2e`                   | The browser test, with fake API answers   |
 | `scripts/check.sh`                             | All the checks above, and what failed     |
 
+**Accounts** (being built: the app does not ask for a log in yet). A link works once. Send it yourself, to its owner only:
+
+| Command | What it does |
+| --- | --- |
+| `uv run --env-file .env python -m app.core.accounts invite` | Prints a link to make one account, good for 7 days |
+| `uv run --env-file .env python -m app.core.accounts reset <email>` | Prints a link to choose a new password, good for 1 hour |
+| `uv run --env-file .env python -m app.core.accounts end-sessions <email>` | Logs that user out everywhere |
+
 Before the first browser test, download its browser once: `cd web && npx playwright install chromium`.
 
 What each page is called and does: [feature map](docs/feature-map.md). In Claude Code, `/run-app` starts the app on the made-up notes and takes screenshots; it needs the eval database above.
