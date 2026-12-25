@@ -12,7 +12,7 @@ import pytest
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
-from app.ask_notes.setup_db import setup_db, setup_reader
+from app.ask_notes.setup_db import check_admin_only_functions, setup_db, setup_reader
 from app.agent import database
 from app.agent.database import (
     QueryResult,
@@ -25,6 +25,8 @@ from app.agent.database import (
     safe_reason,
 )
 from app.core.db import connect
+
+USER = "test-user"  # has no notes
 
 
 # ---------- without a database ----------
@@ -66,8 +68,8 @@ def test_the_result_shows_the_sql_and_the_rows() -> None:
 
 
 def test_no_rows_lists_the_known_body_parts(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(database, "known_body_parts", lambda: ["ankle", "knee"])
-    text = format_result(QueryResult("SELECT count(*) FROM journal WHERE body_part = 'knees'", ["id"], [], False))
+    monkeypatch.setattr(database, "known_body_parts", lambda user_id: ["ankle", "knee"])
+    text = format_result(QueryResult("SELECT count(*) FROM journal WHERE body_part = 'knees'", ["id"], [], False), hint_for=USER)
     assert text.endswith("No rows.\nThe body_part values in the notes are: ankle, knee.")
 
 
@@ -106,13 +108,13 @@ def notes_count() -> Iterator[int]:
 
 @needs_db
 def test_a_count_runs_and_returns_the_sql_with_the_rows(notes_count: int) -> None:
-    result = run_query("SELECT count(*) AS n FROM journal")
+    result = run_query("SELECT count(*) AS n FROM journal", USER)
     assert result.columns == ["n"] and len(result.rows) == 1 and result.rows[0][0].isdigit()  # values come as text
 
 
 @needs_db
 def test_at_most_100_rows_come_back(notes_count: int) -> None:
-    result = run_query("SELECT generate_series(1, 500) AS n")
+    result = run_query("SELECT generate_series(1, 500) AS n", USER)
     assert len(result.rows) == 100 and result.more
 
 
@@ -126,18 +128,19 @@ def test_at_most_100_rows_come_back(notes_count: int) -> None:
     "SELECT (SELECT count(*) FROM memory_facts) AS n FROM journal",
     "WITH gone AS (DELETE FROM notes RETURNING id) SELECT count(*) FROM gone",
     "SELECT set_config('role', 'injury', false)",  # become the owner: the reader is not a member
+    "SELECT set_config('app.user_id', 'someone-else', true)",  # read as another user
     "SELECT nonexistent_column FROM journal",
 ])
 def test_the_reader_refuses_everything_else(sql: str, notes_count: int) -> None:
     with pytest.raises(UnsafeQueryError):
-        run_query(sql)
+        run_query(sql, USER)
 
 
 @needs_db
 def test_a_slow_query_is_stopped(notes_count: int, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(database, "STATEMENT_TIMEOUT_MS", 200)
     with pytest.raises(UnsafeQueryError, match="refused"):
-        run_query("SELECT pg_sleep(3)")
+        run_query("SELECT pg_sleep(3)", USER)
 
 
 @needs_db
@@ -159,7 +162,7 @@ def test_the_reader_has_no_right_on_the_migration_record(notes_count: int, right
 def test_a_cast_error_does_not_echo_the_value(notes_count: int) -> None:
     """Reviewer's P1: SELECT text::int FROM journal would quote a note in Postgres's error message."""
     with pytest.raises(UnsafeQueryError) as refused:
-        run_query("SELECT 'secret note text'::int AS n")
+        run_query("SELECT 'secret note text'::int AS n", USER)
     assert "secret" not in str(refused.value)
     assert str(refused.value) == "the database refused the query: a value could not be converted (type error)"
 
@@ -167,19 +170,19 @@ def test_a_cast_error_does_not_echo_the_value(notes_count: int) -> None:
 @needs_db
 def test_a_typo_keeps_its_message_so_the_model_can_fix_it(notes_count: int) -> None:
     with pytest.raises(UnsafeQueryError, match='unknown column: column "bodypart" does not exist'):
-        run_query("SELECT bodypart FROM journal")
+        run_query("SELECT bodypart FROM journal", USER)
 
 
 @needs_db
 def test_huge_values_are_cut_by_postgres_before_they_are_sent(notes_count: int) -> None:
-    result = run_query("SELECT repeat('x', 1000000) AS big FROM generate_series(1, 100)")
+    result = run_query("SELECT repeat('x', 1000000) AS big FROM generate_series(1, 100)", USER)
     assert len(result.rows) == 100 and all(len(row[0]) == 201 for row in result.rows)
 
 
 @needs_db
 def test_columns_need_their_own_names(notes_count: int) -> None:
     with pytest.raises(UnsafeQueryError, match="its own name"):
-        run_query("SELECT 1, 2")
+        run_query("SELECT 1, 2", USER)
 
 
 @needs_db
@@ -239,8 +242,8 @@ def test_after_run_the_user_gets_a_plain_answer(result: QueryResult, expected: s
 
 def test_the_user_never_sees_the_body_part_hint(monkeypatch: pytest.MonkeyPatch) -> None:
     """"When did I last have a seizure?" showed "No rows." and every body part in the notes."""
-    monkeypatch.setattr(database, "known_body_parts", lambda: pytest.fail("the hint was looked up"))
-    text = format_result(QueryResult("SELECT count(*) FROM journal", ["count"], [], False), hint=False)
+    monkeypatch.setattr(database, "known_body_parts", lambda user_id: pytest.fail("the hint was looked up"))
+    text = format_result(QueryResult("SELECT count(*) FROM journal", ["count"], [], False))
     assert text == "SQL: SELECT count(*) FROM journal\nNo rows."
 
 
@@ -258,3 +261,23 @@ def test_the_user_never_sees_the_body_part_hint(monkeypatch: pytest.MonkeyPatch)
 ])
 def test_a_topic_is_named_only_when_the_query_just_looks_for_it(sql: str, rows: list[tuple[str]], expected: str) -> None:
     assert plain_answer(QueryResult(sql, ["x"], rows, False)) == expected
+
+
+@needs_db
+@pytest.mark.parametrize("function", [
+    "set_config(text, text, boolean)", "pg_terminate_backend(integer, bigint)", "pg_cancel_backend(integer)",
+    "pg_try_advisory_lock(bigint)", "pg_advisory_lock_shared(integer, integer)", "pg_advisory_xact_lock(bigint)",
+])
+@pytest.mark.parametrize("to_everyone", [True, False])
+def test_setup_refuses_anyone_but_the_admin_who_can_run_an_admin_function(notes_count: int, function: str, to_everyone: bool) -> None:
+    """In one transaction that is rolled back, so the database is left as it was."""
+    reader = str(conninfo_to_dict(os.environ["READER_DATABASE_URL"])["user"])
+    who = sql.SQL("PUBLIC") if to_everyone else sql.Identifier(reader)
+    with connect(with_vectors=False, admin=True) as conn:
+        try:
+            check_admin_only_functions(conn)
+            conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION pg_catalog.{} TO {}").format(sql.SQL(function), who))
+            with pytest.raises(ValueError, match=f"{reader}.* can run {function.partition('(')[0]}"):
+                check_admin_only_functions(conn)
+        finally:
+            conn.rollback()

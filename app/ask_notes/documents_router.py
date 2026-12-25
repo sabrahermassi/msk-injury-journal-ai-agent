@@ -35,9 +35,9 @@ from app.ask_notes.ingest_document import (
 )
 from app.ask_notes.pdf_check import MAX_BYTES, MAX_CHILDREN, REFUSALS, PdfRefused
 from app.ask_notes.router import reject_nul
+from app.core.auth_router import CurrentUser
 from app.core.env import require_env
 from app.core.request_limits import StrictRequest
-from app.core.users import ONLY_USER
 
 router = APIRouter(tags=["documents"])
 
@@ -113,55 +113,55 @@ async def read_one_file(request: Request) -> tuple[str | None, bytes]:
 
 
 @router.post("/documents")
-async def upload_document(request: Request) -> UploadResult:
+async def upload_document(request: Request, user: CurrentUser) -> UploadResult:
     name, data = await read_one_file(request)
     embed_model = require_env("EMBED_MODEL")
     try:
         # the whole pipeline waits for a child process and for the model: not on the event loop
-        return await anyio.to_thread.run_sync(partial(ingest_document, data, name, embed_model, ONLY_USER), limiter=PDF_READS)
+        return await anyio.to_thread.run_sync(partial(ingest_document, data, name, embed_model, user.id), limiter=PDF_READS)
     except PdfRefused as error:
         raise refusal(error.code) from error
 
 
 @router.get("/documents")
-def list_documents_endpoint() -> DocumentList:
-    return DocumentList(documents=list_documents(ONLY_USER))
+def list_documents_endpoint(user: CurrentUser) -> DocumentList:
+    return DocumentList(documents=list_documents(user.id))
 
 
 @router.put("/documents/{document_id}/fields")
-def fix_fields_endpoint(document_id: DocumentId, request: DocumentFieldsRequest) -> Document:
+def fix_fields_endpoint(document_id: DocumentId, request: DocumentFieldsRequest, user: CurrentUser) -> Document:
     """Correct a document's 8 fields. Only these change. 404 if it isn't yours. A value longer than its limit is refused
     unless it is the value already saved (an unrelated edit must still work); the answer is 422 with the code `too_long`."""
     values = DocumentFieldValues(**request.model_dump())
-    stored = get_document(document_id, ONLY_USER)
+    stored = get_document(document_id, user.id)
     if stored is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     for name, limit in FIELD_LIMITS.items():
         new = getattr(values, name)
         if new is not None and len(new) > limit and new != getattr(stored, name):
             raise HTTPException(status_code=422, detail={"code": "too_long", "message": f"The {name.replace('_', ' ')} is longer than {limit} characters. Shorten it."})
-    document = fix_document_fields(document_id, values, ONLY_USER)
+    document = fix_document_fields(document_id, values, user.id)
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     return document
 
 
 @router.delete("/documents/{document_id}", status_code=204)
-def delete_document_endpoint(document_id: DocumentId, request: Request) -> None:
+def delete_document_endpoint(document_id: DocumentId, request: Request, user: CurrentUser) -> None:
     """Delete a document for good. 404 if it isn't yours; 503 if its file can't be removed, and then nothing is deleted."""
     try:
-        deleted = delete_document(document_id, ONLY_USER)
+        deleted = delete_document(document_id, user.id)
     except FileNotDeleted as error:
         raise HTTPException(status_code=503, detail="This PDF was not deleted, because its file could not be removed. Try again.") from error
     if not deleted:
         raise HTTPException(status_code=404, detail="Document not found.")
-    request.app.state.forget_chats()
+    request.app.state.forget_chats(user.id)
 
 
 @router.get("/documents/{document_id}/file")
-def file_endpoint(document_id: DocumentId) -> FileResponse:
+def file_endpoint(document_id: DocumentId, user: CurrentUser) -> FileResponse:
     """The saved PDF, served only as application/pdf. The path comes from the row's hash, never from the request."""
-    found = document_file(document_id, ONLY_USER)
+    found = document_file(document_id, user.id)
     if found is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     if found == "missing":

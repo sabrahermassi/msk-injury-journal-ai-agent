@@ -122,7 +122,7 @@ def test_a_warned_chat_is_not_refused_in_the_terminal() -> None:
         return AgentResult("ok", "answered", 1)
 
     for question in ("Should I go to the ER?", "I have chest pain", "Should I go to the ER?"):
-        chat.chat_once(question, memory, ask)
+        chat.chat_once("test-user", question, memory, ask)
     assert replies[0] is not None and replies[0].answer == ADVICE  # before the warning
     assert replies[2] is None
     assert code_reply("Should I go to the ER?") is not None  # another chat is not affected

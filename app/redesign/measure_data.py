@@ -7,8 +7,7 @@ Text stays in Postgres: the query reads its length, not the text.
 The one eval that does not call require_eval_database: it measures the owner's real notes on purpose, on the real database.
 Only the owner runs it, never Claude.
 
-Run: uv run --env-file .env python -m app.redesign.measure_data
-The synthetic notes: add --user synthetic
+Run: uv run --env-file .env python -m app.redesign.measure_data --user <email of your account>
 """
 
 import argparse
@@ -18,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.core.db import connect
-from app.core.users import ONLY_USER
+from app.core.accounts import terminal_user
 
 CHARS_PER_TOKEN = 4  # rough rule for English text; the exact count depends on the model's tokenizer
 MODEL_CONTEXT = 32_768  # qwen2.5:3b's full context window
@@ -158,8 +157,8 @@ def load(user_id: str) -> Profile:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Measure one user's notes.")
-    parser.add_argument("--user", default=ONLY_USER, help="whose notes: demo (yours) or synthetic")
-    for line in report(load(parser.parse_args().user)):
+    parser.add_argument("--user", metavar="EMAIL", help="the email of your account")
+    for line in report(load(terminal_user(parser.parse_args().user, "--user"))):
         print(line)
 
 

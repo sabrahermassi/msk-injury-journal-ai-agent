@@ -201,7 +201,7 @@ holds the user's earlier questions, so a name from one of those passes.
 - **What the agent remembers** is a folded list at the bottom of the Ask page. Each fact has a Delete button, with a second click to
   confirm; it is final. The list loads when you open it, and again after you confirm a new fact. The terminal chat has `/facts` and
   `/forget <id>`, but its delete does not clear the web chats: it is another process.
-- **After a delete, every open web chat forgets** (`forget_chats`), whether a note, a PDF or a fact was deleted: its earlier messages, its summary and a waiting question,
+- **After a delete, every open web chat of that user forgets** (`forget_chats`), whether a note, a PDF or a fact was deleted: its earlier messages, its summary and a waiting question,
   so the agent can't repeat what was deleted. Waiting Confirm cards stay, but the question they came from is not
   remembered when you decide, and the text on the page stays until you reload it.
   Known limits: an answer still being written during the delete can stay in that chat's memory, and the terminal chat is
@@ -369,8 +369,8 @@ answer or saved anything; each one fails safely:
 
 | Command                                                                                               | What it does                                     |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `uv run --env-file .env python -m app.agent.chat`                                                 | Chat in the terminal                             |
-| `uv run --env-file .env python -m app.agent.agent "What is (12 + 30) * 2?"`                       | One question, with the trace                     |
+| `uv run --env-file .env python -m app.agent.chat --user <email>`                                  | Chat in the terminal                             |
+| `uv run --env-file .env python -m app.agent.agent --user <email> "What is (12 + 30) * 2?"`        | One question, with the trace                     |
 | `uv run python -m app.agent.tools`                                                                | Print the tools the model sees                   |
 | `uv run --env-file .env.eval python -m app.agent.tool_choice --save eval/agent/results/baseline-eval-db.json` | Tool-choice eval, agent alone                 |
 | `uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid --save eval/agent/results/hybrid-eval-db.json` | Tool-choice eval, with the router         |

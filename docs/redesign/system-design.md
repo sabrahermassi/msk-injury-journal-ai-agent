@@ -144,7 +144,7 @@ With 24 GB, keeping all four models loaded (the guard is optional) costs under 1
 | Part | Where | Job |
 | --- | --- | --- |
 | Web (React + Vite, :5173) | Browser | Five pages: Your progress, Ask your journal, Search your journal, Doctor summary and New entry. Shows text, never HTML. |
-| TS API (Express + Zod, :3000) | Node | The only entry the web uses. Validates every request and every Python reply. Streams the agent. It has no login, so it listens on 127.0.0.1 only (`api/src/config.ts`; `API_HOST` can open it on purpose). |
+| TS API (Express + Zod, :3000) | Node | The only entry the web uses. Validates every request and every Python reply. Streams the agent. It passes the session cookie on and never decides who the user is. It listens on 127.0.0.1 only (`api/src/config.ts`; `API_HOST` can open it on purpose). |
 | AI service (FastAPI, :8000) | Python | Emergency check, agent loop, optional router, tools, best search, ingest, extraction, summary. MiniLM runs inside it. Pending confirms, conversation memory and paused questions live in this process only. |
 | MCP server (stdio, `app/agent/mcp_server.py`) | Python, started by Claude Desktop, Claude Code or Cursor | Lets a connected client search and question the journal with the three read tools (searchNotes, askNotes, askDatabase), through the same registry and checks as the web. The emergency check covers askNotes and searchNotes; askDatabase takes only SQL, so the check does not see the user's words for that tool. No write tools: a test fails if one is exposed. Runs on the user's machine; nothing on the network reaches it. |
 | Postgres + pgvector (:5432) | Docker | Notes, documents, chunks and vectors, query log, memory facts, write requests, the read-only journal view. |
@@ -246,7 +246,7 @@ flowchart TB
 7. **Ask from an MCP client** (stdio)
    - The client starts the MCP server on the machine.
    - The emergency check runs on the question of askNotes and the query of searchNotes. askDatabase takes only SQL, so the check does not see the user's words for that tool.
-   - searchNotes, askNotes or askDatabase run as in flow 1, as the default user, with note text labelled as data.
+   - searchNotes, askNotes or askDatabase run as in flow 1, as the user in `MCP_USER_EMAIL`, with note text labelled as data.
    - The result goes back to the client.
    - Nothing is written.
 
@@ -457,7 +457,7 @@ What can go wrong, what guards against it, and what exists today.
 | Wrong extracted fields | Severity read as 8 instead of 3 | The user sees and fixes fields after saving; missing fields stay empty, never guessed. PDF fields are also checked against the text in code (`app/ask_notes/pdf_fields.py`, measured in the spec): 1 wrong of 120 on the fake PDFs | Built |
 | Health data in logs | A question's text ends up in a log | The query log holds ids and numbers only. As a second wall, every log line of the AI service and the MCP server is redacted before it is written (the TS API's `console.error` lines are not covered): emails, phone numbers and names become placeholders (`app/core/redact.py`). `tests/ask_notes/test_pii_not_stored.py` asks a question with a name, an email and a phone number and checks that none of them is in the query log row, a log line or the guard's memory | Built. Names are found by patterns (a title, a cue, two capitalised words), so a bare first name is missed. Conversation memory keeps the raw text in one process, by design: follow-up questions need it, and it is never written to disk or a log |
 | Runaway agent | The model keeps calling tools | At most 6 calls plus 2 repairs, a 90 s question budget, 30 s per tool, the same tool call never run twice. No token cap, by decision (see [slo-performance.md](../agent/slo-performance.md)). | Built. The 90 s budget is checked before each model call, not during a tool, so a question can run up to 30 s past it. |
-| Health data reachable from the network | Another device on the same Wi-Fi opens the TS API | The TS API binds to 127.0.0.1 (Postgres already does) | Built (`api/src/config.ts`). Still no login, so `API_HOST=0.0.0.0` must never be set without one. |
+| Health data reachable from the network | Another device on the same Wi-Fi opens the TS API | The TS API binds to 127.0.0.1 (Postgres already does) | Built (`api/src/config.ts`). There is no HTTPS yet, so `API_HOST=0.0.0.0` must not be set. |
 | Bad PDF | A scan, or the same report uploaded twice | Text check refuses scans; file hash stops a second upload from making a second document | Built |
 | Changed embedding model | `EMBED_MODEL` is changed and old vectors stay | Search only compares vectors from the same model, so it finds nothing until every note is embedded again; a re-embed command is needed | Not built; chunks store `embed_model` |
 
@@ -521,7 +521,7 @@ issue that builds it. Tables are in the [data model](data-model.md#planned-for-p
 
 1. **Log in:** the page sends email and password to the TS API, which passes them to Python.
 2. Python checks the Argon2id hash, makes a random 32-byte session id, and saves only its SHA-256.
-3. The TS API puts the id in a cookie (`httpOnly`, `Secure`, `SameSite=Lax`). The page never reads it.
+3. The TS API puts the id in a cookie (`httpOnly`, `Secure`, `SameSite=Lax`; no `Secure` on this computer's own `http://localhost` page). The page never reads it.
 4. **Every later call:** the TS API sends the cookie's value to Python in one header, `X-Session-Id`, and drops any such header the browser sent.
 5. Python hashes it, finds the session, and takes the user id from that row. No row, or an ended one: `401`.
 
@@ -531,6 +531,7 @@ reachable from the internet.
 
 - A session ends after 7 days without use, and after 30 days in any case.
 - A write with no `Origin` header is refused by the TS API, on top of `SameSite=Lax`.
+- **Delete my account** asks for the password again and deletes everything in one transaction. The account's id is kept in `deleted_users`, so a save still running is refused.
 - The terminal chat and MCP are the owner's tools on the owner's machine: they name the user in a setting.
 - `askDatabase` reads the `journal` view of the user set for that query (`SET LOCAL app.user_id`), and only the admin and the backup user can run `set_config` (`pg_dump` needs it).
 

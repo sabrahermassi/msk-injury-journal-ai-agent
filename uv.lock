@@ -1099,6 +1099,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "anyio" },
+    { name = "cryptography" },
     { name = "fastapi", extra = ["standard"] },
     { name = "httpx" },
     { name = "matplotlib" },
@@ -1126,6 +1127,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anyio", specifier = ">=4.16.0" },
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.164.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "matplotlib", specifier = ">=3.11.2" },

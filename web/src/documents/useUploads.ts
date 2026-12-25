@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uploadDocument, UploadFailed, type UploadResult } from "./api";
 
 export type Status = "waiting" | "reading" | "saved" | "already" | "refused" | "unsure";
@@ -22,6 +22,15 @@ export function useUploads() {
   const busy = uploads.some((upload) => upload.status === "waiting" || upload.status === "reading");
   const nextKey = useRef(0);
 
+  // Leaving the app must stop the waiting files: they would be sent with the next person's session.
+  const leftApp = useRef(false);
+  useEffect(() => {
+    leftApp.current = false;
+    return () => {
+      leftApp.current = true;
+    };
+  }, []);
+
   function change(key: number, change: Partial<Upload>) {
     setUploads((all) => all.map((upload) => (upload.key === key ? { ...upload, ...change } : upload)));
   }
@@ -31,6 +40,7 @@ export function useUploads() {
     const added = files.map((file) => ({ key: nextKey.current++, file }));
     setUploads((all) => [...added.map(({ key, file }) => ({ key, name: file.name, status: "waiting" as Status, message: "" })), ...all]);
     for (const { key, file } of added) {
+      if (leftApp.current) return;
       change(key, { status: "reading" });
       try {
         const result = await uploadDocument(file);

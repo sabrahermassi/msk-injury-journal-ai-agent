@@ -12,6 +12,7 @@ The model only writes text. Before anything runs:
 4. Bound the result: Postgres cuts every value to 201 characters before sending it, at most 20 columns.
 5. Run as a read-only user (READER_DATABASE_URL) that can read the journal view and nothing else,
    in a read-only transaction, with a time limit. If 1 to 3 ever miss something, Postgres still refuses.
+   The view holds only the notes of the user set for the transaction, and the reader can't change that user.
 
 The result returns the SQL with the rows, so the user can check what was counted. A database error
 goes back as a fixed reason (safe_reason), never as Postgres's message, which can quote note text.
@@ -115,12 +116,19 @@ def connect_reader() -> psycopg.Connection:
     return psycopg.connect(require_env("READER_DATABASE_URL"), connect_timeout=CONNECT_TIMEOUT_SECONDS)  # noqa: TID251 - the read-only user
 
 
-def run_query(model_sql: str) -> QueryResult:
+def read_as(conn: psycopg.Connection, user_id: str) -> None:
+    """Open a read-only transaction in which the journal view holds this user's notes only.
+    SET takes no parameters, so the user id is quoted by psycopg."""
+    conn.read_only = True
+    conn.execute(sql.SQL("SET LOCAL app.user_id = {}").format(sql.Literal(user_id)))
+
+
+def run_query(model_sql: str, user_id: str) -> QueryResult:
     model_sql = nulls_last(clean(model_sql))
     wrapped = f"SELECT * FROM ({model_sql}) AS q LIMIT {ROW_LIMIT + 1}"
     with connect_reader() as conn:
-        conn.read_only = True  # every transaction on this connection is read-only
         try:
+            read_as(conn, user_id)
             conn.execute(f"SET statement_timeout = {STATEMENT_TIMEOUT_MS}")
             explained = conn.execute(f"EXPLAIN (FORMAT JSON) {wrapped}").fetchone()
             assert explained is not None
@@ -175,10 +183,10 @@ def safe_reason(error: psycopg.Error) -> str:
     return f"error code {code or 'unknown'}"
 
 
-def known_body_parts() -> list[str]:
+def known_body_parts(user_id: str) -> list[str]:
     """Shown when a query finds nothing: often the model guessed 'knees' and the notes say 'knee'."""
     with connect_reader() as conn:
-        conn.read_only = True
+        read_as(conn, user_id)
         rows = conn.execute(
             f"SELECT DISTINCT body_part FROM {VIEW} WHERE body_part IS NOT NULL ORDER BY 1 LIMIT 30"
         ).fetchall()
@@ -190,13 +198,13 @@ def cell(value: Any) -> str:
     return text[:MAX_CELL_CHARS] + ("..." if len(text) > MAX_CELL_CHARS else "")
 
 
-def format_result(result: QueryResult, hint: bool = True) -> str:
-    """The SQL and the rows, as the model reads them. hint: when nothing is found, list the body parts the
-    notes use, so the model can fix a guess like 'knees'. The user never sees the hint."""
+def format_result(result: QueryResult, hint_for: str | None = None) -> str:
+    """The SQL and the rows, as the model reads them. hint_for: when nothing is found, list the body parts this
+    user's notes use, so the model can fix a guess like 'knees'. The user never sees the hint."""
     lines = [f"SQL: {result.sql}"]
     if not result.rows:
         lines.append("No rows.")
-        parts = known_body_parts() if hint else []
+        parts = known_body_parts(hint_for) if hint_for is not None else []
         if parts:
             lines.append(f"The body_part values in the notes are: {', '.join(parts)}.")
         return "\n".join(lines)

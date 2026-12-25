@@ -1,6 +1,6 @@
 """Chat with the agent in the terminal, with memory. Output stays in your terminal; nothing is logged.
 
-    uv run --env-file .env python -m app.agent.chat
+    uv run --env-file .env python -m app.agent.chat --user <email of your account>
 
 Type a question and press Enter. /memory shows this chat's memory, /facts the long-term facts,
 /forget <id> deletes a fact. An empty line, Ctrl+C or Ctrl+D quits.
@@ -8,10 +8,12 @@ When the agent wants to save a note, it shows the note and asks. Only "y" saves 
 If the save fails, "y" again retries with the same idempotency key, so it can never save twice.
 """
 
+import argparse
 import logging
 import re
 import time
 from collections.abc import Callable
+from functools import partial
 
 import psycopg
 
@@ -21,10 +23,10 @@ from app.agent.agent import AgentResult, PausedRun, PendingWrite, run_agent, sti
 from app.agent.memory import CANCELLED, Memory, for_memory
 from app.agent.tools import default_registry
 from app.agent.writes import WriteResult, confirm_write
+from app.core.accounts import terminal_user
 from app.core.env import require_env
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
-from app.core.users import ONLY_USER
 
 logger = logging.getLogger(__name__)
 
@@ -47,28 +49,28 @@ def recall(question: str, user_id: str) -> list[str]:
         return []
 
 
-def ask(question: str, memory: Memory) -> AgentResult:
-    return run_agent(question, default_registry(ONLY_USER), history=memory.context(recall(question, ONLY_USER)))
+def ask(user_id: str, question: str, memory: Memory) -> AgentResult:
+    return run_agent(question, default_registry(user_id), history=memory.context(recall(question, user_id)))
 
 
-def resume(reply: str, paused: PausedRun) -> AgentResult:
+def resume(user_id: str, reply: str, paused: PausedRun) -> AgentResult:
     """The user answered a clarifying question: the paused run goes on with the reply."""
-    return run_agent(reply, default_registry(ONLY_USER), resume=paused)
+    return run_agent(reply, default_registry(user_id), resume=paused)
 
 
-def confirm_for_user(pending: PendingWrite) -> WriteResult:
-    return confirm_write(pending, default_registry(ONLY_USER))
+def confirm_for_user(user_id: str, pending: PendingWrite) -> WriteResult:
+    return confirm_write(pending, default_registry(user_id))
 
 
-def show_facts() -> None:
-    saved = facts.list_facts(ONLY_USER)
+def show_facts(user_id: str) -> None:
+    saved = facts.list_facts(user_id)
     print("Long-term facts:", *([f"  {fact.id}. {fact.text}" for fact in saved] or ["  (none yet)"]), sep="\n")
 
 
-def forget(argument: str) -> None:
+def forget(argument: str, user_id: str) -> None:
     if not FACT_ID.fullmatch(argument):  # "²" passes isdigit() but int() rejects it
         print("Usage: /forget <id>, with an id from /facts")
-    elif facts.forget_fact(int(argument), ONLY_USER):
+    elif facts.forget_fact(int(argument), user_id):
         print(f"Forgot fact {argument}.")
     else:
         print(f"No fact {argument}.")
@@ -99,12 +101,15 @@ def decide(pending: PendingWrite, read: Read, confirm: Confirm) -> str:
     return LEFT_PENDING if waiting else NOT_SAVED if pending.writes else NOT_RUN
 
 
-def chat_once(question: str, memory: Memory, ask_fn: Ask = ask, read: Read = input,
-              confirm: Confirm = confirm_for_user, paused: PausedRun | None = None,
-              resume_fn: Resume = resume) -> tuple[AgentResult, str]:
+def chat_once(user_id: str, question: str, memory: Memory, ask_fn: Ask | None = None, read: Read = input,
+              confirm: Confirm | None = None, paused: PausedRun | None = None,
+              resume_fn: Resume | None = None) -> tuple[AgentResult, str]:
     """One turn: answer with the memory, ask before any write, then remember the exchange.
     paused: the agent asked a clarifying question last turn, so this message may answer it.
     A reply that is a new request, or comes too late, starts a fresh run instead."""
+    ask_fn = ask_fn or partial(ask, user_id)
+    confirm = confirm or partial(confirm_for_user, user_id)
+    resume_fn = resume_fn or partial(resume, user_id)
     memory.warned |= list_level(question) == "medical"
     paused = still_waiting(paused, question)
     with after_medical_warning(memory.warned):
@@ -131,14 +136,15 @@ def describe(memory: Memory) -> str:
     return f"memory: {len(memory.recent)} recent, {len(memory.said_earlier)} earlier lines, summary {words} words"
 
 
-def main(read: Read = input, ask_fn: Ask = ask, confirm: Confirm = confirm_for_user, resume_fn: Resume = resume) -> None:
+def run(user_id: str, read: Read = input, ask_fn: Ask | None = None, confirm: Confirm | None = None,
+        resume_fn: Resume | None = None) -> None:
     try:
-        chat_loop(read, ask_fn, confirm, resume_fn)
+        chat_loop(user_id, read, ask_fn, confirm, resume_fn)
     except (KeyboardInterrupt, EOFError):  # Ctrl+C or Ctrl+D: quit quietly, like an empty line
         print()
 
 
-def chat_loop(read: Read, ask_fn: Ask, confirm: Confirm, resume_fn: Resume = resume) -> None:
+def chat_loop(user_id: str, read: Read, ask_fn: Ask | None, confirm: Confirm | None, resume_fn: Resume | None = None) -> None:
     memory = Memory()
     paused: PausedRun | None = None  # the agent is waiting for the answer to its question
     print("Ask about your injury journal. /memory shows what I remember. Empty line to quit.")
@@ -153,16 +159,16 @@ def chat_loop(read: Read, ask_fn: Ask, confirm: Confirm, resume_fn: Resume = res
             print(f"Recent messages: {len(memory.recent)}")
             continue
         if question == "/facts":
-            run_command(show_facts)
+            run_command(lambda: show_facts(user_id))
             continue
         if question.startswith("/forget"):
-            run_command(lambda: forget(question.removeprefix("/forget").strip()))
+            run_command(lambda: forget(question.removeprefix("/forget").strip(), user_id))
             continue
         started = time.monotonic()
         if emergency_level(question) == "medical":  # the warning first, then the normal answer
             print(f"Agent: {MEDICAL}")
         try:
-            result, answer = chat_once(question, memory, ask_fn, read, confirm, paused, resume_fn)
+            result, answer = chat_once(user_id, question, memory, ask_fn, read, confirm, paused, resume_fn)
         except ModelUnavailableError as error:  # keep the chat, its memory and any open question: retry works
             print(f"Agent: {error}")
             continue
@@ -178,6 +184,12 @@ def chat_loop(read: Read, ask_fn: Ask, confirm: Confirm, resume_fn: Resume = res
         tools = ", ".join(used) or "none"
         print(f"Agent: {answer if result.as_shown else without_ids(answer)}")
         print(f"[{result.stop_reason}, tools: {tools}, {time.monotonic() - started:.1f}s | {describe(memory)}]")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Chat with the agent in the terminal.")
+    parser.add_argument("--user", metavar="EMAIL", help="the email of your account")
+    run(terminal_user(parser.parse_args(argv).user, "--user"))
 
 
 if __name__ == "__main__":

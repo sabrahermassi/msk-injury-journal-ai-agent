@@ -4,6 +4,8 @@ Each browser tab sends a conversation id. Its memory and its proposed writes liv
 the browser never sends history or write arguments, so it can't plant fake earlier messages or change
 what a Confirm click saves. Nothing here is logged or written to disk. A restart forgets everything,
 like quitting the terminal chat. Only the newest MAX_CONVERSATIONS are kept.
+
+A conversation is found by its user and its id together, so another user's id is just an unknown one.
 """
 
 import threading
@@ -63,26 +65,37 @@ class Conversation:
 class Conversations:
     def __init__(self, limit: int = MAX_CONVERSATIONS) -> None:
         self.limit = limit
-        self.items: OrderedDict[str, Conversation] = OrderedDict()
+        self.items: OrderedDict[tuple[str, str], Conversation] = OrderedDict()  # (user, conversation id)
+        self.deleted: set[str] = set()  # accounts deleted since the start: a request still running keeps no chat
         self.lock = threading.Lock()
 
-    def get(self, conversation_id: str) -> Conversation:
+    def get(self, user_id: str, conversation_id: str) -> Conversation:
         """The conversation, made if new. The least recently used one is dropped past the limit."""
+        key = (user_id, conversation_id)
         with self.lock:
-            conversation = self.items.pop(conversation_id, None) or Conversation()
-            self.items[conversation_id] = conversation
+            if user_id in self.deleted:
+                return Conversation()
+            conversation = self.items.pop(key, None) or Conversation()
+            self.items[key] = conversation
             while len(self.items) > self.limit:
                 self.items.popitem(last=False)
             return conversation
 
-    def find(self, conversation_id: str) -> Conversation | None:
+    def find(self, user_id: str, conversation_id: str) -> Conversation | None:
         with self.lock:
-            return self.items.get(conversation_id)
+            return self.items.get((user_id, conversation_id))
 
-    def forget_memories(self) -> None:
-        """After a delete: every chat forgets its earlier messages, its summary and a waiting question, so the agent
+    def drop_user(self, user_id: str) -> None:
+        """A deleted account: its chats go, with their waiting saves."""
+        with self.lock:
+            self.deleted.add(user_id)
+            for key in [key for key in self.items if key[0] == user_id]:
+                del self.items[key]
+
+    def forget_memories(self, user_id: str) -> None:
+        """After a delete: every chat of this user forgets its earlier messages, its summary and a waiting question, so the agent
         can't repeat what was deleted. It takes no chat's `lock`: a delete must not wait for a summary's model call."""
         with self.lock:
-            conversations = list(self.items.values())
+            conversations = [chat for (owner, _), chat in self.items.items() if owner == user_id]
         for conversation in conversations:
             conversation.forget()

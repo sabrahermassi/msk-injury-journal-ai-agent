@@ -1,8 +1,8 @@
-import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { agentClient, type AgentClient } from "../src/agent/python-client.js";
 import type { AgentRequest, ConfirmRequest } from "../src/agent/schemas.js";
+import { fromPage } from "./from-page.js";
 
 const CONVERSATION = "3f1c2b8a-5d4e-4f6a-9b7c-1a2b3c4d5e6f";
 const KEY = "60c6caa4-85ba-4bcb-aa06-e2e1765b67d7";
@@ -52,7 +52,7 @@ function eventsIn(text: string): unknown[] {
 describe("Agent API", () => {
   it("streams each step of the trace to the browser", async () => {
     const python = fakePython(STEPS);
-    const response = await request(app(python))
+    const response = await fromPage(app(python))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: " What is 17 times 4? " });
     expect(response.status).toBe(200);
@@ -64,12 +64,12 @@ describe("Agent API", () => {
   it("passes the emergency warning and level through, and rejects an unknown level", async () => {
     const warning = { level: "medical", message: "This could be a medical emergency." };
     const events = [{ type: "emergency", ...warning }, { ...STEPS[4], emergency: warning }];
-    const good = await request(app(fakePython(events)))
+    const good = await fromPage(app(fakePython(events)))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "Chest pain since yesterday" });
     expect(eventsIn(good.text)).toEqual(events);
 
-    const bad = await request(app(fakePython([{ type: "emergency", level: "mild", message: "?" }])))
+    const bad = await fromPage(app(fakePython([{ type: "emergency", level: "mild", message: "?" }])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "Chest pain since yesterday" });
     expect(eventsIn(bad.text)).toEqual([{ type: "error", message: "The AI service sent something unexpected." }]);
@@ -78,13 +78,13 @@ describe("Agent API", () => {
   it("passes the answer's citations through, and rejects a broken one", async () => {
     const citation = { note_id: 70, chunk_id: 7, start: 10, end: 40, quote: "no X-ray was needed" };
     const done = { ...STEPS[4], citations: [citation] };
-    const good = await request(app(fakePython([done])))
+    const good = await fromPage(app(fakePython([done])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "X-ray?" });
     expect(eventsIn(good.text)).toEqual([done]);
 
     const broken = { ...STEPS[4], citations: [{ ...citation, quote: undefined }] };
-    const bad = await request(app(fakePython([broken])))
+    const bad = await fromPage(app(fakePython([broken])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "X-ray?" });
     expect(eventsIn(bad.text)).toEqual([{ type: "error", message: "The AI service sent something unexpected." }]);
@@ -105,7 +105,7 @@ describe("Agent API", () => {
       },
       citations: [],
     };
-    const response = await request(app(fakePython([STEPS[0], done])))
+    const response = await fromPage(app(fakePython([STEPS[0], done])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "Save: knee sore" });
     expect(eventsIn(response.text)).toEqual([STEPS[0], done]);
@@ -121,7 +121,7 @@ describe("Agent API", () => {
       pending: { key: KEY, tool: "addNote", arguments: { text: "Knee sore." } },
       citations: [],
     };
-    const response = await request(app(fakePython([done])))
+    const response = await fromPage(app(fakePython([done])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "Save: knee sore" });
     expect(eventsIn(response.text)).toEqual([{ type: "error", message: "The AI service sent something unexpected." }]);
@@ -135,12 +135,12 @@ describe("Agent API", () => {
       { type: "text", text: "is 68." },
       STEPS[4],
     ];
-    const response = await request(app(fakePython(events)))
+    const response = await fromPage(app(fakePython(events)))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "What is 17 times 4?" });
     expect(eventsIn(response.text)).toEqual(events);
 
-    const bad = await request(app(fakePython([{ type: "text" }])))
+    const bad = await fromPage(app(fakePython([{ type: "text" }])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "What is 17 times 4?" });
     expect(eventsIn(bad.text)).toEqual([{ type: "error", message: "The AI service sent something unexpected." }]);
@@ -157,14 +157,14 @@ describe("Agent API", () => {
       pending: null,
       citations: [],
     };
-    const response = await request(app(fakePython([check, done])))
+    const response = await fromPage(app(fakePython([check, done])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "How bad was my knee?" });
     expect(eventsIn(response.text)).toEqual([check, done]);
   });
 
   it("rejects a check event without its problems list", async () => {
-    const response = await request(app(fakePython([{ type: "check", round: 1 }])))
+    const response = await fromPage(app(fakePython([{ type: "check", round: 1 }])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "knee" });
     expect(eventsIn(response.text)).toEqual([{ type: "error", message: "The AI service sent something unexpected." }]);
@@ -173,12 +173,12 @@ describe("Agent API", () => {
   it("passes the router's route through, and rejects an unknown route (step 14)", async () => {
     const route = { type: "route", route: "searchNotes", reason: "searchNotes 0.91", seconds: 0.02 };
     const done = { type: "done", answer: "Found 1 notes", stop_reason: "answered", model_calls: 0, seconds: 0.2, pending: null, citations: [] };
-    const response = await request(app(fakePython([route, done])))
+    const response = await fromPage(app(fakePython([route, done])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "Show my knee notes" });
     expect(eventsIn(response.text)).toEqual([route, done]);
 
-    const bad = await request(app(fakePython([{ ...route, route: "addNote" }])))
+    const bad = await fromPage(app(fakePython([{ ...route, route: "addNote" }])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "Show my knee notes" });
     expect(eventsIn(bad.text)).toEqual([{ type: "error", message: "The AI service sent something unexpected." }]);
@@ -193,13 +193,13 @@ describe("Agent API", () => {
       { conversation_id: "not-an-id", question: "knee" },
       { question: "knee" },
     ]) {
-      expect((await request(app(python)).post("/api/agent/stream").send(body)).status).toBe(400);
+      expect((await fromPage(app(python)).post("/api/agent/stream").send(body)).status).toBe(400);
     }
     expect(python.asked).toEqual([]);
   });
 
   it("stops with an error event when Python sends something unexpected", async () => {
-    const response = await request(app(fakePython([{ type: "tool", tool: "calculator" }, STEPS[4]])))
+    const response = await fromPage(app(fakePython([{ type: "tool", tool: "calculator" }, STEPS[4]])))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "knee" });
     expect(eventsIn(response.text)).toEqual([{ type: "error", message: "The AI service sent something unexpected." }]);
@@ -211,7 +211,7 @@ describe("Agent API", () => {
       yield STEPS[0];
       throw new Error("socket hang up");
     };
-    const response = await request(app(python))
+    const response = await fromPage(app(python))
       .post("/api/agent/stream")
       .send({ conversation_id: CONVERSATION, question: "knee" });
     expect(eventsIn(response.text)).toEqual([
@@ -222,7 +222,7 @@ describe("Agent API", () => {
 
   it("confirms with the key only: extra fields never reach Python", async () => {
     const python = fakePython([], { status: 200, body: { message: "Saved your note.", outcome: "ran" } });
-    const response = await request(app(python))
+    const response = await fromPage(app(python))
       .post("/api/agent/confirm")
       .send({ conversation_id: CONVERSATION, key: KEY, decision: "confirm", arguments: { text: "evil" } });
     expect(response.status).toBe(200);
@@ -232,7 +232,7 @@ describe("Agent API", () => {
 
   it("passes a run query's plain answer and its details through", async () => {
     const body = { message: "4 notes about knee.", outcome: "ran", details: "SQL: SELECT count(*) FROM journal\n1 row:" };
-    const response = await request(app(fakePython([], { status: 200, body })))
+    const response = await fromPage(app(fakePython([], { status: 200, body })))
       .post("/api/agent/confirm")
       .send({ conversation_id: CONVERSATION, key: KEY, decision: "confirm" });
     expect(response.status).toBe(200);
@@ -244,7 +244,7 @@ describe("Agent API", () => {
       [404, "No pending save with this key. Ask again."],
       [503, "Saving failed (ConnectionError). Try again: it can't save twice."],
     ] as const) {
-      const response = await request(app(fakePython([], { status, body: { detail } })))
+      const response = await fromPage(app(fakePython([], { status, body: { detail } })))
         .post("/api/agent/confirm")
         .send({ conversation_id: CONVERSATION, key: KEY, decision: "confirm" });
       expect(response.status).toBe(status);
@@ -254,10 +254,10 @@ describe("Agent API", () => {
 
   it("rejects a bad confirmation with 400 and answers 502 for anything unexpected", async () => {
     const python = fakePython([], { status: 200, body: { outcome: "hacked" } });
-    const bad = await request(app(python)).post("/api/agent/confirm").send({ conversation_id: CONVERSATION, key: KEY, decision: "maybe" });
+    const bad = await fromPage(app(python)).post("/api/agent/confirm").send({ conversation_id: CONVERSATION, key: KEY, decision: "maybe" });
     expect(bad.status).toBe(400);
     expect(python.confirmed).toEqual([]);
-    const odd = await request(app(python)).post("/api/agent/confirm").send({ conversation_id: CONVERSATION, key: KEY, decision: "cancel" });
+    const odd = await fromPage(app(python)).post("/api/agent/confirm").send({ conversation_id: CONVERSATION, key: KEY, decision: "cancel" });
     expect(odd.status).toBe(502);
   });
 
@@ -266,7 +266,7 @@ describe("Agent API", () => {
     python.confirm = async () => {
       throw new Error("ECONNREFUSED");
     };
-    const response = await request(app(python))
+    const response = await fromPage(app(python))
       .post("/api/agent/confirm")
       .send({ conversation_id: CONVERSATION, key: KEY, decision: "confirm" });
     expect(response.status).toBe(502);
@@ -276,7 +276,7 @@ describe("Agent API", () => {
 
 describe("Facts API", () => {
   it("lists the facts", async () => {
-    const response = await request(app(fakePython([]))).get("/api/facts");
+    const response = await fromPage(app(fakePython([]))).get("/api/facts");
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ facts: [{ id: 4, text: "I am left-handed." }] });
   });
@@ -284,17 +284,17 @@ describe("Facts API", () => {
   it("answers 502 when Python's list has another shape", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ facts: [{ id: "4" }] }), { status: 200 })));
-    expect((await request(app(agentClient)).get("/api/facts")).status).toBe(502);
+    expect((await fromPage(app(agentClient)).get("/api/facts")).status).toBe(502);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
   it("deletes a fact with 204, 404 for an unknown one, 400 for a bad id", async () => {
     const python = fakePython([]);
-    expect((await request(app(python)).delete("/api/facts/4")).status).toBe(204);
-    const unknown = await request(app(python)).delete("/api/facts/5");
+    expect((await fromPage(app(python)).delete("/api/facts/4")).status).toBe(204);
+    const unknown = await fromPage(app(python)).delete("/api/facts/5");
     expect(unknown.status).toBe(404);
     expect(unknown.body).toEqual({ error: "Fact not found." });
-    expect((await request(app(python)).delete("/api/facts/0")).status).toBe(400);
+    expect((await fromPage(app(python)).delete("/api/facts/0")).status).toBe(400);
   });
 });

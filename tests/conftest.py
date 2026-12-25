@@ -1,12 +1,18 @@
 import os
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 
 import pytest
 from psycopg.conninfo import conninfo_to_dict
 
+from app.api import app
 from app.ask_notes import answer, guard
 from app.core import query_log
+from app.core.accounts import User
+from app.core.auth_router import current_user
 from app.core.database_guard import DATABASE_URLS, ends_in, name_problem
+
+TEST_USER = "test-user"
+
 
 def unsafe_urls(env: Mapping[str, str]) -> list[str]:
     """What is wrong with the database URLs that are set: each must name a *_test database, and a user whose password
@@ -70,6 +76,21 @@ def exact_path_off(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test: the exact path (a named doctor or date narrows the PDFs by SQL) does not open a database connection, so a
     test that fakes the search needs no Postgres. Tests of the exact path itself call app.ask_notes.exact_path directly."""
     monkeypatch.setattr(answer, "with_exact_filters", lambda question, filters, user_id, embed_model: filters)
+
+
+@pytest.fixture(autouse=True)
+def logged_in() -> Iterator[None]:
+    """Every test: the routes are called as TEST_USER, with no session and no database. Tests of the session itself
+    use `real_sessions`."""
+    app.dependency_overrides[current_user] = lambda: User(TEST_USER, "test-user@example.com")
+    yield
+    app.dependency_overrides.pop(current_user, None)
+
+
+@pytest.fixture
+def real_sessions(logged_in: None) -> None:
+    """The routes look the session up, as in the running app."""
+    app.dependency_overrides.pop(current_user)
 
 
 @pytest.fixture

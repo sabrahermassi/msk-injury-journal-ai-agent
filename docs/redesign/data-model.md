@@ -7,7 +7,7 @@ Written by hand from the SQL files in the repo and the [system design](system-de
 ## Overview
 
 - **One database:** Postgres 17 with the pgvector extension (Docker, `pgvector/pgvector:pg17`), database `injury_ai`.
-- **Nine tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, and the view `journal`. A tenth table, `schema_migrations`, only records which [schema changes](#schema-changes) were applied.
+- **Ten tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, `deleted_users`, and the view `journal`. One more table, `schema_migrations`, only records which [schema changes](#schema-changes) were applied.
 - **A second database for evals:** `injury_eval` has the same schema. The golden runner loads the 80 synthetic notes there. Every eval that opens a database refuses any whose name does not end in `_eval`, except `measure_data`, which the owner runs on the real notes.
 - **A third database for the Python tests:** `injury_test` has the same schema. The tests refuse any database whose name does not end in `_test`, and use their own reader, `injury_reader_test`, because Postgres users are shared by all databases on a server.
 - **No real note text in git.** The notes and facts hold real health text, so `data/` and `.env` are git-ignored. `query_log` and `write_requests` hold ids, numbers and fingerprints only.
@@ -123,23 +123,37 @@ Holds ids and fingerprints only, never note text.
 ```sql
 CREATE VIEW journal WITH (security_barrier) AS
 SELECT id, note_date, body_part, injury, cause, severity, text
-FROM notes WHERE user_id = 'demo';
+FROM notes WHERE user_id = current_setting('app.user_id', true);
 ```
 
-- Only the `demo` user's notes. No other user's rows, no chunks, no vectors, no other table.
+- Only the notes of the user set for the query. With no user set: no rows. No chunks, no vectors, no other table.
+- **Who sets the user:** `read_as` in `app/agent/database.py`, with `SET LOCAL app.user_id`, which ends with the transaction. The model never sees or picks it.
+- **The model's SQL can't change it:** `SET` can't run inside a `SELECT`, and only the admin may run `set_config`. Migration 003 takes that right from `PUBLIC`, and `setup_db` stops if anyone else has it.
+- **It can't stop another user's query either:** migration 004 does the same for `pg_terminate_backend` and `pg_cancel_backend`.
+- **Or lock everyone out:** all connections share one lock table, and one query could fill it with advisory locks. Migration 005 takes those functions from `PUBLIC`.
 - `security_barrier` stops a function in the reader's `WHERE` from seeing rows the view hides.
 
 ### `user_id` on every row
 
 - **Present on:** `notes`, `documents`, `query_log`, `memory_facts` and `write_requests`. `chunks` reach it through `notes` or `documents`.
-- **Why:** login (Project 4.2) then needs no new column: it exists and every query already filters on it.
-- **Not enough for the SQL tool:** the `journal` view filters on the fixed value `'demo'`, not on the signed-in user. Project 4.2 must change the view to filter on the signed-in user before `askDatabase` can answer for anyone else.
-- **Today:** there is no login, so the value is `'demo'`. The code sets it once (`ONLY_USER` in `app/core/users.py`), and only where a request enters the app: the routers, the terminal programs and the MCP server. Every other function must be given the user, and `tests/test_user_id.py` refuses a default. The agent's tools are made for one user, and the model never sees or picks it.
-- **Still fixed in the database:** the `journal` view. It changes with login. `notes.user_id` has no default, so a save that names no user is refused.
+- **Why:** login needed no new column: it existed, and every query already filtered on it.
+- **The SQL tool:** the model writes that query, so the `journal` view does the filtering, not the query.
+- **Where it comes from:** the session, looked up on every request (`CurrentUser` in `app/core/auth_router.py`), never the request itself. The terminal programs and the MCP server look up the email they are given. The evals have their own users: `golden` for the agent, `eval` for search. Every other function must be given the user, and `tests/test_user_id.py` refuses a default. The agent's tools are made for one user, and the model never sees or picks it.
+- **Moving rows:** `app.core.accounts move-data` gives every row of one user to an account, in one transaction. It finds the tables by their `user_id` column, and leaves `sessions` and `login_links` alone.
+- **Deleting an account** (`app/ask_notes/delete_account.py`) removes this user's rows from every table with a `user_id`, their `users` row, and each PDF file no other user has, in one transaction. A file is renamed until the commit, then the database says whether it stays; startup settles any left over. `chunks` go with their note or document.
+- **No default in the database:** `notes.user_id` has none, so a save that names no user is refused.
+
+### Deleted accounts: `deleted_users`
+
+Made by migration 006. A save that is still running when its account is deleted must not leave a row behind.
+
+- `id` (the deleted account's id, never its email) and `deleted_at`. The column is not named `user_id`, so deleting an account does not empty it.
+- The trigger `refuse_deleted_user` on `notes`, `documents`, `query_log`, `memory_facts` and `write_requests` refuses a row for an id in this table. It locks the `users` row first (`FOR KEY SHARE`), so a save and a delete wait for each other.
+- A new table with a `user_id` needs that trigger or a foreign key to `users`: a test refuses one with neither.
 
 ### Accounts: `users`, `sessions`, `login_links`
 
-Made by migration 002. **No code uses them yet:** login is #220.
+Made by migration 002. Only the account code uses them (`app/core/accounts.py`).
 
 ```sql
 CREATE TABLE users (
@@ -169,7 +183,7 @@ CREATE TABLE login_links (
 ```
 
 - `sessions` and `login_links` hold hashes, never the session id or the code itself.
-- A reset link names a user. An invite link names none.
+- A reset link names a user. An invite link names none. A reset marks all of that user's other reset links as used too.
 - Deleting a user deletes their sessions and reset links.
 - Notes, documents, facts and logs have **no foreign key** to `users`: tests and evals use made-up users.
 - `email` and `password_hash` may be empty. #238 adds `is_demo` and `is_template` to `users`: only those may have no email and no password.
@@ -270,21 +284,24 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 | --- | --- | --- | --- |
 | `injury` | `POSTGRES_USER` in `docker-compose.yml`, a superuser | Everything. Owns the tables. | `setup_db` and the benchmark's role setup (`ADMIN_DATABASE_URL`). Also the AI service, until `ADMIN_DATABASE_URL` is set. |
 | `injury_writer` | `DATABASE_URL`, made by `setup_db` when `ADMIN_DATABASE_URL` is set | Log in; `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the nine tables; use their sequences. Nothing else. | The AI service for every read and write. |
-| `injury_reader` | `READER_DATABASE_URL`, made by `setup_db` | Log in, and `SELECT` on the `journal` view. Nothing else. | The agent's SQL tool (`askDatabase`). |
+| `injury_reader` | `READER_DATABASE_URL`, made by `setup_db` | Log in, and `SELECT` on the `journal` view, which shows the user set for the query. Nothing else. | The agent's SQL tool (`askDatabase`). |
 | `redesign_eval` | Made by `app/redesign/compare.py`, `NOLOGIN` | Reads one temporary copy of one user's rows. | The re-architecture benchmark, for the model's untrusted SQL. |
 
 **`injury_reader` in detail**
 
 - Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`, with `default_transaction_read_only = on` and `statement_timeout = '5s'`.
+- `track_activities = off`: every user's query runs as this one role, and Postgres would show each of them the text of the others' running queries.
 - `REVOKE ALL` on every table in `public`, then `GRANT SELECT ON journal`.
 - `setup_db` then checks what the role can really reach, through role membership or `PUBLIC` too, and stops with an error if it can reach anything but the view.
 - It cannot be the same user as `DATABASE_URL`, and it cannot be a superuser.
+- It cannot run `set_config`, `pg_terminate_backend`, `pg_cancel_backend` or any function that takes an advisory lock. `setup_db` stops if any user but the admin can (`ADMIN_ONLY_FUNCTIONS`), and prints the command that fixes it.
 
 **`injury_writer` in detail** (built in `setup_writer`, `app/ask_notes/setup_db.py`)
 
 - Two connection URLs. `ADMIN_DATABASE_URL` is the database owner (`injury`): only `setup_db` and the benchmark's role setup use it (`connect(admin=True)`). `DATABASE_URL` is the writer: the service uses it for everything else.
-- Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions` and `login_links` (the `WRITER_TABLES` list), and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
+- Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links` and `deleted_users` (the `WRITER_TABLES` list), and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
 - It has no right on `schema_migrations`.
+- It may run one advisory lock function, `pg_advisory_xact_lock(bigint)`: a PDF upload or delete holds it, so two of them never touch the same file at once.
 - `setup_db` then checks what the role can really do, through role membership or `PUBLIC` too, and stops with an error if it owns a table, can truncate, can create a schema or an object anywhere, or belongs to any other role. A role it can `SET ROLE` to counts, even with `INHERIT FALSE`, because it lends that role's rights (owning a table, making roles).
 - It cannot be the admin, the reader or a superuser, and `DATABASE_URL` must name the same database as `ADMIN_DATABASE_URL`.
 - **Why:** a bug or an injection in the service can then change rows but never the schema or the roles.
@@ -303,6 +320,7 @@ the migration may differ in detail, and its pull request lists each difference.
 | --- | --- | --- | --- |
 | `schema_migrations` | Applied migrations | none | #218, built |
 | `users`, `sessions`, `login_links` | Accounts | `users.id`, `user_id` | #219, built |
+| `deleted_users` | Ids of deleted accounts | none | #220, built |
 | `proposals` | Saves waiting for Confirm | `user_id` | #221 |
 | `audit_log` | Who did what | `user_id`, may be null | #221 |
 | `jobs` | PDF jobs | `user_id` | #222 |
@@ -459,14 +477,14 @@ days. Only the admin reads them. A backup holds them until it is deleted, after 
 | --- | --- | --- | --- |
 | `injury` (admin) | `ADMIN_DATABASE_URL` | Everything. Migrations and setup only | built |
 | `injury_writer` | `DATABASE_URL` | Read and change the app's rows; audit log: add and read only; `answer_reports`: add, delete, read `user_id` only; read `schema_migrations`, from #234 | #218 to #236 |
-| `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | #220 |
+| `injury_reader` | `READER_DATABASE_URL` | Read the `journal` view of the user set for the query | built |
 | `injury_worker` | `WORKER_DATABASE_URL` | Jobs: read, change, delete. Documents, chunks, steps: read and add. From #225 also: switch the active generation, delete old chunks. Audit: add, and read `at` and `action`, for the alerts. Worker reports: all. `answer_reports`: delete old rows, read `created_at` only. Query log and steps: also read, for the alerts, and delete old rows. `backup_runs`: read, for the late-backup alert | #222, #225, #229, #230, #234, #236, #245 |
 | `injury_backup` | `BACKUP_DATABASE_URL` | Read every table and every sequence, run `set_config`. Write backup records only | #236 |
 
 - A right on a table does not cover its id sequence. A user that adds rows also needs `USAGE` on that table's sequence.
 - The backup rights were tried on an empty Postgres 17 with all these tables: `pg_dump` as `injury_backup`, then a restore, both worked. Without the sequences or `set_config`, `pg_dump` stops.
-- The `journal` view becomes `WHERE user_id = current_setting('app.user_id', true)`: with no user set it shows nothing.
-- `EXECUTE` on `set_config` is taken from `PUBLIC`, so the model's SQL cannot change that setting. Only the admin and `injury_backup` have it: `pg_dump` calls it when it connects. The check in `setup_db` (#220) allows those two and no one else.
+- The `journal` view is `WHERE user_id = current_setting('app.user_id', true)`: with no user set it shows nothing.
+- `EXECUTE` on `set_config` is taken from `PUBLIC`, so the model's SQL cannot change that setting. Only the admin has it now. `injury_backup` needs it too, because `pg_dump` calls it when it connects: #236 adds that user to the check in `setup_db`, which today allows only the admin.
 
 ### Moving the owner's data from `demo`
 

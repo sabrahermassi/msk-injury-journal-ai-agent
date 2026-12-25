@@ -163,7 +163,7 @@ By field, first 2 pages, after the code checks:
   - One transaction: delete the row, delete the file, then commit. If the file can't be removed, everything is rolled back, and the answer says it was not deleted and to try again. No PDF stays on disk with no row.
   - A file that is already missing is not an error. So if the commit fails after the file is gone, deleting again works.
   - Two users can own the same file, because its name is its hash. It is removed only with its last document, and a lock on the hash makes the deletes and uploads of the same file take turns. An upload checks under that lock that its document is still there before it writes the file.
-  - After a delete, every open web chat forgets its memory (see the [agent README](../agent/README.md)).
+  - After a delete, every open web chat of that user forgets its memory (see the [agent README](../agent/README.md)).
   - **Known limit.** "No other document uses it" is checked in the database the service runs on: another database that shares `data/docs/` is not checked.
 - **No health text in logs.** The query log and the application logs hold ids and numbers, never PDF text. A test must prove it before this ships, as it does for notes.
 

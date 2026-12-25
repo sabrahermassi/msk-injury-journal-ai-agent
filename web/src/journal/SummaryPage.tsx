@@ -265,6 +265,12 @@ export default function SummaryPage({ visit }: { visit: number }) {
   const run = useRef(0); // the writing now wanted: an older one stops
   const usedFacts = useRef<Area[]>([]); // the facts the sheet was made from
 
+  // Leaving the app stops the reading: its next request would go out with the next person's session.
+  const stop = () => {
+    run.current++;
+  };
+  useEffect(() => stop, []);
+
   useEffect(() => {
     if (visit === 0) return; // not shown yet
     let current = true;

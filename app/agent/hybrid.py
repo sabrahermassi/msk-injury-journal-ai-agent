@@ -236,11 +236,11 @@ def body_part_in(question: str, known: Sequence[str]) -> str | None:
     return max(found, key=len) if found else None
 
 
-def search_arguments(question: str, known: Callable[[], Sequence[str]] | None = None) -> dict[str, Any]:
+def search_arguments(question: str, user_id: str, known: Callable[[str], Sequence[str]] | None = None) -> dict[str, Any]:
     """searchNotes' arguments, set by code: the question as the query, plus the filters it names."""
     arguments: dict[str, Any] = {"query": question}
     try:
-        part = body_part_in(question, (known or known_body_parts)())
+        part = body_part_in(question, (known or known_body_parts)(user_id))
     except Exception as error:  # noqa: BLE001 - no body part list: search without the filter rather than fail
         logger.warning("body part list unavailable (%s)", type(error).__name__)
         part = None
@@ -370,7 +370,7 @@ def run_hybrid(
 
     if decision.route != "agent":
         name = decision.route
-        arguments = search_arguments(question) if name == "searchNotes" else {"question": question}
+        arguments = search_arguments(question, registry.user_id) if name == "searchNotes" else {"question": question}
         tool_started = time.monotonic()
         draft = Draft(emit)
         try:

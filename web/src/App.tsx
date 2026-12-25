@@ -5,9 +5,12 @@ import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
 import { useUploads } from "./documents/useUploads";
 import SummaryPage from "./journal/SummaryPage";
 import TodayPage from "./journal/TodayPage";
+import DeletePage from "./auth/DeletePage";
+import LogOut from "./auth/LogOut";
+import Brand from "./Brand";
 import Icon from "./Icon";
 
-type Page = "today" | "agent" | "new" | "journal" | "summary";
+type Page = "today" | "agent" | "new" | "journal" | "summary" | "delete";
 
 const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] = [
   { id: "today", label: "Your progress", icon: <GridIcon /> },
@@ -16,7 +19,7 @@ const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] 
   { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
 ];
 
-function App() {
+function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: () => void; onDeleted: () => void }) {
   const [page, setPage] = useState<Page>("today");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
   const [journalVisit, setJournalVisit] = useState(0); // goes up each time Search is opened: it reloads
@@ -62,15 +65,7 @@ function App() {
       </header>
 
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
-        <div className="brand">
-          <span className="logo" aria-hidden="true">
-            <HeartIcon />
-          </span>
-          <span>
-            <span className="brand-name">MSK Injury Journal</span>
-            <small>Your injury record</small>
-          </span>
-        </div>
+        <Brand />
 
         <button
           type="button"
@@ -99,7 +94,13 @@ function App() {
           ))}
         </nav>
 
-        <p className="sidebar-foot">Runs locally · your notes stay on this machine</p>
+        <div className="sidebar-foot">
+          <LogOut email={email} onDone={onLogOut} />
+          <button type="button" className="quiet" aria-current={page === "delete" ? "page" : undefined} onClick={() => go("delete")}>
+            Delete my account
+          </button>
+          <p>Runs locally · your notes stay on this machine</p>
+        </div>
       </aside>
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
 
@@ -125,6 +126,11 @@ function App() {
         <div className="page" hidden={page !== "summary"}>
           <SummaryPage visit={summaryVisit} />
         </div>
+        {page === "delete" && (
+          <div className="page">
+            <DeletePage onDeleted={onDeleted} onCancel={() => go("today")} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -152,15 +158,6 @@ function ClipboardIcon() {
 
 function MenuIcon() {
   return <Icon><path d="M4 6h16M4 12h16M4 18h16" /></Icon>;
-}
-
-function HeartIcon() {
-  return (
-    <Icon>
-      <path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z" />
-      <path d="M3.2 12.5h4.3l1.5-3 3 6 1.5-3h7.3" />
-    </Icon>
-  );
 }
 
 export default App;

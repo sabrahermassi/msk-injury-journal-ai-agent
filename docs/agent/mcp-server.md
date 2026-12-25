@@ -22,7 +22,8 @@ They are the same tools the agent uses, from the same registry: same arguments, 
 
 ## Run it
 
-Postgres and Ollama must be running (askNotes and searchNotes use the local models).
+Postgres and Ollama must be running (askNotes and searchNotes use the local models). Set `MCP_USER_EMAIL` in `.env` to the
+email of your account: the server opens that journal only, and stops with a message when it is missing or unknown.
 
 ```
 uv run --env-file .env python -m app.agent.mcp_server
@@ -90,6 +91,6 @@ injury-journal tools: how many notes do I have?"
 
 ## Production (Project 4.2)
 
-The basic version is local and has one user. The production version serves over HTTPS (Streamable
+The basic version is local and opens the journal of one account, named in `MCP_USER_EMAIL`. The production version serves over HTTPS (Streamable
 HTTP), signs users in with OAuth and takes the user from the token. Because the tools never take a
 user id, only the transport code in `serve()` and the way the user is chosen have to change.
