@@ -52,8 +52,8 @@ BACK_AFTER = re.compile(
     r"\s+(?:from|to|home|on|in|at|up|off|with|after|again|into|out|over|down|soon)\b", re.IGNORECASE)
 BACK_BEFORE = re.compile(
     r"\b(?:came|come|comes|coming|get|got|getting|go|going|went|bring|brought|put|take|took|call|called|looking|"
-    r"looked|bounce|bounced|bouncing|set|setting|fall|fell|fight|fought)\s+$", re.IGNORECASE)
-HAND_FOOT_BEFORE = re.compile(r"\b(?:on|in|by|at|other)\s+$", re.IGNORECASE)
+    r"looked|bounce|bounced|bouncing|set|setting|fall|fell|fight|fought)$", re.IGNORECASE)
+HAND_FOOT_BEFORE = re.compile(r"\b(?:on|in|by|at|other)$", re.IGNORECASE)
 
 
 def first_line(text: str) -> str:
@@ -129,13 +129,18 @@ def names(text: str, phrase: str) -> bool:
                for word in (phrase, *SPELLED.get(phrase, ())))
 
 
+def follows(words: re.Pattern[str], before: str) -> bool:
+    """`before` ends in one of the words, then space. A \\s+$ pattern takes quadratic time on a long run of spaces."""
+    return before[-1:].isspace() and words.search(before.rstrip()) is not None
+
+
 def first_part(text: str) -> str | None:
     """The first body part the text names as a body part."""
     for m in PART_WORD.finditer(text):
         part, before, after = plain(m[1]), text[:m.start()], text[m.end():]
-        if part == "back" and (BACK_AFTER.match(after) or BACK_BEFORE.search(before)):
+        if part == "back" and (BACK_AFTER.match(after) or follows(BACK_BEFORE, before)):
             continue
-        if part in ("hand", "foot") and HAND_FOOT_BEFORE.search(before):
+        if part in ("hand", "foot") and follows(HAND_FOOT_BEFORE, before):
             continue
         return part
     return None

@@ -137,3 +137,10 @@ def test_check_fields_keeps_the_other_fields_and_fixes_these_three() -> None:
 def test_a_note_the_model_could_not_read_is_still_checked() -> None:
     checked = check_fields("June 1, 2022\n\nThe left knee is a 4 out of 10.", fields())
     assert (checked.date, checked.severity, checked.body_part) == ("2022-06-01", 4, "left knee")
+
+
+def test_a_long_run_of_spaces_before_a_body_part() -> None:
+    gap = " " * 200_000
+    assert check_body_part(f"came{gap}x{gap}back from a run, knee sore", None, hurts=True) == "knee"
+    assert check_body_part(f"came{gap}back, knee sore", None, hurts=True) == "knee"
+    assert check_body_part(f"on the other{gap}hand, knee sore", None, hurts=True) == "knee"
