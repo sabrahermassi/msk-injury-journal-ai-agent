@@ -355,7 +355,7 @@ CLAIMS_NOTHING = re.compile(
 
 def unproven(answer: str, proof: str, user_text: str) -> list[str]:
     """The dates, sides and doctors the answer names and nothing the agent read does. Numbers have their own check."""
-    claims, rest = [], []
+    claims, rest = list[str](), list[str]()
     for clause in CLAUSE_END.split(answer.translate(CURLY)):
         (rest if CLAIMS_NOTHING.search(clause) else claims).append(clause)
     # joined, so a long answer reads the sources twice, not once per line
