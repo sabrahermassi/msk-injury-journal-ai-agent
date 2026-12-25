@@ -398,3 +398,22 @@ test("deleting the account asks for the password, then leaves the app", async ({
   await expect(page.getByRole("status")).toHaveText("Your account is deleted.");
   expect(sent).toEqual([{ password: "wrong" }, { password: PASSWORD }]);
 });
+
+test("a wide screen says what the app does beside the form, and a phone shows only the form", async ({ page }) => {
+  await api(page, false);
+  await page.goto("/");
+  const headline = page.getByText("Your injuries, remembered.");
+  const lastPoint = page.getByRole("listitem").filter({ hasText: "You stay in charge" });
+  await expect(headline).toBeVisible();
+  await expect(lastPoint).toHaveCSS("animation-delay", "0.9s"); // the pieces arrive one after another
+  await expect(page.locator(".account main")).toHaveCSS("animation-delay", "0s"); // the form does not wait
+  await expect(page.locator(".account-form")).toHaveCSS("position", "static"); // not the Ask page's sticky column
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(lastPoint).toHaveCSS("animation-name", "none");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(headline).toBeHidden();
+  await expect(page.getByText("MSK Injury Journal").filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByLabel("Email")).toBeVisible();
+});

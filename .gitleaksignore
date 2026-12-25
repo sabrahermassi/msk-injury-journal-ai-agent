@@ -26,3 +26,7 @@ aa7fc43b672567f7e513465e7dd4a975c826fa4d:eval/redesign/results/pdf-golden-after-
 aa7fc43b672567f7e513465e7dd4a975c826fa4d:eval/redesign/results/pdf-golden-before-274.json:generic-api-key:84
 7effa10008d9f20f9526c091a1e44130f0026cca:eval/redesign/results/pdf-golden-2-20261225-0406.json:generic-api-key:79
 7effa10008d9f20f9526c091a1e44130f0026cca:eval/redesign/results/pdf-golden-20261225-0359.json:generic-api-key:84
+# The same made-up PDF's SHA-256, in the result file of the everyday questions change.
+9def9e068104bb5bc0638c6e8ffab0cc531fc2b9:eval/redesign/results/pdf-golden-20261225-2028.json:generic-api-key:84
+# The same made-up PDF's SHA-256, in the result file of the second review fixes.
+fa39e35cf0701b26db6aa5e3986e11cc5b5f6d16:eval/redesign/results/pdf-golden-20261225-2325.json:generic-api-key:84

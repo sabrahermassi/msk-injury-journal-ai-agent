@@ -7,6 +7,7 @@ export async function answerToday(page: Page) {
   await page.route("**/api/journal/timeline", (route) => route.fulfill({ json: [] }));
   await page.route(/\/api\/journal\/summary(\?|$)/, (route) => route.fulfill({ json: { injuries: [] } }));
   await page.route("**/api/journal", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/facts", (route) => route.fulfill({ json: { facts: [] } }));
 }
 
 export async function openAsk(page: Page) {

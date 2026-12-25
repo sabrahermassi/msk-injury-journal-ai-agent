@@ -21,6 +21,8 @@ Check only the rows that match the changes.
 | Security: roles, uploads, CI, secrets | `docs/redesign/threat-model.md` |
 | Flow or architecture | `docs/redesign/system-design.md` |
 | Commands or rules | `CLAUDE.md` |
+| The web page's look or behaviour: colours, fonts, spacing, controls, motion | `DESIGN.md` |
+| Who the web app is for, what it does for them, or how it should feel | `PRODUCT.md` |
 | Agent results, targets or limits | `docs/agent/slo-performance.md` |
 | What the project does, or its results | `docs/<project>/README.md`, or `README.md` if there is none |
 

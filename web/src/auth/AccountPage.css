@@ -1,20 +1,50 @@
-/* Log in, the invite and the new password: one card in the middle, under the name of the app. */
+/* Log in, the invite and the new password: what the app does on the left half, the form on the right. */
 .account {
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 24px;
+  grid-template-columns: 1fr 1fr;
   min-height: 100vh;
-  padding: 32px 16px;
 }
 
-.account main {
-  max-width: 420px;
-  padding: 32px;
+.account aside {
+  position: relative;
+  display: grid;
+  place-content: center;
+  overflow: hidden;
+  padding: 24px;
+  background: var(--sage);
 }
 
+.account aside > img {
+  position: absolute;
+  bottom: -40px;
+  left: -48px;
+  width: 62%;
+  transform: scaleX(-1);
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+
+.account aside > div {
+  position: relative;
+  max-width: 440px;
+}
+
+.account .brand {
+  padding: 0;
+}
+
+.account aside .brand {
+  margin-bottom: 24px;
+}
+
+/* The muted grey is below WCAG AA on sage. */
+.account aside .brand small {
+  color: var(--sage-text);
+}
+
+.account .headline,
 .account h1 {
-  margin: 0 0 8px;
+  margin: 0;
   font-family: var(--serif);
   font-weight: 500;
   font-size: 2.125rem;
@@ -22,7 +52,83 @@
   line-height: 1.1;
 }
 
-.account p {
+.account .warm {
+  margin: 8px 0 0;
+  color: var(--sage-text);
+  font-family: var(--italic);
+  font-style: italic;
+  font-size: var(--text-card);
+}
+
+.account ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.account li strong,
+.account li strong + span {
+  display: block;
+}
+
+.account li strong {
+  font-weight: 600;
+}
+
+.account li strong + span {
+  color: var(--muted);
+  font-size: var(--text-secondary);
+}
+
+.account .dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: var(--sage);
+  color: var(--sage-text);
+}
+
+.account .account-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
+.account .account-form .brand {
+  display: none;
+  margin-bottom: 24px;
+}
+
+.account main {
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
+  padding: 32px;
+}
+
+.account h1 {
+  margin-bottom: 8px;
+}
+
+.account main p {
   margin: 0;
   font-size: var(--text-secondary);
   line-height: 1.55;
@@ -75,7 +181,7 @@
   font-size: var(--text-body);
 }
 
-.account .foot {
+.account main .foot {
   margin-top: 22px;
   padding-top: 18px;
   border-top: 1px solid var(--border);
@@ -85,10 +191,56 @@
   color: inherit;
 }
 
-.account .notice {
+.account main .notice {
   margin-top: 16px;
   padding: 10px 14px;
   border-radius: var(--radius-control);
   background: var(--sage);
   color: var(--sage-text);
+}
+
+/* The left half arrives one piece after another. The form does not wait: it is there to be typed in. */
+@media (prefers-reduced-motion: no-preference) {
+  .account aside :is(.brand, .headline, .warm, li) {
+    --step: 0.18s;
+    animation: rise-in var(--time-open) var(--ease-calm) both;
+  }
+
+  .account aside .headline {
+    animation-delay: var(--step);
+  }
+
+  .account aside .warm {
+    animation-delay: calc(var(--step) * 2);
+  }
+
+  .account li:nth-child(1) {
+    animation-delay: calc(var(--step) * 3);
+  }
+
+  .account li:nth-child(2) {
+    animation-delay: calc(var(--step) * 4);
+  }
+
+  .account li:nth-child(3) {
+    animation-delay: calc(var(--step) * 5);
+  }
+}
+
+@media (max-width: 760px) {
+  .account {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account aside {
+    display: none;
+  }
+
+  .account .account-form .brand {
+    display: flex;
+  }
+
+  .account main {
+    padding: 24px;
+  }
 }

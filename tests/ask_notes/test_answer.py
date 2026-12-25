@@ -14,6 +14,7 @@ from app.ask_notes.answer import (
     build_messages,
     find_bad_quotes,
     mixed_in_words,
+    only_about,
     place_quotes,
 )
 from app.ask_notes.retrieve import RetrievedChunk
@@ -420,3 +421,27 @@ def test_what_was_found_is_reported_before_the_model_writes(model: Prompts, monk
     ask("Did the doctor order an X-ray?", "nomic-embed-text", stream=page.stream, user_id="test-user",
         on_found=lambda chunks: page.events.append(f"found:{len(chunks)}"))
     assert page.events[0].startswith("found:") and page.events[0] != "found:0"
+
+
+def about_part(chunk_id: int, text: str, part: str | None) -> RetrievedChunk:
+    return chunk(chunk_id, text).model_copy(update={"body_part": part})
+
+
+def test_a_question_about_one_body_part_never_reads_another_ones_notes() -> None:
+    other = about_part(1, "Stretching helped.", "ankle")
+    named = about_part(2, "The ankle brace also helped my shoulder.", "ankle")
+    unlabelled = about_part(3, "Heat helped.", None)
+    right = about_part(4, "Swimming helped.", "right shoulder")
+    asked: list[str] = []
+
+    def search(part: str) -> list[RetrievedChunk]:
+        asked.append(part)
+        return [named, right]
+
+    assert only_about(["shoulder"], [other, named, unlabelled], search, 5) == [named, unlabelled, right]
+    assert only_about(["shoulder"], [other, named, unlabelled], search, 2) == [named, unlabelled]
+    asked.clear()
+    assert only_about(["shoulder"], [named, right], search, 5) == [named, right] and asked == []
+    assert only_about(["shoulder"], [other], lambda part: [], 5) == []
+    asked.clear()
+    assert only_about(["shoulder", "knee"], [other], search, 2) == [named, right] and asked == ["shoulder"]  # full: stop

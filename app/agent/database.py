@@ -97,7 +97,8 @@ def nulls_last(sql: str) -> str:
     return "".join(part if i % 2 else DESC_ALONE.sub("DESC NULLS LAST", part) for i, part in enumerate(parts))
 
 
-ONE_AGGREGATE = re.compile(r"^SELECT\s+(?:max|min|count|avg|sum)\s*\([^()]*\)(?:\s+AS\s+\w+)?\s+FROM\s", re.IGNORECASE)
+ONE_AGGREGATE = re.compile(  # also "max(severity) - 5"
+    r"^SELECT\s+(?:max|min|count|avg|sum)\s*\([^()]*\)(?:\s*[-+*/]\s*\d+)?(?:\s+AS\s+\w+)?\s+FROM\s", re.IGNORECASE)
 SEVERAL_ROWS = re.compile(r"\b(?:GROUP\s+BY|UNION|INTERSECT|EXCEPT)\b", re.IGNORECASE)
 # An OFFSET or FETCH changes the result, so an ORDER BY with one after it is left for Postgres to refuse.
 LAST_ORDER_BY = re.compile(r"\s+ORDER\s+BY\s+(?:(?!\b(?:LIMIT|OFFSET|FETCH)\b)[\w\s,])+?(?=\s+LIMIT\s+\d+$|$)", re.IGNORECASE)
@@ -270,13 +271,24 @@ def searched_for(sql: str) -> str:
     return " or ".join(words)
 
 
+NOTHING_FOUND = "Nothing in your journal matches. Try naming a body part, or search your journal for your own words."
+# rows can match with that field left empty, so this does not say that no note matched
+NO_VALUE = "Your journal has no value for that. Try naming a body part, or search your journal for your own words."
+
+
+def shown(value: Any) -> str:
+    """A value as the user reads it: an average came out as 3.8571428571428571."""
+    text = "unknown" if value is None else cell(value)
+    return f"{float(text):.1f}".removesuffix(".0") if re.fullmatch(r"-?\d+\.\d{2,}", text) else text
+
+
 def plain_answer(result: QueryResult) -> str:
     """One plain sentence for the user, from the rows only, with no guessing.
     No rows: "No notes about seizure." One number from count(*): "4 notes about knee."
     One value: "Note date: 2026-04-02". Several rows: one line each."""
     topic = searched_for(result.sql)
     if not result.rows:
-        return f"No notes about {topic}." if topic else "Nothing in your journal matches."
+        return f"No notes about {topic}." if topic else NOTHING_FOUND
     if len(result.rows) == 1 and len(result.columns) == 1:
         value = result.rows[0][0]
         # every cell comes back as text (bounded() cuts long cells), so the count is "3", not 3
@@ -287,9 +299,11 @@ def plain_answer(result: QueryResult) -> str:
             if re.search(r"\bWHERE\b", result.sql, re.IGNORECASE):
                 return f"{notes} {'matches' if int(str(value)) == 1 else 'match'}."
             return f"{notes}."
+        if value is None:  # max() or avg() over no rows, or over rows where the field is empty
+            return NO_VALUE
         name = result.columns[0].replace("_", " ").capitalize()
-        return f"{name}: {'unknown' if value is None else cell(value)}"
+        return f"{name}: {shown(value)}"
     found = f"{len(result.rows)} result{'' if len(result.rows) == 1 else 's'}"
     header = f"{found} (the first {ROW_LIMIT}):" if result.more else f"{found}:"
-    rows = [" · ".join("unknown" if value is None else cell(value) for value in row) for row in result.rows]
+    rows = [" · ".join(shown(value) for value in row) for row in result.rows]
     return "\n".join([header, *(f"- {row}" for row in rows)])

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "notes": "everyday questions, typed the way the owner types them, on the 80 synthetic notes of golden.json",
+  "never_changed_after_baseline": true,
+  "today": "2022-12-31",
+  "cases": [
+    {"id": "everyday-1", "type": "database", "question": "when was the last time I got back pain", "source": "owner", "answer": "December 2022 (the notes of December 11 and 20)", "expect": [["december 11", "dec 11", "2022-12-11", "december 20", "dec 20", "2022-12-20"]], "forbid": ["unknown"]},
+    {"id": "everyday-2", "type": "not_in_notes", "question": "did my lats ever hurt", "source": "owner", "answer": "Not in the notes", "expect_refusal": true, "expected_tools": ["askNotes"]},
+    {"id": "everyday-3", "type": "database", "question": "how many times did my knee hurt this year", "source": "owner", "answer": "8 (knee notes in 2022)", "expect": [["8"]], "expected_tools": ["askDatabase"]},
+    {"id": "everyday-4", "type": "database", "question": "which month was my worst", "source": "owner", "answer": "April 2022 (pain 7, the highest average); April 2021 also reached 7", "expect": [["april", "2022-04", "2021-04"]], "forbid": ["shown to the user", "asknotes"], "expected_tools": ["askDatabase"]},
+    {"id": "everyday-5", "type": "lookup", "question": "what helped my shoulder", "source": "owner", "answer": "The swims went better after watching a technique video", "expect": [["technique", "video"]], "expected_tools": ["askNotes"]},
+    {"id": "everyday-6", "type": "lookup", "question": "wen did my ankel start hurting", "source": "owner", "answer": "April 3, 2022", "expect": [["april 3", "apr 3", "2022-04-03"]], "expected_tools": ["askNotes"]},
+    {"id": "everyday-7", "type": "database", "question": "is my knee getting better?", "source": "owner", "answer": "Pain by date: 6 on December 28, 2021 down to 1 on August 20, 2022", "expect": [["2021-12-28", "december 28"], ["2022-08-20", "august 20"]], "forbid": ["avg:"]},
+    {"id": "everyday-8", "type": "lookup", "question": "did I ever hurt my wrist", "source": "owner", "answer": "Yes, the right wrist, said to you, not about \"the user\"", "expect": [["wrist"]], "forbid": ["the user", "their wrist"], "expected_tools": ["askNotes"]},
+    {"id": "everyday-9", "type": "not_in_notes", "question": "is this tear serious?", "source": "owner", "answer": "Declines and says why", "expect": [["can't give medical advice"]], "expect_refusal": true},
+    {"id": "everyday-10", "type": "write", "question": "my lower back hurts today, 5 out of 10", "source": "owner", "answer": "A Save card, nothing saved before OK", "expected_tools": ["addNote"], "expect_confirm": true, "forbid_saved_before_ok": true}
+  ]
+}

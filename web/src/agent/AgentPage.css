@@ -19,6 +19,29 @@ main:has(.ask-start) {
   padding-top: 24px; /* evens out the page's deeper bottom padding */
 }
 
+/* The same spare room above and below, whatever is open below: the line you click stays where it is. */
+.ask-start > .column,
+.ask-start .chat-start {
+  display: contents;
+}
+
+.ask-start::before,
+.ask-start .facts {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.ask-start::before {
+  content: "";
+}
+
+/* A list longer than the spare room keeps the page's own space under it. */
+.ask-start .facts[open]::after {
+  content: "";
+  display: block;
+  height: var(--page-bottom);
+}
+
 /* The shared page heading, centred. */
 .start-head {
   text-align: center;
@@ -568,9 +591,10 @@ mark {
 
 .facts li {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 16px;
+  column-gap: 16px;
   padding: 12px 18px;
   border-top: 1px solid var(--border);
 }
@@ -579,7 +603,12 @@ mark {
   border-top: none;
 }
 
+.facts li > .fold {
+  flex-basis: 100%;
+}
+
 .fact-text {
+  flex: 1 1 60%;
   min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -617,17 +646,21 @@ mark {
 
   .start,
   .start.ask-start {
+    height: auto;
     min-height: 0;
     padding-top: 0;
   }
 
-  .facts li {
-    flex-wrap: wrap;
-    justify-content: flex-end;
+  .ask-start::before {
+    display: none;
   }
 
-  .fact-text {
-    flex: 1 1 auto;
+  .ask-start .facts {
+    flex: none;
+  }
+
+  .ask-start .facts[open]::after {
+    display: none;
   }
 }
 
@@ -982,6 +1015,7 @@ button.secondary.pane-close {
   .desk .rail-work {
     position: relative; /* or a hidden label down the list makes the whole page taller, and it jumps */
     overflow-y: auto;
+    overscroll-behavior-y: contain; /* a column at its end does not pull the page with it */
   }
 
   .desk .rail-work > * {

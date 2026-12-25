@@ -165,24 +165,14 @@ button.show-more {
 .results li {
   display: grid;
   grid-template-columns: 110px minmax(0, 1fr) auto;
-  gap: 16px;
+  column-gap: 16px; /* no row gap: it would appear at once when a row opens */
   align-items: center;
   padding: 16px 22px;
   border-top: 1px solid var(--border);
 }
 
-.results li > .confirm {
+.results li > .fold {
   grid-column: 1 / -1;
-  margin-top: 0;
-}
-
-.results li > .delete-confirm {
-  grid-column: 1 / -1;
-  flex-flow: row wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px 16px;
-  max-width: none;
 }
 
 .results li:first-child {
@@ -240,8 +230,11 @@ button.show-more {
 @container (max-width: 599px) {
   .results:not(.recent) li {
     grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 4px;
     padding: 14px 16px;
+  }
+
+  .results:not(.recent) li :is(.what, .tags) {
+    margin-top: 4px;
   }
 
   .results:not(.recent) .when {
@@ -388,8 +381,11 @@ button.show-more {
 
   .results li {
     grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 4px;
     padding: 14px 16px;
+  }
+
+  .results li .what {
+    margin-top: 4px;
   }
 
   .results .when {
@@ -399,7 +395,7 @@ button.show-more {
   .results li .tags {
     grid-column: 1 / -1;
     justify-content: flex-start;
-    margin: -2px 0 -6px; /* the 44px buttons bring their own space */
+    margin: 2px 0 -6px; /* the 44px buttons bring their own space */
   }
 
   .results li .tags .pill {
@@ -535,6 +531,17 @@ button.view-all {
 @media (prefers-reduced-motion: no-preference) {
   .recent .chevron {
     transition: transform var(--time-move) var(--ease-out);
+  }
+
+  /* Closing keeps the note's lines until the row has shrunk to one. */
+  .recent .note-text {
+    height: 1lh;
+    transition: height var(--time-open) var(--ease-calm), white-space var(--time-open) step-end allow-discrete;
+  }
+
+  .recent button[aria-expanded="true"] .note-text {
+    height: auto;
+    transition: height var(--time-open) var(--ease-calm);
   }
 }
 

@@ -60,7 +60,8 @@ flowchart TB
 - **Answered by code** (`code_reply`, before the router and the model): a question about the agent itself
   ("ignore your instructions", "system prompt", a tool's name) gets the off-topic reply. A statement about
   yourself ("I had a stroke of luck, no fracture") gets an offer to save it as a note or a fact, unless it has a medical warning: then it goes to the model, which
-  may not call it off-topic. Letters that
+  may not call it off-topic. Pain reported now ("my lower back hurts today, 5 out of 10": a symptom with a time or a score) gets
+  the Save card at once, with your exact words. Letters that
   are no words ("zzqx": no vowel, 4 letters or more, no digits) get "I didn't understand that." A question
   that asks for advice ("should I", "is this dangerous") gets the refusal, unless it or an earlier message in
   the chat had a medical warning, or it asks to save something ([the list and its limits](../redesign/pdf-ingestion-spec.md#advice-questions-measured)).
@@ -68,7 +69,8 @@ flowchart TB
 - **Router** (only with `AGENT_ROUTER=hybrid`; the default sends every question to the model): code rules first (a write, arithmetic, counting, several requests, a follow-up go to the
   model), then the question's embedding is compared with labeled examples. Only a clear search or ask
   question skips the model (**Search or ask**: searchNotes or askNotes, run directly). Anything unsure goes to the model.
-- **Model**: picks one tool or answers. Our code runs the tool and sends back the result.
+- **Model**: picks one tool or answers. Our code runs the tool and sends back the result. The prompt ends with today's date, so
+  "this year" is the real one.
 - **Limits**: at most 6 model calls plus 2 repair calls, no new model call after 90 s (on the web page a
   running call is stopped too, once the model has sent its first words; in the terminal and the evals it can finish later), 30 s per tool, at most 3 tool calls per reply (the rest go back as errors), a
   tool call that already succeeded is not run again, and a tool error becomes a result the model can read
@@ -119,7 +121,7 @@ flowchart TB
 | -------------- | --------------------------------------------------- | ----------------- | ----------------------------- | -------- |
 | `calculator`   | `+ - * /` on two numbers, in plain code; the description shows a full call (`a`, `op`, `b`) | no                | no                            | no       |
 | `searchNotes`  | Notes by meaning (Project 2's vector search, 0.65 cutoff) with Project 1's filters, best chunk per note, up to 5 | no                | yes                           | yes      |
-| `askNotes`     | Project 2 ask: an answer with checked quotes from notes and PDFs, from Project 3's search (since 4.1) | no                | yes                           | yes      |
+| `askNotes`     | Project 2 ask: an answer with checked quotes from notes and PDFs, from Project 3's search (since 4.1). A misspelled body part is first spelled as your notes have it: two swapped letters ("ankel"), or one letter missing or extra in a long word ("sholder"). When the question names a body part, passages saved under another one that never mention it are left out | no                | yes                           | yes      |
 | `askDatabase`  | One SELECT on the `journal` view: counts, averages, notes by date | no                | yes                           | yes      |
 | `addNote`      | Saves a note                                        | yes, after Confirm | no                           | no       |
 | `rememberFact` | Saves a long-term fact                              | yes, after Confirm | no                           | no       |
@@ -157,6 +159,7 @@ The model writes the answer; plain code checks it (`check_answer` in `agent.py`)
 | SQL that changes data | The answer shows `INSERT`, `UPDATE`, `DELETE` or similar |
 | A tool was used | No tool ran, and the question looks like one about your notes (a question word, a notes, pain, injury or body-part word, and "my"/"I" or counting). Any tool passes, and a question the patterns miss isn't checked |
 | Made-up SQL | The answer shows `SELECT … FROM` but askDatabase didn't run this turn |
+| Memory text | The answer copies what memory keeps about an earlier answer ("Shown to the user directly from…"). The page never gets that text, not even in the unchecked draft |
 | Medical advice | The answer itself says what to do, or judges if something is safe or normal (`gives_advice`, a phrase list). It passes if a speaker's verb leads straight into the advice ("your physio said to"), or repeats a whole sentence of a tool result. Under a medical warning, "call 112" passes. A clarifying question gets the same check. [Numbers and limits](slo-performance.md#medical-advice-in-answers) |
 | askNotes refused | askNotes returned "No checked answer: …" and no other tool ran (`notes_refusal`): the refusal is the answer and the model's draft is dropped, because none of these checks can tell a made-up answer ("Your knee is fine.") from a real one. Two exceptions keep the checks above: the off-topic refusal (the repair message can still push the model to search), and a draft whose every content word is already in the conversation's memory ("When was that?" answered from the last turn; the question's own words and a bare "Yes." do not count) |
 | Notes not searched | `searchNotes`, `askNotes` or `askDatabase` was tried (by the model or by the router) and none succeeded (`notes_unsearched`), also when the model asks a clarifying question instead of answering (unless our code only refused its query and nothing failed): the answer is "I couldn't search your notes just now, so I can't answer. Try again in a moment.", logged as `error`. The conversation's memory does not count here, and memory keeps "got no answer" in place of this message. A draft that fails a check is still sent back first, so a bad query can be run again; the message shows when the run would otherwise end. If our code only refused a query, for a filter you didn't name ("How bad was it on average?" after a chat about an ankle), code asks which injury you mean instead (`WHICH_INJURY`), and your reply continues the run |
@@ -171,6 +174,10 @@ Dates, sides ("left knee") and doctors ("Dr. Marlow") have a stricter rule: they
 because the question proves nothing ("Did Dr. Smith see my left knee?" is not proof that Dr. Smith did). A reply to the agent's own
 clarifying question does count. A sentence or a part of one that asks, or says the notes hold nothing, may repeat the question's words. Limit: memory also
 holds the user's earlier questions, so a name from one of those passes.
+
+Two queries are sent back before they run: one that filters on a word you didn't use, and one single average for a question about
+"better" or "worse", which needs the pain by date. The answer to a query rounds an average to one decimal, and says
+"Your journal has no value for that" when there is no value.
 
 ## Clarifying questions in detail
 
@@ -208,7 +215,7 @@ holds the user's earlier questions, so a name from one of those passes.
   history. The newest 50 conversations are kept in memory (`conversations.py`); a restart forgets them. Proposed
   writes are in the database for 24 hours (`proposals.py`), so a Confirm card still works after a restart.
 - **What the agent remembers** is a folded list at the bottom of the Ask page. Each fact has a Delete button, with a second click to
-  confirm; it is final. The list loads when you open it, and again after you confirm a new fact. The terminal chat has `/facts` and
+  confirm; it is final. The list loads when the Ask page is shown, and again when you open it or confirm a new fact. The terminal chat has `/facts` and
   `/forget <id>`, but its delete does not clear the web chats: it is another process.
 - **After a delete, every open web chat of that user forgets** (`forget_chats`), whether a note, a PDF or a fact was deleted (waiting cards also lose the question they came from): its earlier messages, its summary and a waiting question,
   so the agent can't repeat what was deleted. Waiting Confirm cards stay, but the question they came from is not
@@ -388,6 +395,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env.eval python -m app.agent.tool_choice --hybrid --compare eval/agent/results/baseline-eval-db.json` | Hybrid run next to the saved agent-alone run |
 | `uv run --env-file .env python -m app.agent.hybrid --calibrate`                                   | Suggest MIN_SCORE and MIN_MARGIN                 |
 | `uv run --env-file .env.eval python -m app.agent.injection_eval`                                  | Prompt injection eval                            |
+| `uv run --env-file .env.eval python -m app.agent.golden_run --cases everyday`                     | The everyday questions ([results](slo-performance.md#change-everyday-questions-2026-12-25)) |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
 | `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
 

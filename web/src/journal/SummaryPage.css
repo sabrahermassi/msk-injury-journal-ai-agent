@@ -45,18 +45,35 @@
   max-height: 320px;
   overflow-y: auto;
   margin: 0;
-  padding: 4px 0;
+  padding: 6px;
   background: var(--card);
-  border: 1px solid var(--input);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
 }
 
 .sum-menu label {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
+  min-height: var(--height-button);
+  padding: 0 12px;
+  border-radius: var(--radius-control);
   cursor: pointer;
+}
+
+.sum-menu label:hover {
+  background: color-mix(in oklab, var(--sage) 55%, transparent);
+}
+
+.sum-menu label:has(:checked) {
+  background: var(--sage);
+  color: var(--sage-text);
+  font-weight: 600;
+}
+
+.sum-menu input {
+  accent-color: var(--sage-text);
 }
 
 .sum-hint {
@@ -268,6 +285,10 @@ button.sum-remove {
   .sum-menu {
     position: static;
     margin-top: 4px;
+  }
+
+  .sum-menu label {
+    min-height: var(--height-tap);
   }
 
   /* index.css makes it 44px high, and its line grows with it; this makes it as wide. */

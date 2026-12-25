@@ -1,7 +1,15 @@
 import { useState, type FormEvent } from "react";
+import { fetchNote, type Note } from "../ask-notes/api";
+import Fold from "../Fold";
 import { saveNote } from "./api";
 import { messageFor } from "../server-message";
 import CheckFields from "./CheckFields";
+
+// The note's fields, so its form opens filled in. After a second, or a failure, the form opens and loads them itself.
+function fieldsOf(noteId: number): Promise<Note | undefined> {
+  const late = new Promise<undefined>((resolve) => setTimeout(resolve, 1000));
+  return Promise.race([fetchNote(noteId).catch(() => undefined), late]);
+}
 
 const NAMED_CHARS = 40; // enough of a note to tell which one it is
 const shortened = (text: string) => (text.length > NAMED_CHARS ? `${text.slice(0, NAMED_CHARS).trimEnd()}…` : text);
@@ -25,7 +33,7 @@ export default function AddNote({
   const [message, setMessage] = useState("");
   const [lost, setLost] = useState<{ id: number; text: string; message: string } | null>(null); // failed after its form closed
   const [saves, setSaves] = useState(0); // goes up with each save: the same text can give the same note id again
-  const [lastSaved, setSaved] = useState<{ id: number; created: boolean; text: string } | null>(null);
+  const [lastSaved, setSaved] = useState<{ id: number; created: boolean; text: string; fields?: Note } | null>(null);
   const saved = lastSaved !== null && deleted.has(lastSaved.id) ? null : lastSaved;
   const [seenEdit, setSeenEdit] = useState(listEdit);
   if (listEdit !== seenEdit) {
@@ -41,10 +49,11 @@ export default function AddNote({
     setMessage("");
     setLost(null);
     saveNote(text)
-      .then((result) => {
+      .then(async (result) => {
+        const fields = await fieldsOf(result.note_id);
         setText(""); // the box was locked while saving, so this is exactly the text that was saved
         setSaves((n) => n + 1);
-        setSaved({ id: result.note_id, created: result.created, text });
+        setSaved({ id: result.note_id, created: result.created, text, fields });
         onChanged(); // the note exists now: refresh the list and the timeline
       })
       .catch((failure: unknown) => setError(messageFor(failure, "Saving the note failed. Try again in a moment.")))
@@ -68,32 +77,40 @@ export default function AddNote({
         <button type="submit" disabled={saving || saved !== null || text.trim() === ""}>
           {saving ? "Saving your note…" : "Save note"}
         </button>
-        {saved !== null && <p className="saved-message">Check the details below before you add another note.</p>}
       </form>
 
       {error && <p className="error">{error}</p>}
-      {message && <p className="saved-message">{message}</p>}
+      <Fold open={message !== ""}>
+        <p className="saved-message">{message}</p>
+      </Fold>
+
       {lost && !deleted.has(lost.id) && (
         <p className="error" role="alert">
           Your changes to “{shortened(lost.text)}” were not saved. {lost.message}
         </p>
       )}
 
-      {saved !== null && (
-        <CheckFields
-          key={saves}
-          noteId={saved.id}
-          created={saved.created}
-          onSkip={() => setSaved(null)}
-          onSaved={onEdited}
-          onLost={(message) => setLost({ id: saved.id, text: saved.text, message })}
-          onFixed={() => {
-            setSaved(null);
-            setMessage("Fixes saved.");
-            onChanged();
-          }}
-        />
-      )}
+      <Fold open={saved !== null}>
+        {saved !== null && (
+          <>
+            <p className="saved-message">Check the details below before you add another note.</p>
+            <CheckFields
+              key={saves}
+              noteId={saved.id}
+              initial={saved.fields}
+              created={saved.created}
+              onSkip={() => setSaved(null)}
+              onSaved={onEdited}
+              onLost={(message) => setLost({ id: saved.id, text: saved.text, message })}
+              onFixed={() => {
+                setSaved(null);
+                setMessage("Fixes saved.");
+                onChanged();
+              }}
+            />
+          </>
+        )}
+      </Fold>
     </section>
   );
 }

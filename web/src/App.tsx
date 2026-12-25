@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import AgentPage from "./agent/AgentPage";
 import JournalPage from "./journal/JournalPage";
 import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
@@ -61,6 +61,11 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
   function noteDeleted(noteId: number) {
     setDeletedNotes((all) => new Set(all).add(noteId));
   }
+
+  // All pages share the window's scroll, so a page opened as far down as the one before it.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [page]);
 
   function go(to: Page) {
     if (to === "journal" && page !== "journal") setJournalVisit((n) => n + 1);
@@ -148,6 +153,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
         )}
         <div className="page" hidden={page !== "agent"}>
           <AgentPage
+            visible={page === "agent"}
             askFor={askFor}
             onSearch={(text) => {
               setSearchFor({ text });

@@ -4,9 +4,9 @@ import Failed from "../journal/Failed";
 import { messageFor } from "../server-message";
 import { fetchFacts, type Fact } from "./api";
 
-// What the agent remembers across chats, folded at the bottom of the Ask page. It loads each time it is opened, and again when
-// `version` goes up: a fact was saved while it was open.
-export default function Facts({ version }: { version: number }) {
+// What the agent remembers across chats, folded at the bottom of the Ask page. It loads when the page is shown, so it opens
+// filled in, and again when it is opened or `version` goes up (a fact was saved).
+export default function Facts({ visible, version }: { visible: boolean; version: number }) {
   const [open, setOpen] = useState(false);
   const [facts, setFacts] = useState<Fact[] | null>(null);
   const [deleted, setDeleted] = useState<ReadonlySet<number>>(new Set()); // ids: a list asked for before a delete still holds one
@@ -14,7 +14,7 @@ export default function Facts({ version }: { version: number }) {
   const [attempt, setAttempt] = useState(0); // "Try again" adds one: the list loads again
 
   useEffect(() => {
-    if (!open) return;
+    if (!visible) return;
     let current = true; // false once a newer request started: a late, older answer is ignored
     fetchFacts()
       .then((found) => {
@@ -28,7 +28,7 @@ export default function Facts({ version }: { version: number }) {
     return () => {
       current = false;
     };
-  }, [open, version, attempt]);
+  }, [visible, open, version, attempt]);
 
   const shown = facts && facts.filter((fact) => !deleted.has(fact.id));
 
@@ -52,12 +52,15 @@ export default function Facts({ version }: { version: number }) {
         <ul>
           {shown.map((fact) => (
             <li key={fact.id}>
-              <span className="fact-text">{fact.text}</span>
-              <DeleteButton
-                url={`/api/facts/${fact.id}`}
-                what="fact"
-                onDeleted={() => setDeleted((all) => new Set(all).add(fact.id))}
-              />
+              <DeleteButton url={`/api/facts/${fact.id}`} what="fact" onDeleted={() => setDeleted((all) => new Set(all).add(fact.id))}>
+                {(remove, question) => (
+                  <>
+                    <span className="fact-text">{fact.text}</span>
+                    {remove}
+                    {question}
+                  </>
+                )}
+              </DeleteButton>
             </li>
           ))}
         </ul>
