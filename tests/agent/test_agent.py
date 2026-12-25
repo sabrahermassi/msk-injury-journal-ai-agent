@@ -1569,15 +1569,23 @@ def test_the_draft_of_a_failed_search_is_cleared_from_the_page() -> None:
     assert [e["type"] for e in events if e["type"] in ("text", "reset")][-1] == "reset"
 
 
-def test_a_search_that_failed_before_a_clarifying_question_is_not_forgotten() -> None:
+def test_a_clarifying_question_after_a_failed_search_gives_the_fixed_message() -> None:
     registry = broken_notes_registry()
     registry.register(TOOLS.get("askUser"))
-    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("askUser", question="Which one?"),
+    claim = "I found nothing about your wrist in your notes. Do you want to add one?"
+    model = FakeModel(tool_call("searchNotes", query="wrist"), tool_call("askUser", question=claim))
+    result = run_agent("Did I ever hurt my wrist?", registry, chat=model)
+    assert result.answer == NOTES_UNSEARCHED and result.stop_reason == "answered" and result.paused is None
+
+
+def test_a_search_that_failed_before_code_asked_what_to_save_is_not_forgotten() -> None:
+    registry = broken_notes_registry()
+    registry.register(TOOLS.get("addNote"))
+    model = FakeModel(tool_call("searchNotes", query="knee"), tool_call("addNote", text="Swam twenty laps, shoulder ached"),
                       text("It was fine."))
-    # a question the code does not run askNotes for by itself: only the remembered failure can stop the draft
-    first = run_agent("Was it bad?", registry, chat=model)
-    assert first.paused is not None and first.paused.notes_failed and not first.paused.notes_ran
-    result = run_agent("The left one", registry, chat=model, resume=first.paused)
+    first = run_agent("Save a note.", registry, chat=model)
+    assert first.paused is not None and first.paused.by_code and first.paused.notes_failed and not first.paused.notes_ran
+    result = run_agent("Was it bad?", registry, chat=model, resume=first.paused)
     assert result.answer == NOTES_UNSEARCHED and len(result.steps) == 0
 
 

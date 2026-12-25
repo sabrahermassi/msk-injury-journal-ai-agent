@@ -1018,6 +1018,10 @@ def run_agent(
                 if under_warning and undoes_warning(clarifying):  # shown under the warning too
                     add_step(ToolStep(name, arguments, KEEPS_WARNING, "error", 0.0))
                     continue
+                if notes_unsearched(result.steps, notes_failed, notes_ran):  # the question can hold a claim too
+                    result.answer = NOTES_UNSEARCHED
+                    result.stop_reason = "answered"
+                    return result
                 result.paused = pause()
                 result.answer = shown(clarifying)
                 result.stop_reason = "needs_clarification"
