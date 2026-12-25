@@ -1358,6 +1358,9 @@ def test_the_streamed_draft_never_shows_a_note_id(pieces: list[str]) -> None:
     ("see (note 7422, dated 2026", " (note 7422, dated 2026"),
     ("notes 7,", "notes 7,"),
     ("notes 7 and 9.", ""),
+    ("Shown to the user ", "Shown to the user "),
+    ("Fine. Shown to the user directly fr", "Shown to the user directly fr"),
+    ("It has shown", ""),
 ])
 def test_only_text_that_may_become_a_note_id_is_held_back(so_far: str, held: str) -> None:
     assert so_far[ready_to_show(so_far):] == held
@@ -1861,6 +1864,8 @@ def test_pain_reported_now_gets_the_save_card_and_saves_nothing(question: str) -
     ("SELECT avg(severity) FROM journal", True),
     ("SELECT extract(month FROM note_date) AS m, avg(severity) FROM journal GROUP BY m", False),
     ("SELECT note_date, severity FROM journal ORDER BY note_date", False),
+    ("SELECT avg(severity) FILTER (WHERE note_date < '2026-04-01'), avg(severity) FILTER (WHERE note_date >= '2026-04-01') FROM journal",
+     False),
 ])
 def test_one_average_cannot_answer_a_question_about_better_or_worse(sql: str, one_number: bool) -> None:
     from app.agent.agent import ASKS_TREND, ONE_AVERAGE

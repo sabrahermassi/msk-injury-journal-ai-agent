@@ -443,3 +443,5 @@ def test_a_question_about_one_body_part_never_reads_another_ones_notes() -> None
     asked.clear()
     assert only_about(["shoulder"], [named, right], search, 5) == [named, right] and asked == []
     assert only_about(["shoulder"], [other], lambda part: [], 5) == []
+    asked.clear()
+    assert only_about(["shoulder", "knee"], [other], search, 2) == [named, right] and asked == ["shoulder"]  # full: stop

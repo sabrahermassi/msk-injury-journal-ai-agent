@@ -41,7 +41,7 @@ export function AccountCard({ title, intro, children }: { title: string; intro?:
           </ul>
         </div>
       </aside>
-      <div className="side">
+      <div className="account-form">
         <Brand />
         <main className="card">
           <h1>{title}</h1>

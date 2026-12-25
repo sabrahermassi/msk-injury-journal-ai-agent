@@ -381,11 +381,23 @@ GOING_BACK = re.compile(
 )
 
 
+OTHER_FORM = {"foot": "feet", "feet": "foot", "calf": "calves", "calves": "calf"}
+
+
 def parts_named(question: str, parts: list[str]) -> list[str]:
     """The words of the saved body parts that the question names: "knee" and "hip" in "is my knee or my hip worse"."""
     names = {word for part in parts for word in re.findall(r"[a-z]{3,}", part.lower())} - WHERE_WORDS
     said = set(re.findall(r"[a-z]+", GOING_BACK.sub(" ", question).lower()))
-    return sorted(name for name in names if name in said or f"{name}s" in said)
+    found: set[str] = set()
+    for name in names:
+        other = OTHER_FORM.get(name)
+        if other and (name in said or other in said):  # "foot" is not the start of "feet": look for both
+            found |= {name, other}
+        elif name in said or f"{name}s" in said:
+            found.add(name)
+        elif name.endswith("s") and name[:-1] in said:  # saved as "knees": "knee" finds both
+            found.add(name[:-1])
+    return sorted(found)
 
 
 def ask_notes(args: AskNotesArgs, user_id: str) -> str:

@@ -8,6 +8,12 @@ export default function Fold({ open, reveal = false, children }: { open: boolean
   if (open && kept !== children) setKept(children);
   const [moves, setMoves] = useState(!open); // one that was open from the start does not slide in
   if (!open && !moves) setMoves(true);
+  const [opening, setOpening] = useState(0); // a new child each time, so one reopened while closing starts clean
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpening(opening + 1);
+  }
 
   useEffect(() => {
     const moving = box.current?.getAnimations() ?? []; // none with reduced motion
@@ -26,7 +32,7 @@ export default function Fold({ open, reveal = false, children }: { open: boolean
   if (!open && kept === null) return null;
   return (
     <div className={["fold", moves && "moves", !open && "closing"].filter(Boolean).join(" ")} inert={!open} ref={box}>
-      <div>{open ? children : kept}</div>
+      <div key={opening}>{open ? children : kept}</div>
     </div>
   );
 }
