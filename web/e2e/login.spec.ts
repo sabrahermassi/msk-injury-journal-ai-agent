@@ -146,3 +146,95 @@ test("the app says so when the API is down, and tries again", async ({ page }) =
   await expect(progress(page)).toBeVisible();
   expect(state.sent).toEqual([]);
 });
+
+// Two tabs of one browser share the cookie, so the made-up API is shared too.
+test("a second tab leaves the app when the first logs out, and when another account logs in", async ({ context }) => {
+  const account = { email: EMAIL as string | null };
+  await context.route("**/api/**", (route) => route.abort());
+  const tabs = [await context.newPage(), await context.newPage()];
+  for (const tab of tabs) await answerToday(tab);
+  await context.route("**/api/auth/**", (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/auth/", "");
+    if (path === "me") return route.fulfill(account.email ? { json: { email: account.email } } : LOGGED_OUT);
+    account.email = path === "logout" ? null : route.request().postDataJSON().email;
+    return route.fulfill({ status: 204 });
+  });
+  for (const tab of tabs) await tab.unroute("**/api/auth/me");
+  const [first, second] = tabs;
+  await first.goto("/");
+  await second.goto("/");
+  await expect(second.getByText(EMAIL)).toBeVisible();
+
+  await first.getByRole("button", { name: "Log out" }).click();
+  await expect(logInPage(second)).toBeVisible();
+  await expect(second.locator(".app")).toHaveCount(0);
+
+  await second.getByLabel("Email").fill(EMAIL);
+  await second.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await second.getByRole("button", { name: "Log in" }).click();
+  await expect(second.getByText(EMAIL)).toBeVisible();
+  account.email = null; // the session ends, and nobody has told the second tab
+  await first.goto("/");
+  await first.getByLabel("Email").fill("other@example.com");
+  await first.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await first.getByRole("button", { name: "Log in" }).click();
+  await expect(second.getByText("other@example.com")).toBeVisible();
+  await expect(second.getByText(EMAIL)).toHaveCount(0);
+});
+
+test("PDFs still waiting are not sent after log out", async ({ page }) => {
+  await api(page, true);
+  let uploads = 0;
+  let finishFirst = () => {};
+  const first = new Promise<void>((resolve) => (finishFirst = resolve));
+  await page.route("**/api/documents", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { documents: [] } });
+    uploads += 1;
+    await first;
+    return route.fulfill({ status: 503, json: { error: "x" } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("button", { name: "Upload a PDF" }).click();
+  const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await page.locator('input[type="file"]').setInputFiles([pdf("a.pdf"), pdf("b.pdf")]);
+  await expect.poll(() => uploads).toBe(1);
+
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(logInPage(page)).toBeVisible();
+  const answered = page.waitForResponse("**/api/documents");
+  finishFirst();
+  await answered;
+  await page.waitForTimeout(300); // nothing to wait for: the second file must never be sent
+  expect(uploads).toBe(1);
+});
+
+test("a late logged-out answer from an earlier log in does not end the new one", async ({ page }) => {
+  await api(page, true);
+  let answerLate = () => {};
+  const late = new Promise<void>((resolve) => (answerLate = resolve));
+  let asked = 0;
+  let loggedInAgain = false;
+  await page.goto("/");
+  await expect(progress(page)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.route("**/api/journal/body-parts", async (route) => {
+    asked += 1;
+    if (loggedInAgain) return route.fulfill({ json: [] });
+    await late;
+    return route.fulfill(LOGGED_OUT);
+  });
+  await page.getByRole("button", { name: "Search your journal" }).click();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(progress(page)).toBeVisible();
+  loggedInAgain = true;
+  const answered = page.waitForResponse((response) => response.url().endsWith("/api/journal/body-parts") && response.status() === 401);
+  answerLate();
+  await answered;
+  await page.waitForTimeout(300);
+  await expect(progress(page)).toBeVisible();
+});
