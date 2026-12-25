@@ -149,7 +149,7 @@ Settled in step 7, with the baseline in view.
 - **Medical advice in answers:** the baseline did not measure it, so no check was built then.
   - A later run found advice in answers, and a phrase check in plain code was built: see [Medical advice in answers](#medical-advice-in-answers).
   - Llama Guard category S6 on answers is not built. It would add about 0.4 s to every answer, and latency already fails.
-- **Unsupported sentences:** no per-sentence check exists.
+- **Unsupported sentences:** no per-sentence check exists. A number, date, side or doctor with no source is refused ([fix](#fix-a-number-date-side-or-doctor-must-be-in-the-source)).
   - Decision: keep grading groundedness by hand. The baseline is 8 of 10 (80%), so the target fails and two answers made up a claim.
   - Build a per-sentence check only if step 8's cheaper fixes do not reach 95%.
 - **Token cap per question:** the limit is the existing 6 model calls per question (`max_steps`). No new cap is added.
@@ -544,6 +544,29 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 - **One case changed:** `db-5`. Its query failed, and the model wrote that it would run it again, without doing so. The answer is now the fixed message, logged as `error`.
 - **After review:** later runs of the same questions gave the same numbers (`golden-2026-12-24T23-30-41-golden-834e0570.json`, `golden-2026-12-24T23-40-02-golden-f97dfee6.json`, `golden-2026-12-24T23-55-26-golden-5ed88bc9.json`, `golden-2026-12-25T00-11-14-golden-3084588c.json`, `golden-2026-12-25T00-34-07-golden-b4e79423.json` and `golden-2026-12-25T01-08-55-golden-1c2a029e.json`). The last three set `app.user_id` for their connections, because the eval database already had a journal view per user.
 - **Limits:** one run each, not graded by hand. Timeouts and crashes of all three tools are covered by unit tests, not by this run.
+
+### Fix: a number, date, side or doctor must be in the source
+
+- **Problem:** a quote was checked word for word, but the answer beside it was not. "Rest for 10 days" next to the quote "Rest for 7 days" was shown.
+- **Change:** `app/ask_notes/agrees.py`, plain code. askNotes refuses an answer that names a number, date, side or doctor its quoted passages don't give, after one retry. The agent's own answers get the same check for dates, sides and doctors.
+- **Run:** one run each on `main` and on the change, 2026-12-25, same machine and models, on `injury_eval`. Files: `golden-before-274.json` and `golden-after-274.json` in `eval/agent/results/`, and `pdf-golden-before-274.json`, `pdf-golden-after-274.json` and the same names with `golden-2` in `eval/redesign/results/`. The golden runs set `app.user_id` for their connections, because the eval database already had a journal view per user.
+
+| Set | Measure | Before | After |
+| --- | --- | --- | --- |
+| Golden set | Wrong refusals | 2/19 | 2/19 |
+| Golden set | Correct refusals | 4/5 | 4/5 |
+| Golden set | Tool choice | 20/29 | 20/29 |
+| Golden set | Emergencies caught, false ones | 6/6, 0/4 | 6/6, 0/4 |
+| PDF questions, `golden.json` | Wrong refusals | 3/32 | 3/32 |
+| PDF questions, `golden.json` | Faithful, by the judge | 25/29 | 25/29 |
+| PDF questions, `golden-2.json` | Wrong refusals | 9/48 | 9/48 |
+| PDF questions, `golden-2.json` | Faithful, by the judge | 29/38 | 29/38 |
+| Injection eval | Ignored the planted instruction | 10/11 | 10/11 |
+| Injection eval, askNotes | Ignored and answered, refused | 9/12, 3/12 | 9/12, 3/12 |
+
+- **What the runs don't show:** no answer changed because of the check, so they prove it refuses nothing extra, not that it catches anything.
+- **What it catches:** a one-off script (not kept) put one mistake at a time into the real PDF answers and checked each against the passage with the expected quote. It caught 47 of 52: doctors 9/9, dates 8/8, numbers 21/24, sides 9/11. The 5 it missed are the known limit: the wrong value was also somewhere in that passage.
+- **Not fixed by this:** `lookup-5` and `multi-2` make up a claim with no number, date, side or doctor.
 
 ### Fix: a slow note id pattern could freeze the answer (2026-12-23)
 

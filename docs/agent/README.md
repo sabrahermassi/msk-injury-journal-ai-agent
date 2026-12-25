@@ -164,6 +164,11 @@ that passed my checks, so I won't guess." Medical advice gets one rewrite, then 
 medical advice, so I stopped.", logged as refused. Limits: only digits are checked ("three notes" isn't), and a
 number found anywhere in the grounding passes, even when attached to the wrong thing.
 
+Dates, sides ("left knee") and doctors ("Dr. Marlow") have a stricter rule: they must be in a tool result or the chat's memory,
+because the question proves nothing ("Did Dr. Smith see my left knee?" is not proof that Dr. Smith did). A reply to the agent's own
+clarifying question does count. A sentence that asks, or says nothing was found, may repeat the question's words. Limit: memory also
+holds the user's earlier questions, so a name from one of those passes.
+
 ## Clarifying questions in detail
 
 - `askUser` never runs code: the run stops with `needs_clarification`, the question is shown, and the run
@@ -339,7 +344,7 @@ answer or saved anything; each one fails safely:
 | Writes stop the loop and need Confirm           | Let the agent write                    | A planted instruction can at most propose a write you see; one more click per save                          |
 | The confirm text written by code                | The model describes the write          | You see the real arguments, not the model's summary of them                                                 |
 | Text-to-SQL on one view, as a read-only user    | A fixed set of count queries           | Any counting question works; the model can still write a wrong query, and it's checked, not trusted         |
-| An answer check in plain code                   | An LLM judge                           | Fast, free, runs on every answer the model writes (not on direct routes); checks fixed rules only (numbers, links, save claims, raw tool calls, made-up SQL, the medical warning), not whether each sentence is supported |
+| An answer check in plain code                   | An LLM judge                           | Fast, free, runs on every answer the model writes (not on direct routes); checks fixed rules only (numbers, dates, sides, doctors, links, save claims, raw tool calls, made-up SQL, the medical warning), not whether each sentence is supported |
 | Memory as quoted data, never the system message | Put the summary in the system prompt   | A note quoted in an earlier answer can't become a rule                                                      |
 | Hybrid router before the agent                  | The agent for every question           | 30% faster with the same tool-choice score; direct routes skip the answer check; needs examples and thresholds, set by calibration |
 | Router thresholds 0.65 / 0.03                   | 0.60 / 0.00 (13 of 16 direct)          | 0 wrong at every setting; the margin sends near-ties to the agent                                           |
