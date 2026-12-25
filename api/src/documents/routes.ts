@@ -2,7 +2,7 @@ import { Router, type Response as ExpressResponse } from "express";
 import { Readable } from "node:stream";
 import { MAX_UPLOAD_BYTES } from "../config.js";
 import { deleteRoute } from "../delete-route.js";
-import { ranOutOfTime, sendFailure } from "../python-errors.js";
+import { sendFailure } from "../python-errors.js";
 import { FieldTooLong, UploadRefused, type DocumentsClient } from "./python-client.js";
 import { DocumentFieldsRequest, REFUSALS, type RefusalCode } from "./schemas.js";
 
@@ -98,13 +98,9 @@ export function documentsRoutes(python: DocumentsClient): Router {
         refuse(res, error.code, error.refusal);
         return;
       }
-      console.error(error);
-      if (ranOutOfTime(error)) {
-        // Python may still finish and save it, so say that: the same file again then answers "already saved".
-        res.status(504).json({ error: "Reading this PDF took too long. It may still finish: check your documents, then try again." });
-        return;
-      }
-      res.status(502).json({ error: "The AI service is not available." });
+      // Python may still finish and save it, so say that: the same file again then answers "already saved".
+      const tooSlow = "Reading this PDF took too long. It may still finish: check your documents, then try again.";
+      sendFailure(res, error, "The AI service is not available.", tooSlow);
     }
   });
 
@@ -161,7 +157,6 @@ export function documentsRoutes(python: DocumentsClient): Router {
         .set({
           "Content-Type": "application/pdf",
           "Content-Disposition": `inline; filename="document-${id}.pdf"`,
-          "X-Content-Type-Options": "nosniff",
         })
         .send(Buffer.from(file.bytes));
     } catch (error) {

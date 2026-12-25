@@ -217,7 +217,7 @@ def test_save_truth_writes_the_true_fields_under_its_own_user(monkeypatch: pytes
 
 
 def test_check_reads_the_user_it_is_given(eval_database: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The golden set's notes belong to demo: --check --user demo compares those."""
+    """The golden set's notes belong to golden: --check --user golden compares those."""
     users: list[str] = []
 
     def fake_load_saved(user_id: str = "synthetic") -> dict[str, Saved]:
@@ -225,11 +225,11 @@ def test_check_reads_the_user_it_is_given(eval_database: None, monkeypatch: pyte
         return {}
 
     monkeypatch.setattr(synthetic, "load_saved", fake_load_saved)
-    monkeypatch.setattr("sys.argv", ["synthetic", "--check", "--user", "demo"])
+    monkeypatch.setattr("sys.argv", ["synthetic", "--check", "--user", "golden"])
     synthetic.main()
     monkeypatch.setattr("sys.argv", ["synthetic", "--check"])
     synthetic.main()
-    assert users == ["demo", "synthetic"]
+    assert users == ["golden", "synthetic"]
 
 
 def test_reread_compares_what_saving_would_store(

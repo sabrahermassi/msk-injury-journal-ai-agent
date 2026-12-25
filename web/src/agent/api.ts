@@ -1,5 +1,6 @@
 // The shapes the TS API sends back, and the calls the Agent page makes.
 
+import { callApi } from "../call-api";
 import { failure } from "../server-message";
 
 // empty: the reply had no text and no tool call, and what happened next
@@ -105,7 +106,7 @@ export type ConfirmResult = {
 export type Fact = { id: number; text: string };
 
 export async function fetchFacts(): Promise<Fact[]> {
-  const response = await fetch("/api/facts");
+  const response = await callApi("/api/facts");
   if (!response.ok) throw await failure(response, "Could not load the facts");
   return (await response.json()).facts;
 }
@@ -121,7 +122,7 @@ export async function streamTrace(
   onEvent: (event: TraceEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const response = await fetch("/api/agent/stream", {
+  const response = await callApi("/api/agent/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ conversation_id: conversationId, question }),
@@ -156,7 +157,7 @@ export async function decideWrite(
   key: string,
   decision: "confirm" | "cancel",
 ): Promise<ConfirmResult> {
-  const response = await fetch("/api/agent/confirm", {
+  const response = await callApi("/api/agent/confirm", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ conversation_id: conversationId, key, decision }),

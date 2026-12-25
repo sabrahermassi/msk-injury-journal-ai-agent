@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.agent import router as agent_router
 from app.api import app
+from tests.conftest import TEST_USER
 from app.ask_notes.ingest import Note, NoteFields
 
 client = TestClient(app, base_url="http://localhost")
@@ -91,8 +92,8 @@ def test_bad_fields_are_rejected_before_the_database(body: dict[str, Any], fixes
 
 def test_the_chats_forget_after_a_delete_and_not_after_a_404(monkeypatch: pytest.MonkeyPatch) -> None:
     forgotten: list[str] = []
-    monkeypatch.setattr(agent_router.conversations, "forget_memories", lambda: forgotten.append("forgot"))
+    monkeypatch.setattr(agent_router.conversations, "forget_memories", forgotten.append)
     monkeypatch.setattr("app.ask_notes.router.delete_note", lambda note_id, user_id: note_id == 5)
     assert client.delete("/notes/6").status_code == 404 and forgotten == []
     response = client.delete("/notes/5")
-    assert response.status_code == 204 and response.content == b"" and forgotten == ["forgot"]
+    assert response.status_code == 204 and response.content == b"" and forgotten == [TEST_USER]

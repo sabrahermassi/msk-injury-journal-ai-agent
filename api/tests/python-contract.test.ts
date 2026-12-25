@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { AgentRequest, ConfirmRequest } from "../src/agent/schemas.js";
+import { DeleteAccountRequest, InviteRequest, LogInRequest, ResetRequest } from "../src/auth/schemas.js";
 import { DocumentFieldsRequest } from "../src/documents/schemas.js";
 import { NoteFieldsRequest, NoteRequest } from "../src/ask-notes/schemas.js";
 import { HighlightsRequest, JournalRequest } from "../src/journal/schemas.js";
@@ -15,7 +16,7 @@ const python: Record<string, Schema> = JSON.parse(
   readFileSync(new URL("./python-requests.json", import.meta.url), "utf-8"),
 );
 
-const FORWARDED: Record<string, z.ZodType> = { JournalRequest, HighlightsRequest, NoteRequest, NoteFieldsRequest, DocumentFieldsRequest, AgentRequest, ConfirmRequest };
+const FORWARDED: Record<string, z.ZodType> = { DeleteAccountRequest, LogInRequest, InviteRequest, ResetRequest, JournalRequest, HighlightsRequest, NoteRequest, NoteFieldsRequest, DocumentFieldsRequest, AgentRequest, ConfirmRequest };
 
 /** Follow a $ref into $defs, and from "X or null" keep X (written as anyOf, or as a type list like ["string", "null"]). */
 function resolve(node: Schema, defs: Schema): Schema {

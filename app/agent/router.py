@@ -22,12 +22,14 @@ import json
 import logging
 import os
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+import psycopg
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
@@ -54,18 +56,20 @@ from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
     ADVICE,
     ADVICE_IN_ANSWER,
+    CRISIS,
     OUT_OF_SCOPE,
     after_medical_warning,
     emergency_level,
     emergency_message,
+    list_level,
     undoes_warning,
 )
 from app.ask_notes.router import reject_nul
 from app.core import llm, query_log
+from app.core.auth_router import CurrentUser
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
 from app.core.request_limits import StrictRequest
-from app.core.users import ONLY_USER
 
 logger = logging.getLogger(__name__)
 
@@ -73,9 +77,14 @@ router = APIRouter(tags=["agent"])
 conversations = Conversations()
 
 
-def forget_chats() -> None:
-    """Every open web chat forgets its memory. app/api.py hands this to the delete routes of the earlier projects."""
-    conversations.forget_memories()
+def forget_chats(user_id: str) -> None:
+    """Every open web chat of this user forgets its memory. app/api.py hands this to the delete routes of the earlier projects."""
+    conversations.forget_memories(user_id)
+
+
+def drop_chats(user_id: str) -> None:
+    """A deleted account keeps no chat. app/api.py hands this to the delete account route."""
+    conversations.drop_user(user_id)
 
 
 MAX_TRACE_CHARS = 2000  # a tool result longer than this is cut in the trace (the model still gets all of it)
@@ -259,26 +268,68 @@ def done_event(result: AgentResult, seconds: float) -> Event:
     }
 
 
-@router.post("/agent/stream")
-async def agent_stream(request: AgentRequest) -> StreamingResponse:
+def as_text(event: Event) -> str:
+    return f"data: {json.dumps(event, default=str)}\n\n"
+
+
+async def emergency_without_a_user(request: Request, refused: HTTPException | psycopg.OperationalError) -> Response | None:
+    """The fixed emergency text for a question whose session could not be used, or None. It reads and saves nothing.
+    With the database down the full check runs, as for any question; with no session only the lists do, not the guard model."""
+    try:
+        question = AgentRequest.model_validate(await request.json()).question
+    except ValueError:  # not JSON, or not a question
+        return None
+    no_session = isinstance(refused, HTTPException)
+    level = list_level(question) if no_session else await run_in_threadpool(emergency_level, question)
+    if level is None:
+        return None
+    if level == "crisis":
+        events = [done_event(AgentResult(answer=CRISIS, stop_reason="answered", model_calls=0, emergency="crisis"), 0.0)]
+    else:
+        reason = refused.detail["message"] if isinstance(refused, HTTPException) else DATABASE_DOWN  # type: ignore[index]
+        events = [{"type": "emergency", "level": level, "message": emergency_message(level)}, {"type": "error", "message": reason}]
+    return Response("".join(as_text(event) for event in events), media_type="text/event-stream")
+
+
+class EmergencyFirst(APIRoute):
+    """The session is looked up before the question is read, so a refusal here must not hide the emergency message."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def checked(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except (HTTPException, psycopg.OperationalError) as error:
+                if not (error.status_code == 401 if isinstance(error, HTTPException) else is_database_down(error)):
+                    raise
+                emergency = await emergency_without_a_user(request, error)
+                if emergency is None:
+                    raise
+                return emergency
+
+        return checked
+
+
+async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingResponse:
     """The agent runs in a worker thread; each step it reports is sent to the page right away.
 
     If the user leaves, the run still finishes in the background: a thread can't be stopped, and the
     agent's own limits (MAX_STEPS, time budget, tool timeouts) bound how long that takes.
     """
-    conversation = conversations.get(str(request.conversation_id))
+    conversation = conversations.get(user.id, str(request.conversation_id))
     events: asyncio.Queue[Event] = asyncio.Queue()
     loop = asyncio.get_running_loop()
 
     def emit(event: Event) -> None:  # called from the worker thread
         loop.call_soon_threadsafe(events.put_nowait, for_trace(event))
 
-    trace = query_log.start("agent", ONLY_USER)  # the task and the worker threads below see this trace
+    trace = query_log.start("agent", user.id)  # the task and the worker threads below see this trace
 
     async def work() -> None:
         started = time.monotonic()
         try:
-            result = await run_in_threadpool(answer, request.question, conversation, emit, ONLY_USER)
+            result = await run_in_threadpool(answer, request.question, conversation, emit, user.id)
             log_outcome(trace, result)
             last = done_event(result, time.monotonic() - started)
         except ModelUnavailableError as error:
@@ -298,7 +349,7 @@ async def agent_stream(request: AgentRequest) -> StreamingResponse:
     async def body() -> AsyncIterator[str]:
         while True:
             event = await events.get()
-            yield f"data: {json.dumps(event, default=str)}\n\n"
+            yield as_text(event)
             if event["type"] in ("done", "error"):
                 break
         await task
@@ -307,11 +358,14 @@ async def agent_stream(request: AgentRequest) -> StreamingResponse:
     return StreamingResponse(body(), media_type="text/event-stream", headers=headers)
 
 
+router.add_api_route("/agent/stream", agent_stream, methods=["POST"], route_class_override=EmergencyFirst)
+
+
 @router.post("/agent/confirm", response_model_exclude_none=True)  # details only for a query
-def confirm_endpoint(request: ConfirmRequest) -> ConfirmResult:
+def confirm_endpoint(request: ConfirmRequest, user: CurrentUser) -> ConfirmResult:
     """Confirm or Cancel one proposed write. Runs in a worker thread (a plain def), like the save itself."""
     key = str(request.key)
-    conversation = conversations.find(str(request.conversation_id))
+    conversation = conversations.find(user.id, str(request.conversation_id))
     proposal = conversation.proposals.get(key) if conversation else None
     if conversation is None or proposal is None:
         raise HTTPException(status_code=404, detail="No pending save with this key. Ask again.")
@@ -320,7 +374,7 @@ def confirm_endpoint(request: ConfirmRequest) -> ConfirmResult:
         message = LEFT_PENDING if proposal.waiting else NOT_SAVED if proposal.pending.writes else NOT_RUN
         return finish(conversation, key, proposal, message, outcome)
     try:
-        result = confirm_write(proposal.pending, default_registry(ONLY_USER))
+        result = confirm_write(proposal.pending, default_registry(user.id))
     except Exception as error:  # nothing was saved and the key was released: Confirm again retries it
         logger.warning("confirmed write %s failed (%s)", proposal.pending.tool, type(error).__name__)
         raise HTTPException(status_code=503, detail=f"Saving failed ({type(error).__name__}). Try again: "
@@ -345,13 +399,13 @@ def finish(conversation: Conversation, key: str, proposal: Proposal, message: st
 
 
 @router.get("/facts")
-def list_facts_endpoint() -> FactList:
-    return FactList(facts=list_facts(ONLY_USER))
+def list_facts_endpoint(user: CurrentUser) -> FactList:
+    return FactList(facts=list_facts(user.id))
 
 
 @router.delete("/facts/{fact_id}", status_code=204)
-def forget_fact_endpoint(fact_id: int) -> None:
+def forget_fact_endpoint(fact_id: int, user: CurrentUser) -> None:
     """Delete a fact for good. 404 if it isn't yours. The chats forget too: one could still repeat it."""
-    if not forget_fact(fact_id, ONLY_USER):
+    if not forget_fact(fact_id, user.id):
         raise HTTPException(status_code=404, detail="Fact not found.")
-    forget_chats()
+    forget_chats(user.id)

@@ -162,7 +162,7 @@ class ToSearch:
 
 
 def test_the_direct_route_ends_the_run_only_for_a_missing_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hybrid, "known_body_parts", lambda: [])
+    monkeypatch.setattr(hybrid, "known_body_parts", lambda user_id: [])
     asked: list[str] = []
 
     def agent(question: str, *args: Any, **kwargs: Any) -> Any:

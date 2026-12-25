@@ -1,0 +1,58 @@
+/* The quiet link under Log out, and the page it opens. */
+.sidebar-foot button.quiet {
+  min-height: 32px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-decoration: underline;
+}
+
+.delete-account {
+  max-width: 520px;
+  padding: 32px;
+}
+
+.delete-account h1 {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-weight: 300;
+}
+
+.delete-account p,
+.delete-account ul,
+.delete-account label {
+  font-size: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.delete-account .backups {
+  color: var(--muted);
+}
+
+.delete-account form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.delete-account label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.delete-account button.final {
+  border-color: var(--error);
+  background: var(--error);
+  color: var(--on-accent);
+}
+
+.delete-account .actions {
+  display: flex;
+  gap: 10px;
+}

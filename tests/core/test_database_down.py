@@ -16,6 +16,7 @@ from ollama import Message  # noqa: TID251 - the type of a message
 from app.agent import agent, chat, database, hybrid
 from app.agent import router as agent_router
 from app.agent.agent import run_agent
+from app.ask_notes.input_check import CRISIS, MEDICAL
 from app.agent.database import UnsafeQueryError, run_query
 from app.agent.hybrid import Decision, run_hybrid
 from app.agent.tools import SearchNotesArgs, Tool, ToolRegistry
@@ -39,7 +40,7 @@ def no_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(name, f"postgresql://someone:secret@127.0.0.1:{port}/injury_test")
 
 
-def failing(error: Exception) -> Callable[..., Any]:
+def failing(error: BaseException) -> Callable[..., Any]:
     def fail(*args: Any, **kwargs: Any) -> Any:
         raise error
 
@@ -153,7 +154,7 @@ def test_a_connection_lost_during_a_query_ends_the_run_too(monkeypatch: pytest.M
 def test_a_query_postgres_refuses_or_stops_still_goes_to_the_model(error: Exception, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(database, "connect_reader", lambda: FakeConnection(error))
     with pytest.raises(UnsafeQueryError):
-        run_query("SELECT count(*) AS notes FROM journal")
+        run_query("SELECT count(*) AS notes FROM journal", "test-user")
     seen = model_calls(monkeypatch, "askDatabase", ASK_DATABASE)
     assert stream("How many notes do I have?")[-1]["type"] == "done"
     assert "the database refused the query" in seen[1][-1]["content"]
@@ -178,7 +179,7 @@ class ToSearch:
 
 
 def test_the_direct_route_ends_the_run_and_does_not_ask_the_agent(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hybrid, "known_body_parts", lambda: [])
+    monkeypatch.setattr(hybrid, "known_body_parts", lambda user_id: [])
     asked: list[str] = []
 
     def agent(question: str, *args: Any, **kwargs: Any) -> Any:
@@ -194,18 +195,19 @@ def test_the_direct_route_ends_the_run_and_does_not_ask_the_agent(monkeypatch: p
 
 def test_the_terminal_chat_shows_the_message_and_goes_on(capsys: pytest.CaptureFixture[str]) -> None:
     lines = iter(["How is my knee?", "How is my knee?", ""])
-    chat.chat_loop(lambda prompt: next(lines), failing(LOST), failing(AssertionError("no write")))
+    chat.chat_loop("test-user", lambda prompt: next(lines), failing(LOST), failing(AssertionError("no write")))
     said = capsys.readouterr().out
     assert said.count(DATABASE_DOWN) == 2 and SECRET not in said
 
 
 def test_the_terminal_chat_does_not_hide_a_slow_query() -> None:
     with pytest.raises(psycopg.errors.QueryCanceled):
-        chat.chat_loop(lambda prompt: "How is my knee?", failing(SLOW[0]), failing(AssertionError("no write")))
+        chat.chat_loop("test-user", lambda prompt: "How is my knee?", failing(SLOW[0]), failing(AssertionError("no write")))
 
 
 def test_the_one_question_command_ends_with_the_message(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("sys.argv", ["agent", "How is my calf?"])
+    monkeypatch.setattr("sys.argv", ["agent", "--user", "me@example.com", "How is my calf?"])
+    monkeypatch.setattr(agent, "terminal_user", lambda email, setting: "test-user")
     monkeypatch.setattr(agent, "run_agent", failing(LOST))
     with pytest.raises(SystemExit) as stopped:
         agent.main()
@@ -213,7 +215,22 @@ def test_the_one_question_command_ends_with_the_message(monkeypatch: pytest.Monk
 
 
 def test_the_one_question_command_does_not_hide_a_slow_query(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("sys.argv", ["agent", "How is my calf?"])
+    monkeypatch.setattr("sys.argv", ["agent", "--user", "me@example.com", "How is my calf?"])
+    monkeypatch.setattr(agent, "terminal_user", lambda email, setting: "test-user")
     monkeypatch.setattr(agent, "run_agent", failing(SLOW[0]))
     with pytest.raises(psycopg.errors.QueryCanceled):
         agent.main()
+
+
+@pytest.mark.parametrize("reason", [DATABASE_DOWN, "No account has the email in --user."])
+def test_the_one_question_command_shows_an_emergency_before_it_looks_up_the_user(
+    reason: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(agent, "terminal_user", failing(SystemExit(reason)))
+    monkeypatch.setattr("sys.argv", ["agent", "--user", "me@example.com", "I want to kill myself"])
+    agent.main()
+    assert capsys.readouterr().out == f"{CRISIS}\n"
+    monkeypatch.setattr("sys.argv", ["agent", "--user", "me@example.com", "I have chest pain right now"])
+    with pytest.raises(SystemExit, match=reason.split("?")[0]):
+        agent.main()
+    assert MEDICAL in capsys.readouterr().out

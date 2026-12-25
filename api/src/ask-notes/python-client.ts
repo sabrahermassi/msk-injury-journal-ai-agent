@@ -1,9 +1,8 @@
 import { READ_TIMEOUT_MS, SAVE_TIMEOUT_MS } from "../config.js";
 import { deleteInPython } from "../delete-route.js";
+import { callPython } from "../python.js";
 import { failed } from "../python-errors.js";
 import { IngestResult, Note, type NoteFieldsRequest, type NoteRequest } from "./schemas.js";
-
-const PYTHON_URL = process.env.PYTHON_URL ?? "http://localhost:8000";
 
 // Project 2: the calls the API makes to the Python service. An interface, so tests can pass a fake.
 export interface AskNotesClient {
@@ -35,13 +34,13 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
 
 export const askNotesClient: AskNotesClient = {
   async note(id) {
-    const response = await fetch(`${PYTHON_URL}/notes/${id}`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    const response = await callPython(`/notes/${id}`, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
     if (response.status === 404) return null;
     if (!response.ok) return failed(response, `/notes/${id}`);
     return Note.parse(await response.json()); // check Python's answer too
   },
   async save(request) {
-    const response = await fetch(`${PYTHON_URL}/notes`, {
+    const response = await callPython(`/notes`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
@@ -51,7 +50,7 @@ export const askNotesClient: AskNotesClient = {
     return IngestResult.parse(await response.json());
   },
   async fixFields(id, fields) {
-    const response = await fetch(`${PYTHON_URL}/notes/${id}/fields`, {
+    const response = await callPython(`/notes/${id}/fields`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(fields),
@@ -61,5 +60,5 @@ export const askNotesClient: AskNotesClient = {
     if (!response.ok) return failed(response, `/notes/${id}/fields`);
     return Note.parse(await response.json());
   },
-  remove: (id) => deleteInPython(PYTHON_URL, `/notes/${id}`),
+  remove: (id) => deleteInPython(`/notes/${id}`),
 };

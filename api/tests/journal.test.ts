@@ -1,8 +1,8 @@
-import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import type { JournalClient } from "../src/journal/python-client.js";
 import type { Highlights, HighlightsRequest, JournalRequest, Summary, SummaryQuery } from "../src/journal/schemas.js";
+import { fromPage } from "./from-page.js";
 
 // A fake note, safe to print.
 const POINT = { note_id: 5, note_date: "2026-03-03", body_part: "knee", severity: 4 };
@@ -75,7 +75,7 @@ describe("Journal API", () => {
   it("passes the filters to Python and returns the notes", async () => {
     const python = fakePython();
     const body = { filters: { body_part: "knee", min_severity: 3, date_from: "2026-03-01", date_to: "2026-03-31" } };
-    const response = await request(app(python)).post("/api/journal").send(body);
+    const response = await fromPage(app(python)).post("/api/journal").send(body);
     expect(response.status).toBe(200);
     expect(response.body).toEqual([NOTE]);
     expect(python.received).toEqual([body]);
@@ -83,7 +83,7 @@ describe("Journal API", () => {
 
   it("accepts no filters and no text: the newest notes", async () => {
     const python = fakePython();
-    expect((await request(app(python)).post("/api/journal").send({})).status).toBe(200);
+    expect((await fromPage(app(python)).post("/api/journal").send({})).status).toBe(200);
     expect(python.received).toEqual([{}]);
   });
 
@@ -98,7 +98,7 @@ describe("Journal API", () => {
     { filters: { date_to: "2026-02-30" } },
   ])("rejects %j with 400 and never calls Python", async (body) => {
     const python = fakePython();
-    expect((await request(app(python)).post("/api/journal").send(body)).status).toBe(400);
+    expect((await fromPage(app(python)).post("/api/journal").send(body)).status).toBe(400);
     expect(python.received).toEqual([]);
   });
 
@@ -107,29 +107,29 @@ describe("Journal API", () => {
     python.notes = async () => {
       throw new Error("connection refused");
     };
-    expect((await request(app(python)).post("/api/journal").send({})).status).toBe(502);
+    expect((await fromPage(app(python)).post("/api/journal").send({})).status).toBe(502);
   });
 
   it("lists body parts", async () => {
-    expect((await request(app(fakePython())).get("/api/journal/body-parts")).body).toEqual(["ankle", "knee"]);
+    expect((await fromPage(app(fakePython())).get("/api/journal/body-parts")).body).toEqual(["ankle", "knee"]);
   });
 
   it("returns the timeline, and 502 when Python is down", async () => {
     const python = fakePython();
-    expect((await request(app(python)).get("/api/journal/timeline")).body).toEqual([POINT]);
+    expect((await fromPage(app(python)).get("/api/journal/timeline")).body).toEqual([POINT]);
     python.timeline = async () => {
       throw new Error("connection refused");
     };
-    expect((await request(app(python)).get("/api/journal/timeline")).status).toBe(502);
+    expect((await fromPage(app(python)).get("/api/journal/timeline")).status).toBe(502);
   });
 
   it("returns the summary and passes the date range to Python", async () => {
     const python = fakePython();
-    const response = await request(app(python)).get("/api/journal/summary?date_from=2026-03-01&date_to=2026-03-31");
+    const response = await fromPage(app(python)).get("/api/journal/summary?date_from=2026-03-01&date_to=2026-03-31");
     expect(response.status).toBe(200);
     expect(response.body).toEqual(SUMMARY);
     expect(python.summaryQueries).toEqual([{ date_from: "2026-03-01", date_to: "2026-03-31" }]);
-    expect((await request(app(python)).get("/api/journal/summary")).status).toBe(200);
+    expect((await fromPage(app(python)).get("/api/journal/summary")).status).toBe(200);
     expect(python.summaryQueries[1]).toEqual({});
   });
 
@@ -137,7 +137,7 @@ describe("Journal API", () => {
     "rejects the summary range %s with 400 and never calls Python",
     async (query) => {
       const python = fakePython();
-      expect((await request(app(python)).get(`/api/journal/summary?${query}`)).status).toBe(400);
+      expect((await fromPage(app(python)).get(`/api/journal/summary?${query}`)).status).toBe(400);
       expect(python.summaryQueries).toEqual([]);
     },
   );
@@ -145,13 +145,13 @@ describe("Journal API", () => {
   it("returns the highlights of one injury and passes the injury and dates to Python", async () => {
     const python = fakePython();
     const body = { body_part: "knee", date_from: "2026-03-01", date_to: "2026-03-31" };
-    const response = await request(app(python)).post("/api/journal/summary/highlights").send(body);
+    const response = await fromPage(app(python)).post("/api/journal/summary/highlights").send(body);
     expect(response.status).toBe(200);
     expect(response.body).toEqual(HIGHLIGHTS);
     expect(python.highlightRequests).toEqual([body]);
-    expect((await request(app(python)).post("/api/journal/summary/highlights").send({ body_part: null })).status).toBe(200);
-    expect((await request(app(python)).post("/api/journal/summary/highlights").send({ body_part: "k".repeat(200) })).status).toBe(200);
-    expect((await request(app(python)).post("/api/journal/summary/highlights").send({ body_part: "knee", skip: 10 })).status).toBe(200);
+    expect((await fromPage(app(python)).post("/api/journal/summary/highlights").send({ body_part: null })).status).toBe(200);
+    expect((await fromPage(app(python)).post("/api/journal/summary/highlights").send({ body_part: "k".repeat(200) })).status).toBe(200);
+    expect((await fromPage(app(python)).post("/api/journal/summary/highlights").send({ body_part: "knee", skip: 10 })).status).toBe(200);
     expect(python.highlightRequests.at(-1)).toEqual({ body_part: "knee", skip: 10 });
   });
 
@@ -165,7 +165,7 @@ describe("Journal API", () => {
     { body_part: "knee", date_from: "2026-04-01", date_to: "2026-03-01" },
   ])("rejects the highlights body %j with 400 and never calls Python", async (body) => {
     const python = fakePython();
-    expect((await request(app(python)).post("/api/journal/summary/highlights").send(body)).status).toBe(400);
+    expect((await fromPage(app(python)).post("/api/journal/summary/highlights").send(body)).status).toBe(400);
     expect(python.highlightRequests).toEqual([]);
   });
 
@@ -174,7 +174,7 @@ describe("Journal API", () => {
     python.highlights = async () => {
       throw new Error("model too slow");
     };
-    expect((await request(app(python)).post("/api/journal/summary/highlights").send({ body_part: "knee" })).status).toBe(502);
+    expect((await fromPage(app(python)).post("/api/journal/summary/highlights").send({ body_part: "knee" })).status).toBe(502);
   });
 
   it("returns 502 when Python is down", async () => {
@@ -182,11 +182,11 @@ describe("Journal API", () => {
     python.summary = async () => {
       throw new Error("connection refused");
     };
-    expect((await request(app(python)).get("/api/journal/summary")).status).toBe(502);
+    expect((await fromPage(app(python)).get("/api/journal/summary")).status).toBe(502);
   });
 
   it("no longer serves Project 1's search", async () => {
-    expect((await request(app(fakePython())).post("/api/search").send({ query: "knee" })).status).toBe(404);
-    expect((await request(app(fakePython())).get("/api/body-parts")).status).toBe(404);
+    expect((await fromPage(app(fakePython())).post("/api/search").send({ query: "knee" })).status).toBe(404);
+    expect((await fromPage(app(fakePython())).get("/api/body-parts")).status).toBe(404);
   });
 });

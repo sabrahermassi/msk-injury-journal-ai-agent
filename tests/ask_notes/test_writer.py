@@ -8,6 +8,7 @@ import pytest
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
+from app.ask_notes.ingest_document import lock_file
 from app.ask_notes.setup_db import setup_db, setup_writer
 from app.core.db import connect
 
@@ -133,6 +134,15 @@ def test_the_writer_cannot_change_the_schema_or_the_roles(two_users: str, statem
 def test_the_writer_cannot_read_or_change_the_migration_record(two_users: str, statement: str) -> None:
     with connect() as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
         conn.execute(statement)
+
+
+@needs_db
+def test_the_writer_can_lock_a_pdf_and_take_no_other_lock(two_users: str) -> None:
+    with connect(with_vectors=False) as conn:  # DATABASE_URL, now the writer
+        assert conn.execute("SELECT current_user").fetchone() == (two_users,)
+        lock_file(conn, "0" * 64)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("SELECT pg_try_advisory_lock(1)")
 
 
 @needs_db

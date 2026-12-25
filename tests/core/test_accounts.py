@@ -5,15 +5,20 @@ import threading
 import time
 import uuid
 from collections.abc import Iterator
+from types import ModuleType
 from unittest.mock import MagicMock
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 
+from app.agent import agent, chat, mcp_server
 from app.api import app
 from app.ask_notes.setup_db import setup_db
 from app.core import accounts
 from app.core.db import connect
+from app.redesign import measure_data
 
 needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (use --env-file .env.test, see README.md)")
 
@@ -33,6 +38,9 @@ def email() -> Iterator[str]:
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(app, base_url="http://localhost")
+
+
+pytestmark = pytest.mark.usefixtures("real_sessions")
 
 
 def make_account(email: str) -> str:
@@ -281,3 +289,101 @@ def test_ending_every_session_waits_for_a_log_in_under_way(email: str) -> None:
     ending.join(timeout=5)
     assert not ending.is_alive()
     assert accounts.signed_in(late) is None
+
+
+# ---------- whose journal a terminal program opens ----------
+
+@pytest.mark.parametrize("email", [None, "", "  "])
+def test_a_terminal_program_without_a_user_says_what_to_set(email: str | None) -> None:
+    with pytest.raises(SystemExit, match="Set MCP_USER_EMAIL to the email of your account"):
+        accounts.terminal_user(email, "MCP_USER_EMAIL")
+
+
+@needs_db
+def test_a_terminal_program_finds_the_account_or_stops(email: str) -> None:
+    with pytest.raises(SystemExit, match="No account has the email in --user"):
+        accounts.terminal_user(email, "--user")
+    make_account(email)
+    assert accounts.terminal_user(email.upper(), "--user") == accounts.user_id_of(email)
+
+
+# ---------- moving one user's rows to another ----------
+
+def save_rows(conn: psycopg.Connection, user: str, text_hash: str) -> None:
+    """One row in every table that holds a user's data."""
+    conn.execute("INSERT INTO notes (user_id, content_hash, text) VALUES (%s, %s, 'SECRET')", (user, text_hash))
+    conn.execute("INSERT INTO documents (user_id, file_hash, file_path, original_name, page_count) VALUES (%s, %s, 'x', 'x', 1)", (user, text_hash))
+    conn.execute("INSERT INTO query_log (request_id, feature, user_id) VALUES (gen_random_uuid(), 'agent', %s)", (user,))
+    conn.execute("INSERT INTO write_requests (user_id, idempotency_key, tool, args_hash, status) VALUES (%s, gen_random_uuid(), 'addNote', 'x', 'done')", (user,))
+    conn.execute("INSERT INTO memory_facts (user_id, fact, content_hash, embedding, embed_model) VALUES (%s, 'SECRET', %s, %s::vector, 'x')",
+                 (user, text_hash, str([0.0] * 768)))
+
+
+def counts(user: str) -> dict[str, int]:
+    found = {}
+    with connect(with_vectors=False) as conn:
+        for table in accounts.tables_with_a_user(conn):
+            row = conn.execute(sql.SQL("SELECT count(*) FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (user,)).fetchone()
+            assert row is not None
+            found[table] = int(row[0])
+    return found
+
+
+@pytest.fixture
+def old_and_new(email: str) -> Iterator[tuple[str, str]]:
+    make_account(email)
+    new = accounts.user_id_of(email)
+    assert new is not None
+    old = f"test-{uuid.uuid4()}"
+    yield old, new
+    with connect(with_vectors=False) as conn:
+        for table in set(accounts.tables_with_a_user(conn)) - set(accounts.LOGIN_TABLES):
+            conn.execute(sql.SQL("DELETE FROM {} WHERE user_id = ANY(%s)").format(sql.Identifier(table)), ([old, new],))
+
+
+@needs_db
+def test_move_data_moves_every_table_and_prints_only_counts(
+    old_and_new: tuple[str, str], email: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    old, new = old_and_new
+    with connect(with_vectors=False) as conn:
+        save_rows(conn, old, "one")
+        save_rows(conn, f"{old}-other", "one")
+    before = counts(old)
+    data = {table: 1 for table in before if table not in accounts.LOGIN_TABLES}
+    # A new table with a user_id fails here until save_rows fills it.
+    assert {table: count for table, count in before.items() if count} == data
+    accounts.main(["move-data", old, email])
+    said = capsys.readouterr().out
+    assert "  notes: 1\n" in said and "SECRET" not in said
+    assert set(counts(old).values()) == {0}
+    assert counts(new) == {**data, "sessions": 1, "login_links": 0}  # its own session, not a moved one
+    try:
+        assert counts(f"{old}-other") == before
+    finally:
+        accounts.move_data(f"{old}-other", old)  # so the fixture removes them
+
+
+@needs_db
+def test_a_move_that_can_not_finish_changes_nothing(old_and_new: tuple[str, str], email: str) -> None:
+    old, new = old_and_new
+    with connect(with_vectors=False) as conn:
+        save_rows(conn, old, "same")
+        conn.execute("INSERT INTO notes (user_id, content_hash, text) VALUES (%s, 'same', 'SECRET')", (new,))
+    before = counts(old), counts(new)
+    with pytest.raises(SystemExit, match="Nothing was moved: both users have the same row in notes") as stopped:
+        accounts.main(["move-data", old, email])
+    assert "SECRET" not in str(stopped.value) and (counts(old), counts(new)) == before
+
+
+@pytest.mark.parametrize(("module", "argv", "setting"), [
+    (chat, ["chat"], "--user"), (agent, ["agent", "How is my knee?"], "--user"), (measure_data, ["measure_data"], "--user"),
+    (mcp_server, ["mcp_server"], "MCP_USER_EMAIL"),
+])
+def test_every_terminal_program_stops_without_a_user(
+    module: ModuleType, argv: list[str], setting: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sys.argv", argv)
+    monkeypatch.delenv("MCP_USER_EMAIL", raising=False)
+    with pytest.raises(SystemExit, match=f"Set {setting} to the email of your account"):
+        module.main()
