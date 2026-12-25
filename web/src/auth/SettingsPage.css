@@ -1,0 +1,30 @@
+/* Settings: one card for each thing to do with the account, its button on the right or under it. */
+.settings {
+  display: grid;
+  gap: 16px;
+  max-width: 680px;
+}
+
+.settings .card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.settings h2 {
+  margin: 0 0 8px;
+  font-size: var(--text-card);
+}
+
+.settings p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-secondary);
+}
+
+.settings p.error {
+  flex-basis: 100%;
+  color: var(--error);
+}

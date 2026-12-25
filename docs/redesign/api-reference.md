@@ -55,14 +55,14 @@ flowchart LR
 | `POST /api/auth/login` | `{email, password}` | `204` and the cookie | `401` `bad_login` (the same for an unknown email) |
 | `POST /api/auth/invite` | `{code, email, password}` | `204` and the cookie: the new account is logged in | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `400` with no code for an email that can't be one |
 | `POST /api/auth/reset` | `{code, password}` | `204`, no cookie: log in with the new password | `400` `bad_link`, `422` `weak_password` |
-| `POST /api/auth/logout`, `/api/auth/logout-all` | none | `204`, and the cookie is cleared. No page calls `logout-all` | `401` `no_session` |
+| `POST /api/auth/logout`, `/api/auth/logout-all` | none | `204`, and the cookie is cleared | `401` `no_session` |
 | `GET /api/auth/me` | none | `200` `{email}` | `401` `no_session` |
 | `POST /api/account/delete` | `{password}` | `204`, the cookie is cleared, and the account and everything it saved are gone | `403` `wrong_password`, `503` `file_not_deleted` (nothing was deleted), `401` `no_session` |
 
 - **A refusal** is `{"error": <text for the user>, "code": ...}`. A body that fails the schema is a `400` that never repeats what was sent.
 - **The cookie** is `session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, 30 days, and `Secure`. Only a page on `http://localhost` or `http://127.0.0.1` gets it without `Secure`, because Safari would not keep it. So an `ALLOWED_ORIGINS` with another `http://` address can't log in: use HTTPS there.
 - **The session id is only in the cookie**, never in a body or a log. Every log in makes a new one.
-- **Log out clears the cookie only after Python ended the session.** If that fails, the page says you are still logged in.
+- **Log out clears the cookie only after Python ended the session.** If that fails, the page says you are still logged in, or that you may be when the connection was lost.
 
 ### `POST /api/agent/stream`
 

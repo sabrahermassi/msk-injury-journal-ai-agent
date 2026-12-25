@@ -6,11 +6,11 @@ import { useUploads } from "./documents/useUploads";
 import SummaryPage from "./journal/SummaryPage";
 import TodayPage from "./journal/TodayPage";
 import DeletePage from "./auth/DeletePage";
-import LogOut from "./auth/LogOut";
+import SettingsPage from "./auth/SettingsPage";
 import Brand from "./Brand";
 import Icon from "./Icon";
 
-type Page = "today" | "agent" | "new" | "journal" | "summary" | "delete";
+type Page = "today" | "agent" | "new" | "journal" | "summary" | "settings" | "delete";
 
 const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] = [
   { id: "today", label: "Your progress", icon: <GridIcon /> },
@@ -117,17 +117,22 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
         </nav>
 
         <div className="sidebar-foot">
-          <LogOut email={email} onDone={onLogOut} />
-          <button type="button" className="quiet" aria-current={page === "delete" ? "page" : undefined} onClick={() => go("delete")}>
-            Delete my account
+          <button
+            type="button"
+            className="nav-item"
+            aria-current={page === "settings" || page === "delete" ? "page" : undefined}
+            onClick={() => go("settings")}
+          >
+            <GearIcon />
+            <span className="nav-label">Settings</span>
           </button>
           <p>Your notes are shown only to you.</p>
         </div>
       </aside>
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
 
-      {/* The Agent, Search and New entry stay mounted and are only hidden: switching tabs keeps the conversation
-          (and an answer still being written), the search results, a draft note and half-typed PDF corrections. */}
+      {/* The Agent, Search, New entry and Settings stay mounted, only hidden: switching tabs keeps the conversation,
+          the search results, a draft note, half-typed PDF corrections and a failed log out's message. */}
       <div className="content">
         {page === "today" && (
           <div className="page">
@@ -163,9 +168,12 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
         <div className="page" hidden={page !== "summary"}>
           <SummaryPage visit={summaryVisit} />
         </div>
+        <div className="page" hidden={page !== "settings"}>
+          <SettingsPage email={email} onLogOut={onLogOut} onDelete={() => go("delete")} />
+        </div>
         {page === "delete" && (
           <div className="page">
-            <DeletePage onDeleted={onDeleted} onCancel={() => go("today")} />
+            <DeletePage onDeleted={onDeleted} onCancel={() => go("settings")} />
           </div>
         )}
       </div>
@@ -191,6 +199,10 @@ function SearchIcon() {
 
 function ClipboardIcon() {
   return <Icon><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4V3h6v1M9 11h6M9 15h6" /></Icon>;
+}
+
+function GearIcon() {
+  return <Icon><circle cx="12" cy="12" r="3" /><path d="M10.3 3h3.4l.5 2.6 1.6.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-3 2-1.7v-1.8L4 8.6l1.7-3 2.5.9 1.6-.9z" /></Icon>;
 }
 
 function MenuIcon() {

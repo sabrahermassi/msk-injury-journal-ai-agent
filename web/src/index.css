@@ -171,33 +171,17 @@ button.nav-item[aria-current="page"]:hover:not(:disabled) {
 
 .sidebar-foot {
   margin: auto 0 0;
-  padding: 0 12px;
-  color: var(--muted);
-  font-size: var(--text-small);
+}
+
+.sidebar-foot .nav-item {
+  width: 100%;
 }
 
 .sidebar-foot p {
   margin: 12px 0 0;
-}
-
-.who {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--text);
-}
-
-.who span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.who button {
-  flex: none;
-  min-height: 34px;
   padding: 0 12px;
+  color: var(--muted);
+  font-size: var(--text-small);
 }
 
 .topbar,

@@ -1,15 +1,4 @@
-/* The quiet link under Log out, and the page it opens. */
-.sidebar-foot button.quiet {
-  min-height: 32px;
-  margin-top: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: var(--text-small);
-  text-decoration: underline;
-}
-
+/* The page Settings opens to delete the account. */
 .delete-account {
   max-width: 520px;
   padding: 32px;

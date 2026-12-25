@@ -24,6 +24,7 @@ export const acceptInvite = (code: string, email: string, password: string) => s
 export const resetPassword = (code: string, password: string) => send("/api/auth/reset", { code, password });
 export const deleteAccount = (password: string) => send("/api/account/delete", { password });
 export const logOut = () => send("/api/auth/logout");
+export const logOutAll = () => send("/api/auth/logout-all");
 
 export type Me = { email: string | null };
 
