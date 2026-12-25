@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app.agent import facts, proposals
 from app.api import app, remove_old_rows
 from app.ask_notes import ingest
+from app.ask_notes.delete_account import delete_account
 from app.ask_notes.setup_db import setup_db
 from app.core import accounts, audit, audit_report, query_log
 from app.core.db import connect
@@ -91,6 +92,29 @@ def test_an_unknown_email_and_an_invite_are_recorded_with_no_user(email: str) ->
     with connect(with_vectors=False) as conn:
         found = conn.execute("SELECT user_id, action, audit_log::text FROM audit_log WHERE id > %s ORDER BY id", (before,)).fetchall()
     assert [row[:2] for row in found] == [(None, "login_failed"), (None, "owner_invite")] and email not in str(found)
+
+
+@pytest.mark.parametrize("right", [True, False])
+@pytest.mark.parametrize("meanwhile", ["reset", "deleted"])
+def test_a_log_in_overtaken_by_a_reset_or_a_delete_is_recorded(
+    email: str, monkeypatch: pytest.MonkeyPatch, meanwhile: str, right: bool
+) -> None:
+    user, _ = make_account(email)
+    before = newest_id()
+
+    def overtaken(password: str, stored: str) -> bool:
+        monkeypatch.undo()
+        if meanwhile == "reset":
+            accounts.reset_password(accounts.make_reset(user), "MARKED new password")
+        else:
+            delete_account(user, PASSWORD)
+        return right
+
+    monkeypatch.setattr(accounts, "password_matches", overtaken)
+    assert accounts.log_in(email, PASSWORD) is None
+    with connect(with_vectors=False) as conn:
+        found = conn.execute("SELECT user_id FROM audit_log WHERE id > %s AND action = 'login_failed'", (before,)).fetchall()
+    assert found == [(user if meanwhile == "reset" else None,)]
 
 
 def test_notes_and_facts(email: str) -> None:

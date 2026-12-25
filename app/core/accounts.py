@@ -113,14 +113,13 @@ def log_in(email: str, password: str) -> str | None:
     with connect(with_vectors=False) as conn:
         row = conn.execute("SELECT id, password_hash FROM users WHERE email = %s", (cleaned,)).fetchone()
     stored = row[1] if row and row[1] else NO_ACCOUNT_HASH
-    if not password_matches(password, stored) or row is None:
-        with connect(with_vectors=False) as conn:  # never the email: an unknown one is recorded with no user
-            audit.record(conn, "login_failed", str(row[0]) if row else None, result="refused")
-        return None
+    right = password_matches(password, stored)  # checked for an unknown email too, so both take as long
     with connect(with_vectors=False) as conn:
         # Locked, so a password reset in between can't leave behind a session made with the old password.
-        now = conn.execute("SELECT password_hash FROM users WHERE id = %s FOR UPDATE", (row[0],)).fetchone()
-        if now is None or now[0] != stored:
+        now = conn.execute("SELECT password_hash FROM users WHERE id = %s FOR UPDATE", (row[0],)).fetchone() if row else None
+        if row is None or now is None or not right or now[0] != stored:
+            # Never the email: an unknown one, or an account deleted in between, is recorded with no user.
+            audit.record(conn, "login_failed", str(row[0]) if row and now else None, result="refused")
             return None
         audit.record(conn, "login", str(row[0]))
         return start_session(conn, row[0])
