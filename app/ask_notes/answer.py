@@ -349,6 +349,8 @@ def only_about(
         return chunks
     seen = {chunk.chunk_id for chunk in kept}
     for part in parts:
+        if len(kept) >= top_k:
+            break
         for chunk in search(part):
             if chunk.chunk_id not in seen and len(kept) < top_k:
                 seen.add(chunk.chunk_id)

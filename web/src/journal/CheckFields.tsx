@@ -53,21 +53,23 @@ export default function CheckFields({
     };
   }, []);
 
+  // Read even when the fields are at hand: the list they came from may not have the last save yet.
   useEffect(() => {
-    if (start) return;
     let current = true;
     fetchNote(noteId)
       .then((note) => {
         if (!current) return;
         const fields = asShown(note);
-        setBodyPart(fields[0]);
-        setSeverity(fields[1]);
-        setNoteDate(fields[2]);
+        const was = start ?? ["", "", ""];
+        setBodyPart((now) => (now === was[0] ? fields[0] : now)); // what was typed meanwhile stays
+        setSeverity((now) => (now === was[1] ? fields[1] : now));
+        setNoteDate((now) => (now === was[2] ? fields[2] : now));
         setLoaded(JSON.stringify(fields));
         setFieldsLoaded(true);
       })
       .catch((failure: unknown) => {
-        if (current) setFieldsError(`The note is saved, but its details couldn't be loaded. ${messageFor(failure, "")}`.trim());
+        // with fields already shown, Save reads them again and says if that fails
+        if (current && !start) setFieldsError(`The note is saved, but its details couldn't be loaded. ${messageFor(failure, "")}`.trim());
       });
     return () => {
       current = false;

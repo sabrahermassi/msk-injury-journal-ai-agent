@@ -243,3 +243,15 @@ def test_the_body_parts_a_question_names(question: str, named: list[str]) -> Non
     from app.agent.tools import parts_named
 
     assert parts_named(question, ["right shoulder", "left hip, front of knee", "lower back"]) == named
+
+
+@pytest.mark.parametrize(("question", "saved", "named"), [
+    ("what helped my knee and ankle", ["knees", "ankle"], ["ankle", "knee"]),
+    ("what helped my knees", ["knees"], ["knees"]),
+    ("what helped my foot", ["feet"], ["feet", "foot"]),
+    ("are my feet better", ["left foot"], ["feet", "foot"]),
+])
+def test_a_part_saved_as_a_plural_is_still_named(question: str, saved: list[str], named: list[str]) -> None:
+    from app.agent.tools import parts_named
+
+    assert parts_named(question, saved) == named

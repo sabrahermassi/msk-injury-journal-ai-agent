@@ -407,6 +407,7 @@ test("a wide screen says what the app does beside the form, and a phone shows on
   await expect(headline).toBeVisible();
   await expect(lastPoint).toHaveCSS("animation-delay", "0.9s"); // the pieces arrive one after another
   await expect(page.locator(".account main")).toHaveCSS("animation-delay", "0s"); // the form does not wait
+  await expect(page.locator(".account-form")).toHaveCSS("position", "static"); // not the Ask page's sticky column
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(lastPoint).toHaveCSS("animation-name", "none");

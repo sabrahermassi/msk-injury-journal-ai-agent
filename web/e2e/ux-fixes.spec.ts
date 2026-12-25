@@ -673,3 +673,32 @@ test("a new note's save that fails after the list closed its form still says so"
   release();
   await expect(added.getByRole("alert")).toHaveText("Your changes to “Made-up note.” were not saved. Made-up outage.");
 });
+
+test("the edit form reads the note again, and keeps what was typed meanwhile", async ({ page }) => {
+  await fakes(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/notes/7", async (route) => {
+    await held;
+    return route.fulfill({ json: { ...NOTE, severity: 8 } }); // saved just now: the list still says 3
+  });
+  await openSearch(page);
+  await page.getByRole("button", { name: "Edit details" }).click();
+  const part = page.getByRole("textbox", { name: "Body part" });
+  await part.fill("ankle");
+  release();
+  await expect(page.getByRole("slider", { name: "Pain level", exact: true })).toHaveValue("8");
+  await expect(part).toHaveValue("ankle");
+});
+
+test("a form reopened while it is still closing starts clean", async ({ page }) => {
+  await fakes(page);
+  await openSearch(page);
+  const edit = page.getByRole("button", { name: "Edit details" });
+  await edit.click();
+  const part = page.getByRole("textbox", { name: "Body part" });
+  await part.fill("ankle");
+  await edit.click();
+  await edit.click();
+  await expect(part).toHaveValue("knee");
+});

@@ -534,6 +534,8 @@ MAYBE_TAG = re.compile(
     # each "," or "and" needs its number: with an optional one, 16 commas in a row took 9 seconds (SonarQube S5852)
     r"|\b[Nn]otes?(?:\s+\d+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)\d+)*)?\s*,?\s*(?:and\s*)?$"
     r"|\b(?:[Nn]|[Nn]o|[Nn]ot)$"
+    # the start of the memory line, longest first: it arrives a few letters at a time
+    r"|\b(?:" + "|".join(re.escape(SHOWN_DIRECTLY[:end]) for end in range(len(SHOWN_DIRECTLY) - 1, 0, -1)) + r")$"
 )
 
 
@@ -831,7 +833,8 @@ def needs_ok(registry: ToolRegistry, name: str, arguments: dict[str, Any]) -> bo
 
 # Asked "is my knee getting better?", the model averaged the pain, with the instruction not to. One number shows no direction.
 ASKS_TREND = re.compile(r"\b(?:better|worse|improv\w*|worsen\w*|progress\w*|trend)\b", re.IGNORECASE)
-ONE_AVERAGE = re.compile(r"^(?!.*\bGROUP\s+BY\b).*\bavg\s*\(", re.IGNORECASE | re.DOTALL)  # an average per month does show one
+# One number only: an average per month, or two averages side by side, do show a direction.
+ONE_AVERAGE = re.compile(r"^(?!.*\bGROUP\s+BY\b)(?!(?:.*?\bavg\s*\(){2}).*\bavg\s*\(", re.IGNORECASE | re.DOTALL)
 NO_AVERAGE = ("Not run: an average can't say if something got better or worse. Select the pain by date instead: "
               "SELECT note_date, severity FROM journal WHERE ... AND severity IS NOT NULL ORDER BY note_date.")
 
