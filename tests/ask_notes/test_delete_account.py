@@ -123,6 +123,7 @@ def test_every_table_with_a_user_is_emptied_of_this_user_only(two: tuple[str, st
     assert conversations.find(a, "chat") is None and conversations.find(b, "chat") is not None
     assert not ingest_document.final_path(OWN).exists()
     assert ingest_document.final_path(SHARED).exists()
+    assert [path.name for path in ingest_document.DOCS_DIR.iterdir()] == [ingest_document.final_path(SHARED).name]
     assert client.get("/auth/me", headers={"X-Session-Id": session}).status_code == 401
 
 
@@ -135,17 +136,26 @@ def test_a_wrong_password_deletes_nothing(two: tuple[str, str, str]) -> None:
     assert "not the password" not in answer.text
 
 
-def test_a_file_that_cannot_be_removed_keeps_every_row(two: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch) -> None:
-    a, session, _ = two
-    before = rows_of(a)
+def test_a_file_that_cannot_be_removed_keeps_every_row_and_every_file(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two files of one user: the first can be removed, the second can't."""
+    user, session = account()
+    fill(user, (SHARED, OWN))
+    before = rows_of(user)
+    rename = Path.rename
 
-    def refuse(self: Path, missing_ok: bool = False) -> None:
-        raise PermissionError
+    def refuse_the_second(self: Path, target: Path) -> Path:
+        if self.name.startswith(OWN):
+            raise PermissionError
+        return rename(self, target)
 
-    monkeypatch.setattr(Path, "unlink", refuse)
+    monkeypatch.setattr(Path, "rename", refuse_the_second)
     answer = delete(session)
     assert (answer.status_code, answer.json()["detail"]["code"]) == (503, "file_not_deleted")
-    assert rows_of(a) == before
+    assert rows_of(user) == before
+    assert ingest_document.final_path(SHARED).exists() and ingest_document.final_path(OWN).exists()
+    assert len(list(folder.iterdir())) == 2
+    monkeypatch.setattr(Path, "rename", rename)
+    assert delete(session).status_code == 204 and not list(folder.iterdir())
 
 
 def test_a_password_changed_in_between_deletes_nothing(two: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch) -> None:
