@@ -1,8 +1,10 @@
 """The agent loop, with a fake model and a fake clock: no Ollama, no waiting."""
 
+import re
 import threading
 import time
 from collections.abc import Mapping, Sequence
+from datetime import date
 from typing import Any
 
 import pytest
@@ -26,6 +28,8 @@ from app.agent.agent import (
     ready_to_show,
     run_agent,
     run_with_timeout,
+    check_answer,
+    system_prompt,
     without_ids,
 )
 from app.agent.memory import NOTES_UNSEARCHED, Memory, for_memory
@@ -80,7 +84,7 @@ def test_no_tool_needed_means_one_model_call() -> None:
     assert result.stop_reason == "answered"
     assert result.model_calls == 1
     assert result.steps == []
-    assert result.messages[:2] == [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": "Hi"}]
+    assert result.messages[:2] == [{"role": "system", "content": system_prompt()}, {"role": "user", "content": "Hi"}]
 
 
 def test_two_tools_one_after_the_other() -> None:
@@ -303,7 +307,7 @@ def test_history_goes_between_the_rules_and_the_new_question() -> None:
     run_agent("Which knee?", TOOLS, chat=model, history=history)
 
     sent = model.calls[0][0]
-    assert sent[0] == {"role": "system", "content": SYSTEM_PROMPT}
+    assert sent[0] == {"role": "system", "content": system_prompt()}
     assert sent[1:3] == history
     assert sent[3] == {"role": "user", "content": "Which knee?"}
 
@@ -1824,3 +1828,49 @@ def test_a_tool_that_ran_out_of_time_reports_nothing_late() -> None:
         run_with_timeout(slow, 0.05)
     release.set()
     assert finished.wait(5) and reports == []
+
+
+def test_the_model_is_told_todays_date() -> None:
+    from app.agent.agent import on_date
+
+    assert system_prompt().endswith(f"Today is {date.today().isoformat()}.")
+    with on_date(date(2022, 12, 31)):
+        assert system_prompt().endswith("Today is 2022-12-31.")
+    assert "2022-12-31" not in system_prompt()
+
+
+@pytest.mark.parametrize("copied", [
+    "(Shown to the user directly from askNotes: no notes. The note text is not kept here.)",
+    "Your knee hurt.\n(Sources: note 7 dated 2026-04-02.)",
+])
+def test_what_memory_keeps_is_never_an_answer(copied: str) -> None:
+    assert check_answer(copied, copied, proof=copied) != []
+    assert not re.search("Shown to|Sources:", copied[: ready_to_show(copied)])  # not in the unchecked draft either
+
+
+@pytest.mark.parametrize("question", ["my lower back hurts today, 5 out of 10", "My knee is stiff this morning", "I have a sore wrist, 3/10"])
+def test_pain_reported_now_gets_the_save_card_and_saves_nothing(question: str) -> None:
+    model = FakeModel()
+    result = run_agent(question, TOOLS, chat=model)
+    assert result.stop_reason == "needs_confirmation" and model.calls == [] and result.steps == []
+    assert result.pending is not None and result.pending.writes
+    assert (result.pending.tool, result.pending.arguments) == ("addNote", {"text": question})
+
+
+@pytest.mark.parametrize(("sql", "one_number"), [
+    ("SELECT avg(severity) FROM journal", True),
+    ("SELECT extract(month FROM note_date) AS m, avg(severity) FROM journal GROUP BY m", False),
+    ("SELECT note_date, severity FROM journal ORDER BY note_date", False),
+])
+def test_one_average_cannot_answer_a_question_about_better_or_worse(sql: str, one_number: bool) -> None:
+    from app.agent.agent import ASKS_TREND, ONE_AVERAGE
+
+    assert ASKS_TREND.search("is my knee getting better?") and not ASKS_TREND.search("What was my average pain?")
+    assert bool(ONE_AVERAGE.search(sql)) is one_number
+
+
+def test_a_date_format_is_not_an_unasked_filter() -> None:
+    from app.agent.agent import unasked_filters
+
+    sql = "SELECT to_char(note_date, 'FMMonth YYYY') AS month FROM journal WHERE body_part ILIKE '%ankle%'"
+    assert unasked_filters(sql, "which month was my worst") == ["ankle"]

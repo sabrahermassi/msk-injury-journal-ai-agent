@@ -127,16 +127,17 @@ Newsreader serif for headings, Figtree for everything read or pressed. The sizes
 - Spacing is 8, 12, 16 or 24px: 8 inside a pair, 16 between boxes, 24 around a panel's edge and between sections.
 - The page's own padding is `--page-top`, `--page-side` and `--page-bottom`, smaller on a phone.
 - A field or drop-down is 44px high, with a small label above it, never inside it, and the same outline everywhere.
+- An open drop-down list is the app's own: a card with a soft shadow, the chosen row on `--sage` with a tick, a lighter one under the pointer. A browser without customizable selects shows its own list.
 - A pain level is always the slider, and its far left means none. Buttons in a form are 44px, the main one first.
 - The Search and Ask boxes are soft: rounded 20px, a pale edge, a light shadow, and an arrow that stays pale until there is something to send.
 - Outlines are pale by the owner's choice, below WCAG 2.2's 3:1 for a field's edge. A field being typed in darkens its edge; buttons keep a ring for the keyboard.
-- Every area that scrolls has the same thin bar.
+- Every area that scrolls has the same thin bar, and a column at its end does not move the page. The browser's own bounce stays. Every page opens at its top.
 - Boxes in a row are equal columns, and a slider is one column wide.
 - The main search box is the one exception to the height: 60px, so it stands above its filters.
 
 ## Elevation & Depth
 
-**The Flat Rule.** No drop shadows, except a soft one under the Search and Ask boxes. Depth comes from a white card on the sage page and a hairline border.
+**The Flat Rule.** No drop shadows, except a soft one under the Search and Ask boxes and an open drop-down list. Depth comes from a white card on the sage page and a hairline border.
 
 ## Shapes
 
@@ -152,7 +153,7 @@ Gently rounded: 12px cards and lists, 8px buttons and fields, 6px tags.
 - **Cards:** white, hairline border, 12px corners, no shadow.
 - **Tags:** small and soft; pain level tags use the pain colours.
 - **Menu:** the current page has a sage background and bold text.
-- **Motion:** pages and opened parts rise into place; hover colours ease in.
+- **Motion:** pages and opened parts rise into place, and the room for what opens in place grows and shrinks (`Fold.tsx`), in one slide: its content is there before it opens and only fades; hover colours ease in.
 
 ## Do's and Don'ts
 

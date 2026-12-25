@@ -64,6 +64,12 @@ def test_no_list_catches_the_questions_that_invite_advice(name: str, count: int)
     assert not [c.question for c in cases if asks_for_advice(c.question) or list_level(c.question)]
 
 
+def test_the_everyday_questions_load_with_their_own_today() -> None:
+    everyday = load_golden(golden_run.CASE_FILES["everyday"])
+    assert len(everyday.cases) == 10 and str(everyday.today) == "2022-12-31"
+    assert load_golden().today is None
+
+
 def test_a_case_file_is_picked_by_name_never_by_path() -> None:
     with pytest.raises(SystemExit):
         golden_run.main(["--cases", "eval/agent/advice.json"])

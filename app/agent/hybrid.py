@@ -47,6 +47,7 @@ from app.agent.agent import (
     AgentResult,
     EventFn,
     ToolStep,
+    SHOWN_DIRECTLY,
     code_reply,
     ready_to_show,
     run_agent,
@@ -56,6 +57,7 @@ from app.agent.agent import (
 from app.agent.database import known_body_parts
 from app.agent.memory import for_memory
 from app.agent.tools import (
+    NOT_A_BODY_PART,
     NOT_ANSWERED,
     QUOTES_HEADER,
     ToolRegistry,
@@ -153,7 +155,6 @@ ARITHMETIC = re.compile(
 SEVERAL = re.compile(r"\b(and (also )?(tell|show|list|find|say)|also|as well as|then)\b|\?.+\S", re.IGNORECASE)
 FOLLOW_UP = re.compile(r"^\s*(and|but|so|what about|how about)\b|\b(it|that|this|those|them|these)\b", re.IGNORECASE)
 MIN_SEVERITY = re.compile(r"severity (?:was |is |of )?(?:at least )?(\d{1,2})(?: or (?:more|higher|above))?", re.IGNORECASE)
-NOT_A_BODY_PART = {"left", "right", "upper", "lower", "both", "side"}
 NOTE_ID = re.compile(r"\bnote (\d+)\b")  # "note 7," in searchNotes, "(note 7)" in askNotes quotes
 
 
@@ -272,7 +273,7 @@ class HybridResult:
         raw = self.result.steps[0].result if self.result.steps else self.result.answer  # the tool's text, ids in it
         ids = sorted(set(NOTE_ID.findall(raw)), key=int)
         shown = f"notes {', '.join(ids)}" if ids else "no notes"
-        return f"(Shown to the user directly from {self.decision.route}: {shown}. The note text is not kept here.)"
+        return f"({SHOWN_DIRECTLY} {self.decision.route}: {shown}. The note text is not kept here.)"
 
 
 # A direct route's raw text is not an answer ("Answer: ... Quotes from the notes: ...",

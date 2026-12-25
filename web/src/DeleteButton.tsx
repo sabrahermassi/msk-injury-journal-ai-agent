@@ -1,5 +1,6 @@
 import { callApi } from "./call-api";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Fold from "./Fold";
 import { failure, messageFor } from "./server-message";
 
 type What = "PDF" | "note" | "fact";
@@ -22,7 +23,7 @@ export function DeleteQuestion({
   what: What;
   onDeleted: () => void;
   onCancel: () => void;
-  onBusy?: (busy: boolean) => void;
+  onBusy: (busy: boolean) => void;
 }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -30,12 +31,12 @@ export function DeleteQuestion({
 
   // Without this, a keyboard user has to look for the question; after a failed delete it is asked again.
   useEffect(() => {
-    if (!deleting) cancel.current?.focus();
+    if (!deleting) cancel.current?.focus({ preventScroll: true }); // Fold scrolls to it, softly, once it is open
   }, [deleting]);
 
   function busy(now: boolean) {
     setDeleting(now);
-    onBusy?.(now);
+    onBusy(now);
   }
 
   function handleDelete() {
@@ -70,32 +71,46 @@ export function DeleteQuestion({
   );
 }
 
-// Delete a saved PDF or fact for good. The question takes the button's place; a note asks below its row (NoteList).
-export default function DeleteButton({ url, what, onDeleted }: { url: string; what: Exclude<What, "note">; onDeleted: () => void }) {
+// Delete a saved PDF or fact for good. The button stays where it is and the question opens in the place the caller gives it,
+// like a note's (NoteList).
+export default function DeleteButton({
+  url,
+  what,
+  onDeleted,
+  children,
+}: {
+  url: string;
+  what: Exclude<What, "note">;
+  onDeleted: () => void;
+  children: (button: ReactNode, question: ReactNode) => ReactNode;
+}) {
   const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const open = useRef<HTMLButtonElement>(null);
-  const cancelled = useRef(false); // the focus goes back to the Delete button
 
-  useEffect(() => {
-    if (!asking && cancelled.current) open.current?.focus();
-  }, [asking]);
-
-  if (!asking) {
-    return (
-      <button ref={open} type="button" className="secondary" aria-label={`Delete this ${what}`} onClick={() => setAsking(true)}>
-        Delete
-      </button>
-    );
-  }
-  return (
-    <DeleteQuestion
-      url={url}
-      what={what}
-      onDeleted={onDeleted}
-      onCancel={() => {
-        cancelled.current = true;
-        setAsking(false);
-      }}
-    />
+  return children(
+    <button
+      ref={open}
+      type="button"
+      className="secondary"
+      disabled={deleting}
+      aria-label={`Delete this ${what}`}
+      aria-expanded={asking}
+      onClick={() => setAsking(true)}
+    >
+      Delete
+    </button>,
+    <Fold open={asking} reveal>
+      <DeleteQuestion
+        url={url}
+        what={what}
+        onDeleted={onDeleted}
+        onBusy={setDeleting}
+        onCancel={() => {
+          setAsking(false);
+          open.current?.focus();
+        }}
+      />
+    </Fold>,
   );
 }

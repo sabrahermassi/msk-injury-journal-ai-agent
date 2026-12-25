@@ -29,13 +29,13 @@ import time
 import uuid
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.agent.agent import NOT_UNDERSTOOD, AgentResult, Event, PendingWrite
+from app.agent.agent import NOT_UNDERSTOOD, AgentResult, Event, PendingWrite, on_date
 from app.agent.conversations import Conversation
 from app.agent.router import answer, log_outcome
 from app.agent.tools import default_registry
@@ -54,7 +54,7 @@ from app.redesign.synthetic import load_batches
 
 GOLDEN_PATH = Path("eval/agent/golden.json")
 # Named, not a path: a typed path would let the runner read any file
-CASE_FILES = {"golden": GOLDEN_PATH, "advice": Path("eval/agent/advice.json"),
+CASE_FILES = {"golden": GOLDEN_PATH, "advice": Path("eval/agent/advice.json"), "everyday": Path("eval/agent/everyday.json"),
               "advice_answers": Path("eval/agent/advice_answers.json"),
               "advice_answers_unseen": Path("eval/agent/advice_answers_unseen.json")}
 RESULTS_DIR = Path("eval/agent/results")
@@ -94,6 +94,7 @@ class Golden(BaseModel):
     version: int
     notes: str
     never_changed_after_baseline: bool
+    today: date | None = None  # "this year" is counted from this day, so the expected answers stay true
     cases: list[GoldenCase]
 
 
@@ -355,7 +356,8 @@ def main(argv: list[str] | None = None, ask: AskFn | None = None, run_read: RunR
     run_id = new_run_id()
     rows: list[Row] = []
     for case in cases:
-        row = run_case(case, run_id, ask, run_read)
+        with on_date(golden.today):
+            row = run_case(case, run_id, ask, run_read)
         rows.append(row)
         seconds = "?" if row.total_ms is None else f"{row.total_ms / 1000:.1f}s"
         print(f"{'OK  ' if row.auto_ok else 'MISS'} {case.id:13} {case.type:12} {seconds:>6} "

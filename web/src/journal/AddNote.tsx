@@ -1,7 +1,15 @@
 import { useState, type FormEvent } from "react";
+import { fetchNote, type Note } from "../ask-notes/api";
+import Fold from "../Fold";
 import { saveNote } from "./api";
 import { messageFor } from "../server-message";
 import CheckFields from "./CheckFields";
+
+// The note's fields, so its form opens filled in. After a second, or a failure, the form opens and loads them itself.
+function fieldsOf(noteId: number): Promise<Note | undefined> {
+  const late = new Promise<undefined>((resolve) => setTimeout(resolve, 1000));
+  return Promise.race([fetchNote(noteId).catch(() => undefined), late]);
+}
 
 // The fields the model read are shown to fix: a wrong one would end up silently in the filters, counts and timeline.
 // `deleted`: a note deleted from the list below has no fields left to fix, so its form closes.
@@ -21,7 +29,7 @@ export default function AddNote({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [saves, setSaves] = useState(0); // goes up with each save: the same text can give the same note id again
-  const [lastSaved, setSaved] = useState<{ id: number; created: boolean } | null>(null);
+  const [lastSaved, setSaved] = useState<{ id: number; created: boolean; fields?: Note } | null>(null);
   const saved = lastSaved !== null && deleted.has(lastSaved.id) ? null : lastSaved;
   const [seenEdit, setSeenEdit] = useState(listEdit);
   if (listEdit !== seenEdit) {
@@ -36,10 +44,11 @@ export default function AddNote({
     setError("");
     setMessage("");
     saveNote(text)
-      .then((result) => {
+      .then(async (result) => {
+        const fields = await fieldsOf(result.note_id);
         setText(""); // the box was locked while saving, so this is exactly the text that was saved
         setSaves((n) => n + 1);
-        setSaved({ id: result.note_id, created: result.created });
+        setSaved({ id: result.note_id, created: result.created, fields });
         onChanged(); // the note exists now: refresh the list and the timeline
       })
       .catch((failure: unknown) => setError(messageFor(failure, "Saving the note failed. Try again in a moment.")))
@@ -63,26 +72,33 @@ export default function AddNote({
         <button type="submit" disabled={saving || saved !== null || text.trim() === ""}>
           {saving ? "Saving your note…" : "Save note"}
         </button>
-        {saved !== null && <p className="saved-message">Check the details below before you add another note.</p>}
       </form>
 
       {error && <p className="error">{error}</p>}
-      {message && <p className="saved-message">{message}</p>}
+      <Fold open={message !== ""}>
+        <p className="saved-message">{message}</p>
+      </Fold>
 
-      {saved !== null && (
-        <CheckFields
-          key={saves}
-          noteId={saved.id}
-          created={saved.created}
-          onSkip={() => setSaved(null)}
-          onSaved={onEdited}
-          onFixed={() => {
-            setSaved(null);
-            setMessage("Fixes saved.");
-            onChanged();
-          }}
-        />
-      )}
+      <Fold open={saved !== null}>
+        {saved !== null && (
+          <>
+            <p className="saved-message">Check the details below before you add another note.</p>
+            <CheckFields
+              key={saves}
+              noteId={saved.id}
+              initial={saved.fields}
+              created={saved.created}
+              onSkip={() => setSaved(null)}
+              onSaved={onEdited}
+              onFixed={() => {
+                setSaved(null);
+                setMessage("Fixes saved.");
+                onChanged();
+              }}
+            />
+          </>
+        )}
+      </Fold>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchNote, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
+import Fold from "../Fold";
 import { messageFor } from "../server-message";
 import Failed from "./Failed";
 import { fetchHighlights, fetchSummary, type InjurySummary } from "./api";
@@ -109,6 +110,7 @@ function OpenedNote({ note, quote, onClose }: { note: Note; quote?: string; onCl
   const words = quote?.split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const found = words ? new RegExp(words.join("\\s+")).exec(note.text) : null;
   useEffect(() => {
+    if (box.current?.closest(".fold")?.getAnimations().length) return; // still opening: Fold scrolls to it at the end
     (mark.current ?? box.current)?.scrollIntoView({ block: "nearest" });
   }, [note, quote]);
   return (
@@ -316,16 +318,18 @@ function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) 
                       </button>
                     )}
                     {current === source.key && problem && <p className="error">{problem}</p>}
-                    {current === source.key && opened && (
-                      <OpenedNote
-                        note={opened.note}
-                        quote={opened.quote}
-                        onClose={() => {
-                          setOpened(null);
-                          setCurrent("");
-                        }}
-                      />
-                    )}
+                    <Fold open={current === source.key && opened !== null} reveal>
+                      {opened && (
+                        <OpenedNote
+                          note={opened.note}
+                          quote={opened.quote}
+                          onClose={() => {
+                            setOpened(null);
+                            setCurrent("");
+                          }}
+                        />
+                      )}
+                    </Fold>
                   </li>
                 );
               })}

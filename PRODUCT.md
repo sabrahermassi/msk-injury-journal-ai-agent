@@ -23,6 +23,7 @@ Answers carry citations checked word for word against the user's own notes and P
 - Pages: Your progress, New entry, Search your journal, Ask your journal, Doctor summary.
 - New entry saves a note or a medical PDF; the fields read from it can be corrected.
 - The doctor summary is printed or saved as PDF for a visit.
+- Settings: your email, log out and delete your account.
 - The app runs on local models and Postgres on the owner's machine.
 
 ## Capabilities and Constraints

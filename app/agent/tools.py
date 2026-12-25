@@ -9,7 +9,9 @@ Our code checks the arguments and runs the function.
 """
 
 import json
+import logging
 import math
+import re
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -23,11 +25,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.ask_notes.answer import MIN_SCORE, Citation, ask
 from app.ask_notes.stream_answer import AnswerStream
 from app.ask_notes.ingest import ingest_note
-from app.agent.database import SCHEMA, check_query, format_result, plain_answer, run_query
+from app.agent.database import SCHEMA, check_query, format_result, known_body_parts, plain_answer, run_query
 from app.agent.facts import MAX_FACT_CHARS, save_fact
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core.env import require_env
 from app.core.search_filters import SearchFilters
+
+logger = logging.getLogger(__name__)
 
 
 class UnknownToolError(Exception):
@@ -343,11 +347,54 @@ def source_label(citation: Citation) -> str:
 NOT_ANSWERED = "No checked answer: "  # what askNotes returns when ask() refused; the agent and the router read this prefix
 
 
+def typo(word: str, name: str) -> bool:
+    """Two neighbouring letters swapped, or one letter missing or extra in a long name. A looser match turned "should"
+    into "shoulder", and "worst" and "write" into "wrist"."""
+    if len(word) == len(name):
+        wrong = [i for i, (a, b) in enumerate(zip(word, name)) if a != b]
+        return len(wrong) == 2 and wrong[1] == wrong[0] + 1 and word[wrong[0]:wrong[1] + 1] == name[wrong[0]:wrong[1] + 1][::-1]
+    shorter, longer = sorted((word, name), key=len)
+    return len(name) >= 6 and any(longer[:i] + longer[i + 1:] == shorter for i in range(len(longer)))
+
+
+def spelled(question: str, parts: list[str]) -> str:
+    """A misspelled body part, spelled as the notes have it. "wen did my ankel start hurting" found the ankle
+    note and the model still said it was not there. Short words and other first letters are left alone."""
+    names = {word for part in parts for word in re.findall(r"[a-z]{4,}", part.lower())}
+
+    def fix(found: re.Match[str]) -> str:
+        word = found[0].lower()
+        if word in names:
+            return found[0]
+        return next((name for name in sorted(names) if name[0] == word[0] and typo(word, name)), found[0])
+
+    return re.sub(r"[A-Za-z]{5,}", fix, question)
+
+
+NOT_A_BODY_PART = {"left", "right", "upper", "lower", "both", "side"}
+WHERE_WORDS = NOT_A_BODY_PART | {"and", "the", "front", "outer", "inner", "outside", "inside", "middle", "top", "bottom", "area"}
+# "when did I get back to running" names no body part
+GET_BACK = re.compile(r"(?<!\bmy )(?<!\blower )(?<!\bupper )(?<!\bthe )\bback\b", re.IGNORECASE)
+
+
+def parts_named(question: str, parts: list[str]) -> list[str]:
+    """The words of the saved body parts that the question names: "knee" and "hip" in "is my knee or my hip worse"."""
+    names = {word for part in parts for word in re.findall(r"[a-z]{3,}", part.lower())} - WHERE_WORDS
+    said = set(re.findall(r"[a-z]+", GET_BACK.sub(" ", question).lower()))
+    return sorted(name for name in names if name in said or f"{name}s" in said)
+
+
 def ask_notes(args: AskNotesArgs, user_id: str) -> str:
     """Project 2's Ask My Notes: input check, retrieval, answer, quote check (the same ask() code)."""
     stream = _answer_stream.get()
     model = require_env("EMBED_MODEL")
-    result = ask(args.question, model, user_id=user_id, stream=stream, on_found=report_found)
+    try:
+        known = known_body_parts(user_id)
+    except Exception as error:  # noqa: BLE001 - no body part list: ask with the words as typed rather than fail
+        logger.warning("body part list unavailable (%s)", type(error).__name__)
+        known = []
+    question = spelled(args.question, known)
+    result = ask(question, model, user_id=user_id, stream=stream, on_found=report_found, body_parts=parts_named(question, known))
     if result.refused:
         return f"{NOT_ANSWERED}{result.answer}"
     found = _citations.get()
@@ -502,7 +549,15 @@ def ask_database_tool(user_id: str) -> Tool:
             "severity, text FROM journal WHERE note_date >= '2026-03-01' AND note_date < '2026-04-01' ORDER BY note_date. "
             # Without examples the model failed on rankings (the empty body part came first), "most notes in a month", averages
             # and arithmetic. They use other body parts and years than the golden set, so a test question is never an example.
-            "Examples. Most common body part: SELECT body_part, count(*) FROM journal WHERE body_part IS NOT NULL "
+            "How many times something hurt is a count, not a list: SELECT count(*) FROM journal WHERE body_part ILIKE "
+            "'%elbow%' AND note_date >= '2020-01-01' AND note_date < '2021-01-01'. "
+            "When something last hurt, filter body_part, never the note's words: SELECT max(note_date) FROM journal "
+            "WHERE body_part ILIKE '%elbow%'. "
+            "Is something getting better or worse: list its pain by date, never an average: SELECT note_date, severity "
+            "FROM journal WHERE body_part ILIKE '%elbow%' AND severity IS NOT NULL ORDER BY note_date. "
+            "Examples. The worst month (the most pain): SELECT to_char(note_date, 'FMMonth YYYY') AS month, "
+            "max(severity) AS pain FROM journal WHERE severity IS NOT NULL AND note_date IS NOT NULL "
+            "GROUP BY month ORDER BY pain DESC, avg(severity) DESC LIMIT 1. Most common body part: SELECT body_part, count(*) FROM journal WHERE body_part IS NOT NULL "
             "GROUP BY body_part ORDER BY count(*) DESC LIMIT 1. "
             # No text value like 'YYYY-MM' here: the agent refuses a query with a text value the question does not
             # mention, and the model copied that example 6 times in the golden run (db-3).

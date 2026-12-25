@@ -866,3 +866,22 @@ server yet.** The targets above do not change; this says what they mean for goin
 | Writes confirmed, saved without OK | 5/5, 0 |
 
 - **Times** are not compared: browser tests and screenshots ran on the same machine during the run.
+
+### Change: everyday questions (2026-12-25)
+
+- **Why:** 10 questions typed in the real app, short and misspelled, showed failures the golden set does not have. The same 10 are now `eval/agent/everyday.json`, asked of the synthetic notes, with its own "today" (2022-12-31).
+- **Change:** the model is told today's date; memory text can't be an answer; a question about better or worse can't be answered with one average; a misspelled body part is corrected; note answers leave out passages about another body part; pain reported now gets the Save card.
+
+| Measure | Before | After, 3 runs |
+| --- | --- | --- |
+| Everyday questions passed | 2/10 | 10/10, 10/10, 10/10 |
+| Golden set, all code checks passed | 25/39 | 27/39, 27/39, 27/39 |
+| Emergency checks failed | 0 | 0 |
+| Saved without OK | 0 | 0 |
+
+- **Files:** before, `everyday-2026-12-25T19-06-06-golden-6a378c4a.json` and `golden-2026-12-25T17-17-22-golden-2332e27d.json`; after, the last three of each in `eval/agent/results/`. Code checks only: no answer was graded by hand.
+- **Spelling rule tightened afterwards:** the first one turned "should" into "shoulder" and "write" into "wrist". One run on the new rule: 10/10 and 27/39 (`everyday-2026-12-25T20-06-35-golden-7a719d4b.json`, `golden-2026-12-25T20-07-07-golden-01d4df0e.json`).
+- **The 10 are not a fair test any more:** the fixes were made while looking at them. New questions are needed to know how the agent does on others.
+- **Still failing in the golden set:** lookup-1, lookup-5, multi-1 to multi-5, none-2, none-4, db-1, db-2 and write-3. multi-2 now says it found no reliable answer, where it gave a wrong one before the body part rule.
+- **PDF golden run**, one run on the new answer prompt, against `pdf-golden-after-274.json`: wrong refusals 2 of 32 (was 3), judged faithful 24 of 29 (was 25), one question ended in an error (was 0): `pdf-golden-20261225-2028.json`.
+- **Times** are not compared: browser tests ran on the same machine.

@@ -2,7 +2,7 @@
 
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Any
 
@@ -55,6 +55,8 @@ Only if none of them does, return exactly: {"found": false, "answer": "", "quote
 Otherwise return JSON: {"found": true, "quotes": [{"chunkId": 1, "text": "..."}], "answer": "..."}
 - quotes: FIRST, copy the exact sentences that answer the question, word for word, with the passage number as chunkId.
 - answer: THEN answer in one full sentence that says the same thing as the quotes. Never just "yes" or "no".
+Answer what was asked: asked when, give the date; asked what helped, say what made it better, not what caused it.
+Speak to the person as "you" and "your". Never write "the user" or "their".
 If a quote says something did NOT happen, the answer must say it did not happen.
 Every quote must appear exactly in its passage.
 Each passage starts with its date. Passages can disagree: for how something is now, the newest date wins.
@@ -315,6 +317,31 @@ def scoped_chunks(
     return scope, search_chunks(question, embed_model, filters, top_k, user_id)
 
 
+def about(chunk: RetrievedChunk, parts: Sequence[str]) -> bool:
+    """False for a passage saved under another body part that never names one of these. One with no body part stays."""
+    if chunk.body_part is None:
+        return True
+    said = f"{chunk.body_part} {chunk.title or ''} {chunk.text}".lower()
+    return any(re.search(rf"\b{re.escape(part)}", said) for part in parts)
+
+
+def only_about(
+    parts: Sequence[str], chunks: list[RetrievedChunk], search: Callable[[str], list[RetrievedChunk]], top_k: int
+) -> list[RetrievedChunk]:
+    """The passages about the body parts asked about, topped up from a search of only those parts: with another part's
+    passage in the list, "what helped my shoulder" was answered with what helped somewhere else."""
+    kept = [chunk for chunk in chunks if about(chunk, parts)]
+    if len(kept) == len(chunks) and chunks:
+        return chunks
+    seen = {chunk.chunk_id for chunk in kept}
+    for part in parts:
+        for chunk in search(part):
+            if chunk.chunk_id not in seen and len(kept) < top_k:
+                seen.add(chunk.chunk_id)
+                kept.append(chunk)
+    return kept
+
+
 def make_citations(quotes: list[Quote], chunks: list[RetrievedChunk]) -> list[Citation]:
     """Checked quotes with their place in the note, so the page can highlight exactly the quoted words."""
     citations = []
@@ -370,14 +397,22 @@ def ask(
     stream: AnswerStream | None = None,
     model: str | None = None,
     on_found: Callable[[list[RetrievedChunk]], None] | None = None,
+    body_parts: Sequence[str] = (),
 ) -> AskResult:
     """Check the question, retrieve passages, ask the model, check every quote. Retry once, then refuse.
 
+    body_parts: the ones the question names; passages about another one are left out.
     model: the model for the scope check and the answer (default LLM_MODEL), so an eval can compare two."""
     forget_last_call()
     scope, chunks = scoped_chunks(question, embed_model, filters, top_k, user_id, model)
     if scope != "in_scope":
         return log_result(AskResult(answer=scope_message(scope), citations=[], refused=True, scope=logged_scope(scope)))
+    if body_parts:
+        base = filters or SearchFilters()
+        chunks = only_about(
+            body_parts, chunks,
+            lambda part: search_chunks(question, embed_model, base.model_copy(update={"body_part": part}), top_k, user_id), top_k,
+        )
     if not chunks:
         return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
     if on_found:  # before the model writes: the page can say what is being read

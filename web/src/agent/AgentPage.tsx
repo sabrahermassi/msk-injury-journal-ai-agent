@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import Fold from "../Fold";
 import SendButton from "../SendButton";
 import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
@@ -339,7 +340,8 @@ const STARTERS = [
 ];
 
 // Before the first question: a centred ask box. After it: each question with its steps and answer, its sources beside them.
-export default function AgentPage({ askFor, onSearch }: {
+export default function AgentPage({ visible, askFor, onSearch }: {
+  visible: boolean;
   askFor: { text: string } | null; // words from Search, put in the box but not sent
   onSearch: (text: string) => void;
 }) {
@@ -712,7 +714,7 @@ export default function AgentPage({ askFor, onSearch }: {
                     <small>{open ? time : `${count(rows.length, "step")} · ${time}`}</small>
                   </button>
                 </h3>
-                {open && (
+                <Fold open={open}>
                   <Steps
                     turn={turn}
                     rows={rows}
@@ -720,7 +722,7 @@ export default function AgentPage({ askFor, onSearch }: {
                     onQuote={(quoteIndex, citation) => showSource(index, quoteIndex, citation)}
                     onFile={(item) => showFile(index, item)}
                   />
-                )}
+                </Fold>
               </div>
             );
           })}
@@ -873,7 +875,7 @@ export default function AgentPage({ askFor, onSearch }: {
               </>
             )}
 
-            <Facts version={factsSaved} />
+            <Facts visible={visible} version={factsSaved} />
           </div>
         </div>
 

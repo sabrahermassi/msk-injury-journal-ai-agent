@@ -54,6 +54,10 @@ A change to search, the agent, a prompt, the emergency check or the embeddings a
 
 The eval questions, expected answers and targets are fixed: `tests/test_fixed_evals.py` locks them. Never change one, or its hash in `tests/fixed_evals.sha256`, without the owner's OK. A ticket that asks for new cases is the OK to add them, not to change old ones.
 
+## Web UI
+
+Read `PRODUCT.md` and `DESIGN.md` before any web UI change, and follow them.
+
 ## Code rules
 
 - Validate everything that comes in: Zod in the TS API (requests and Python's answers), Pydantic in Python. LLM output is untrusted.

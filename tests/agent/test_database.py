@@ -25,6 +25,7 @@ from app.agent.database import (
     plain_answer,
     run_query,
     safe_reason,
+    NOTHING_FOUND,
     without_useless_order,
 )
 from app.core.db import connect
@@ -233,7 +234,7 @@ def test_empty_values_sort_last(sql: str, expected: str) -> None:
     (QueryResult("SELECT note_date FROM journal WHERE injury ILIKE '%seizure%' LIMIT 1", ["note_date"], [], False),
      "No notes about seizure."),
     (QueryResult("SELECT note_date FROM journal WHERE severity > 9", ["note_date"], [], False),
-     "Nothing in your journal matches."),
+     NOTHING_FOUND),
     (QueryResult("SELECT max(note_date) AS last_date FROM journal", ["last_date"], [("2026-04-02",)], False),
      "Last date: 2026-04-02"),
     (QueryResult("SELECT body_part, severity FROM journal", ["body_part", "severity"], [("knee", 8), (None, None)],
@@ -252,8 +253,8 @@ def test_the_user_never_sees_the_body_part_hint(monkeypatch: pytest.MonkeyPatch)
 
 @pytest.mark.parametrize(("sql", "rows", "expected"), [
     # a NOT or another condition means the query didn't simply look for the word
-    ("SELECT note_date FROM journal WHERE body_part NOT ILIKE '%knee%' LIMIT 1", [], "Nothing in your journal matches."),
-    ("SELECT note_date FROM journal WHERE body_part ILIKE '%knee%' AND severity > 8", [], "Nothing in your journal matches."),
+    ("SELECT note_date FROM journal WHERE body_part NOT ILIKE '%knee%' LIMIT 1", [], NOTHING_FOUND),
+    ("SELECT note_date FROM journal WHERE body_part ILIKE '%knee%' AND severity > 8", [], NOTHING_FOUND),
     ("SELECT count(*) FROM journal WHERE body_part ILIKE '%knee%' AND severity > 5", [("2",)], "2 notes match."),
     ("SELECT note_date FROM journal WHERE injury ILIKE '%seizure%' OR cause ILIKE '%seizure%'", [],
      "No notes about seizure."),
@@ -306,6 +307,7 @@ def test_the_real_tool_checks_a_query_before_asking(notes_count: int) -> None:
      "SELECT MAX(note_date) FROM journal WHERE body_part ILIKE '%knee%' LIMIT 1"),
     ("SELECT count(*) AS n FROM journal ORDER BY id, note_date", "SELECT count(*) AS n FROM journal"),
     ("SELECT note_date FROM journal ORDER BY note_date", "SELECT note_date FROM journal ORDER BY note_date"),
+    ("SELECT max(severity) - 5 FROM journal ORDER BY severity DESC LIMIT 1", "SELECT max(severity) - 5 FROM journal LIMIT 1"),
     ("SELECT count(*) FROM journal GROUP BY body_part ORDER BY body_part",
      "SELECT count(*) FROM journal GROUP BY body_part ORDER BY body_part"),
     ("SELECT max(severity) FROM journal WHERE text = 'order by date'",
@@ -326,3 +328,8 @@ def test_the_check_gives_back_the_query_that_will_run(notes_count: int) -> None:
     assert checked is not None
     args = checked(AskDatabaseArgs(sql="SELECT max(note_date) FROM journal ORDER BY note_date;"))
     assert isinstance(args, AskDatabaseArgs) and args.sql == "SELECT max(note_date) FROM journal"
+
+
+@pytest.mark.parametrize(("value", "said"), [(None, NOTHING_FOUND), ("3.8571428571428571", "Avg: 3.9"), ("3.0000000000000000", "Avg: 3")])
+def test_an_average_is_rounded_and_no_value_is_never_unknown(value: str | None, said: str) -> None:
+    assert plain_answer(QueryResult("SELECT avg(severity) FROM journal", ["avg"], [(value,)], False)) == said

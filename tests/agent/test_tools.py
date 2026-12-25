@@ -211,3 +211,31 @@ def test_the_month_example_is_not_blocked_by_the_unasked_filter_check() -> None:
     example = ask_database.description[start:ask_database.description.index(" LIMIT 1.", start) + len(" LIMIT 1")]
     assert example.startswith("SELECT extract(month FROM note_date)")
     assert unasked_filters(example, "In which month of 2020 did I write the most notes?") == []
+
+
+@pytest.mark.parametrize(("typed", "meant"), [
+    ("wen did my ankel start hurting", "wen did my ankle start hurting"),
+    ("my sholder last night", "my shoulder last night"),
+    ("does my waist hurt", "does my waist hurt"),
+    ("what helped my knee", "what helped my knee"),
+    ("should I rest after my worst run", "should I rest after my worst run"),
+    ("did I write one thing about a black mark", "did I write one thing about a black mark"),
+])
+def test_a_misspelled_body_part_is_spelled_as_in_the_notes(typed: str, meant: str) -> None:
+    from app.agent.tools import spelled
+
+    assert spelled(typed, ["ankle", "right shoulder", "left forearm, wrist", "knee", "thigh", "lower back"]) == meant
+
+
+@pytest.mark.parametrize(("question", "named"), [
+    ("what helped my shoulder", ["shoulder"]),
+    ("is my knee or my hip worse", ["hip", "knee"]),
+    ("do my knees hurt after running", ["knee"]),
+    ("when did I get back to running", []),
+    ("what helped my lower back", ["back"]),
+    ("what helped the left side", []),
+])
+def test_the_body_parts_a_question_names(question: str, named: list[str]) -> None:
+    from app.agent.tools import parts_named
+
+    assert parts_named(question, ["right shoulder", "left hip, front of knee", "lower back"]) == named

@@ -89,7 +89,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     questions: list[str] = []
     monkeypatch.setenv("EMBED_MODEL", "nomic-embed-text")
 
-    def fake_ask(question: str, embed_model: str, *, user_id: str, stream: object, on_found: object) -> AskResult:
+    def fake_ask(question: str, embed_model: str, *, user_id: str, stream: object, on_found: object, body_parts: Any = ()) -> AskResult:
         questions.append(question)
         return ANSWER
 

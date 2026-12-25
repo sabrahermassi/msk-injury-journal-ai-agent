@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { answerToday, openAsk } from "./first-page.ts";
 
 // Made-up answers: no Python, no database, no model.
@@ -414,4 +414,144 @@ test("sources sit beside the answer on a computer and under it on a phone", asyn
   expect((await box(sources)).x).toBeGreaterThan((await box(turn)).x + (await box(turn)).width);
   await page.setViewportSize({ width: 390, height: 800 });
   expect((await box(sources)).y).toBeGreaterThan((await box(turn)).y);
+});
+
+test("every page opens at its top, and keeps the browser's own bounce", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  const notes = Array.from({ length: 20 }, (_, i) => ({ ...NOTE, id: i + 1 }));
+  await fakes(page, notes);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Search your journal" }).click();
+  await expect(page.getByText(NOTE.text).last()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+  await page.locator(".new-entry").click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe("auto");
+});
+
+test("an Ask column at its end does not move the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fakes(page);
+  await page.route("**/api/agent/stream", (route) => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(done({ answer: "Made-up answer." }))}\n\n` }));
+  await openAsk(page);
+  await page.getByPlaceholder("Ask about your injuries").fill("Made-up question?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Made-up answer.")).toBeVisible();
+  for (const column of [".thread", ".rail-work"]) await expect(page.locator(column)).toHaveCSS("overscroll-behavior-y", "contain");
+});
+
+// The box's height and the clicked line's place, in every frame from the click until the opening has ended.
+const watch = (box: Locator, clicked: Locator) =>
+  Promise.all([box.elementHandle(), clicked.elementHandle()]).then(([measured, button]) =>
+    box.page().evaluate(
+      ([el, line]) =>
+        new Promise<{ heights: number[]; moved: number }>((resolve) => {
+          const top = () => line!.getBoundingClientRect().top;
+          const before = top();
+          const heights = [el!.getBoundingClientRect().height];
+          const start = performance.now();
+          (line as HTMLElement).click();
+          (function frame() {
+            heights.push(el!.getBoundingClientRect().height);
+            if (performance.now() - start < 1000) requestAnimationFrame(frame);
+            else resolve({ heights, moved: Math.abs(top() - before) });
+          })();
+        }),
+      [measured, button] as const,
+    ),
+  );
+
+// One slide: many sizes on the way, and never against its own direction.
+function expectOneSlide(heights: number[]) {
+  const grew = heights.at(-1)! - heights[0];
+  expect(Math.abs(grew)).toBeGreaterThan(20);
+  expect(new Set(heights.map(Math.round)).size).toBeGreaterThan(5);
+  expect(heights.filter((height, i) => i > 0 && (height - heights[i - 1]) * Math.sign(grew) < -0.5)).toEqual([]);
+}
+
+test("the remembered facts open in one slide, under a line that stays where it is", async ({ page }) => {
+  await fakes(page);
+  await page.route("**/api/facts", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return route.fulfill({ json: { facts: [{ id: 1, text: "Made-up fact." }, { id: 2, text: "Another one." }] } });
+  });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const loaded = page.waitForResponse("**/api/facts");
+    await page.goto("/");
+    if (width === 390) await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("button", { name: "Ask your journal" }).click();
+    await loaded;
+    await page.waitForTimeout(900); // the page's own rise
+    const box = page.locator("details.facts");
+    const title = page.getByText("What the agent remembers");
+    for (const opens of [true, false]) {
+      const { heights, moved } = await watch(box, title);
+      expect(moved).toBeLessThan(1); // the line you clicked
+      if (width === 390) expectOneSlide(heights); // on a computer the box is the spare room, which does not change
+      await expect(page.getByText("Made-up fact.")).toBeVisible({ visible: opens });
+    }
+  }
+});
+
+test("a note, its delete question and a PDF open in one slide, even when answers are slow", async ({ page }) => {
+  await fakes(page);
+  await page.route("**/api/notes/7", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return route.fulfill({ json: NOTE });
+  });
+  const pdf = {
+    id: 1, title: "made-up.pdf", page_count: 1, doc_date: "2024-03-01", doctor: null, clinic: null, diagnosis: null,
+    medications: null, follow_ups: null, body_part: "knee", side: null, doc_type: "report",
+  };
+  await page.route("**/api/documents", (route) => route.fulfill({ json: { documents: [pdf] } }));
+  await openSearch(page);
+  const note = page.locator(".results li").filter({ hasText: NOTE.text });
+  await page.waitForTimeout(900);
+  for (const name of ["Edit details", "Edit details", "Delete this note"]) {
+    expectOneSlide((await watch(note, note.getByRole("button", { name }))).heights);
+  }
+
+  await page.locator(".new-entry").click();
+  await page.getByRole("button", { name: "Upload a PDF" }).click();
+  await page.waitForTimeout(900);
+  const card = page.locator(".doc-card");
+  for (const name of ["Edit details", "Edit details", "Delete this PDF"]) {
+    expectOneSlide((await watch(card, card.getByRole("button", { name }))).heights);
+  }
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter)).toBe("stable");
+});
+
+test("a closed edit form shrinks away, and leaves at once with reduced motion", async ({ page }) => {
+  await fakes(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Search your journal" }).click();
+  const edit = page.getByRole("button", { name: "Edit details" });
+  await edit.click();
+  await expect(page.locator(".fold")).toHaveCount(1);
+  await edit.click();
+  await expect(page.locator(".fold.closing")).toHaveAttribute("inert", "");
+  await expect(page.locator(".fold")).toHaveCount(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await edit.click();
+  expect(await page.locator(".fold").evaluate((el) => el.getAnimations().length)).toBe(0);
+  await edit.click();
+  await expect(page.locator(".fold")).toHaveCount(0, { timeout: 300 });
+});
+
+test("a drop-down opens the app's own list, and the keyboard still chooses from it", async ({ page }) => {
+  await fakes(page);
+  await openSearch(page);
+  const part = page.getByRole("combobox", { name: "Body part" });
+  await part.focus();
+  await page.keyboard.press("Space");
+  const knee = page.getByRole("option", { name: "Knee" });
+  await expect(knee).toBeVisible();
+  await expect(page.getByRole("option", { name: "Any" }).filter({ visible: true })).toHaveCSS("font-weight", "600"); // chosen
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(knee).toBeHidden();
+  await expect(part).toHaveValue("knee");
 });

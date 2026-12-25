@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { DOC_TYPE_LABELS, documentFileUrl, fixDocumentFields, FixRefused, shortDate, type DocType, type SavedDocument } from "./api";
 import DeleteButton from "../DeleteButton";
+import Fold from "../Fold";
 import { messageFor } from "../server-message";
 
 // One saved document: what was read from it, a link that opens the PDF, and the 8 fields to fix.
@@ -46,34 +47,44 @@ export default function DocumentCard({
 
   return (
     <li className="doc-card">
-      <div className="doc-head">
-        <div>
-          <h3>{document.title}</h3>
-          <p className="doc-meta">
-            {[
-              document.doc_type ? DOC_TYPE_LABELS[document.doc_type] : null,
-              document.doc_date ? shortDate(document.doc_date) : "No date",
-              `${document.page_count} ${document.page_count === 1 ? "page" : "pages"}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        <div className="doc-actions">
-          <a className="button-link" href={documentFileUrl(document.id)} target="_blank" rel="noopener noreferrer">
-            Open PDF
-          </a>
-          {!editing && (
-            <button type="button" className="secondary" onClick={startEditing}>
-              Edit details
-            </button>
-          )}
-          {/* Also while editing: hiding it would lose the message of a delete that fails. */}
-          <DeleteButton url={`/api/documents/${document.id}`} what="PDF" onDeleted={onDeleted} />
-        </div>
-      </div>
+      <DeleteButton url={`/api/documents/${document.id}`} what="PDF" onDeleted={onDeleted}>
+        {(remove, question) => (
+          <>
+            <div className="doc-head">
+              <div>
+                <h3>{document.title}</h3>
+                <p className="doc-meta">
+                  {[
+                    document.doc_type ? DOC_TYPE_LABELS[document.doc_type] : null,
+                    document.doc_date ? shortDate(document.doc_date) : "No date",
+                    `${document.page_count} ${document.page_count === 1 ? "page" : "pages"}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              <div className="doc-actions">
+                <a className="button-link" href={documentFileUrl(document.id)} target="_blank" rel="noopener noreferrer">
+                  Open PDF
+                </a>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={saving}
+                  aria-expanded={editing}
+                  onClick={() => (editing ? setEditing(false) : startEditing())}
+                >
+                  Edit details
+                </button>
+                {remove}
+              </div>
+            </div>
+            {question}
+          </>
+        )}
+      </DeleteButton>
 
-      {!editing && (
+      <Fold open={!editing}>
         <dl className="doc-fields">
           {FIELDS.map(([key, label]) => (
             <div key={key}>
@@ -82,9 +93,8 @@ export default function DocumentCard({
             </div>
           ))}
         </dl>
-      )}
-
-      {editing && (
+      </Fold>
+      <Fold open={editing}>
         <form className="doc-form" onSubmit={handleSave}>
           <label>
             Date
@@ -129,7 +139,7 @@ export default function DocumentCard({
             </p>
           )}
         </form>
-      )}
+      </Fold>
     </li>
   );
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { DeleteQuestion } from "../DeleteButton";
+import Fold from "../Fold";
 import { documentFileUrl, shortDate, type SavedDocument } from "../documents/api";
 import type { JournalNote } from "./api";
 import CheckFields from "./CheckFields";
@@ -54,10 +55,10 @@ function NoteRow({ note, onDeleted, onEdited }: { note: JournalNote; onDeleted: 
           Delete
         </button>
       </div>
-      {open === "edit" && (
-        <CheckFields noteId={note.id} onSkip={() => setOpen(null)} onSaved={onEdited} onFixed={() => setOpen(null)} />
-      )}
-      {open === "delete" && (
+      <Fold open={open === "edit"}>
+        <CheckFields noteId={note.id} initial={note} onSkip={() => setOpen(null)} onSaved={onEdited} onFixed={() => setOpen(null)} />
+      </Fold>
+      <Fold open={open === "delete"} reveal>
         <DeleteQuestion
           url={`/api/notes/${note.id}`}
           what="note"
@@ -68,7 +69,7 @@ function NoteRow({ note, onDeleted, onEdited }: { note: JournalNote; onDeleted: 
             deleteButton.current?.focus();
           }}
         />
-      )}
+      </Fold>
     </li>
   );
 }

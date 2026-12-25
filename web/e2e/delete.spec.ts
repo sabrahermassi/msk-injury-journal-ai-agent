@@ -87,7 +87,7 @@ test("a note deleted on New entry is gone from the Search results too", async ({
   await expect(latest).toHaveText(["Made-up note 1."]);
 });
 
-test("the remembered facts load when opened, again after a new one is confirmed, and can be deleted", async ({ page }) => {
+test("the remembered facts load with the Ask page, again after a new one is confirmed, and can be deleted", async ({ page }) => {
   await answerEverything(page);
   let facts: { id: number; text: string }[] = [];
   let loads = 0;
@@ -108,8 +108,10 @@ test("the remembered facts load when opened, again after a new one is confirmed,
     facts = [{ id: 4, text: "I am left-handed." }];
     return route.fulfill({ json: { message: "Remembered.", outcome: "ran" } });
   });
-  await openAsk(page);
-  expect(loads).toBe(0);
+  await page.goto("/");
+  expect(loads).toBe(0); // not before the Ask page is shown
+  await page.getByRole("button", { name: "Ask your journal" }).click();
+  await expect.poll(() => loads).toBeGreaterThan(0); // ready before the list is opened
   await page.getByText("What the agent remembers").click();
   await expect(page.getByText("Nothing yet.")).toBeVisible();
 
