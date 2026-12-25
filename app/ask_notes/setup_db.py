@@ -20,6 +20,7 @@ def setup_db() -> None:
         with conn.transaction():
             setup_writer(conn)  # first: it refuses a writer that is also the reader, before the reader is touched
             setup_reader(conn)
+            check_admin_only_functions(conn)
 
 
 # The tables the service reads and writes. A new table is added here, then setup_db is run again.
@@ -74,6 +75,7 @@ def setup_writer(conn: psycopg.Connection) -> str | None:
     tables = sql.SQL(", ").join(sql.Identifier(table) for table in WRITER_TABLES)
     conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(tables, name))
     conn.execute(sql.SQL("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO {}").format(name))
+    conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(sql.SQL(UPLOAD_LOCK), name))
     check_writer_limited(conn, user)
     return user
 
@@ -148,6 +150,8 @@ def setup_reader(conn: psycopg.Connection) -> str | None:
         action, name, sql.Literal(str(password))))
     conn.execute(sql.SQL("ALTER ROLE {} SET default_transaction_read_only = on").format(name))
     conn.execute(sql.SQL("ALTER ROLE {} SET statement_timeout = '5s'").format(name))
+    # Every user's query runs as this role, and Postgres shows a role the text of its own running queries (pg_stat_activity).
+    conn.execute(sql.SQL("ALTER ROLE {} SET track_activities = off").format(name))
     conn.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {}").format(name))
     conn.execute(sql.SQL("GRANT SELECT ON journal TO {}").format(name))
     check_reader_isolated(conn, str(user))
@@ -170,6 +174,31 @@ def check_reader_isolated(conn: psycopg.Connection, user: str) -> None:
         raise ValueError(
             f"{user} can still reach {names}. It must only read the journal view: remove its other grants, "
             "its role memberships and any grant to PUBLIC, then run setup_db again."
+        )
+
+
+# askDatabase runs SQL the model wrote, for every user as the same database user. With set_config that SQL could name another
+# user in app.user_id and read their notes; with the others it could stop their queries, or fill the lock table all share.
+ADMIN_ONLY_FUNCTIONS = r"^(set_config|pg_terminate_backend|pg_cancel_backend|pg_(try_)?advisory_(xact_)?lock(_shared)?)$"
+UPLOAD_LOCK = "pg_catalog.pg_advisory_xact_lock(bigint)"  # a PDF upload holds it, so the writer may run it too
+
+
+def check_admin_only_functions(conn: psycopg.Connection) -> None:
+    """The migrations take these functions from everyone but the admin. Checked on every run: a later GRANT can give one back."""
+    reader = user_of("READER_DATABASE_URL")
+    allowed = conn.execute(
+        "SELECT r.rolname, p.oid::regprocedure::text FROM pg_roles r CROSS JOIN pg_proc p"
+        " WHERE p.pronamespace = 'pg_catalog'::regnamespace AND p.proname ~ %(functions)s"
+        " AND NOT r.rolsuper AND r.rolname <> current_user AND has_function_privilege(r.oid, p.oid, 'EXECUTE')"
+        " AND (p.oid <> %(upload_lock)s::regprocedure OR r.rolname = %(reader)s) ORDER BY 2, 1",
+        {"functions": ADMIN_ONLY_FUNCTIONS, "upload_lock": UPLOAD_LOCK, "reader": reader[0] if reader else ""},
+    ).fetchall()
+    if allowed:
+        found = ", ".join(f"{role} can run {function}" for role, function in allowed)
+        fixes = " ".join(f"REVOKE EXECUTE ON FUNCTION {name} FROM PUBLIC;" for name in sorted({row[1] for row in allowed}))
+        raise ValueError(
+            f"{found}, so askDatabase could reach another user's notes or queries, or block the database. As the admin, "
+            f"run {fixes} Remove any other grant of it, then run setup_db again."
         )
 
 

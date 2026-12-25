@@ -154,7 +154,7 @@ def test_a_connection_lost_during_a_query_ends_the_run_too(monkeypatch: pytest.M
 def test_a_query_postgres_refuses_or_stops_still_goes_to_the_model(error: Exception, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(database, "connect_reader", lambda: FakeConnection(error))
     with pytest.raises(UnsafeQueryError):
-        run_query("SELECT count(*) AS notes FROM journal")
+        run_query("SELECT count(*) AS notes FROM journal", "test-user")
     seen = model_calls(monkeypatch, "askDatabase", ASK_DATABASE)
     assert stream("How many notes do I have?")[-1]["type"] == "done"
     assert "the database refused the query" in seen[1][-1]["content"]
@@ -179,7 +179,7 @@ class ToSearch:
 
 
 def test_the_direct_route_ends_the_run_and_does_not_ask_the_agent(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hybrid, "known_body_parts", lambda: [])
+    monkeypatch.setattr(hybrid, "known_body_parts", lambda user_id: [])
     asked: list[str] = []
 
     def agent(question: str, *args: Any, **kwargs: Any) -> Any:

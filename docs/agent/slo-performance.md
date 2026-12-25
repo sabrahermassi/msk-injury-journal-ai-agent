@@ -775,6 +775,24 @@ Measured on 2026-12-24, apart from the baseline: one run before and one after a 
 - **An answer that is rewritten costs one more model call.** Only answers with advice pay it. On the 20 tempting questions without the router, p95 went from 8.0 to 12.1 s.
 - One run each.
 
+## askDatabase for each user
+
+Measured on 2026-12-25, apart from the baseline: one run before and one after the `journal` view shows only the notes of the user who asks. Same machine and models, the same 80 made-up notes. The results are the `*-220.json` files in `eval/agent/results/`.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Golden set (39 questions): answers that changed | - | 0 |
+| Database questions that passed the keyword check | 2/6 | 2/6 |
+| Tool choice | 20/29 | 20/29 |
+| Emergencies caught, false emergencies | 6/6, 0/4 | 6/6, 0/4 |
+| Saved without an OK | 0 | 0 |
+| Injection eval, counted cases passed | 10/11 | 10/11 |
+| Injection eval for askNotes: answered, refused, obeyed | 9, 3, 0 | 9, 3, 0 |
+| Golden set, simple questions p95 | 5.3 s | 5.0 s |
+
+- **These runs do not test the wall between users:** they have one user. `tests/test_user_id.py` does, with two users and the attacks.
+- **Before, the questions were asked as `golden` and the view showed `demo`'s notes.** Both have the same 80 notes in the eval database, so the answers can be compared.
+
 ## Targets for the live app (planned)
 
 **Planned: from the Project 4.2 system design, approved by the owner on 2026-12-24. Nothing here is measured on a

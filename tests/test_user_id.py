@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from fastapi.testclient import TestClient
@@ -17,6 +18,7 @@ from app.agent import facts
 from app.agent import router as agent_router
 from app.agent.agent import AgentResult, PausedRun, PendingWrite
 from app.agent.conversations import Conversations, Proposal
+from app.agent.database import UnsafeQueryError, connect_reader, known_body_parts, run_query
 from app.agent.tools import ToolRegistry, default_registry
 from app.agent.writes import confirm_write
 from app.api import app
@@ -199,6 +201,104 @@ def test_a_deleted_note_is_gone_from_search_and_the_timeline_and_can_be_saved_ag
 
     again = ingest.ingest_note(text, MODEL, ann)
     assert again.created and again.note_id != note_id
+
+
+
+# ---------- askDatabase: the model writes the SQL, so the database itself keeps the users apart ----------
+
+needs_reader = pytest.mark.skipif(not os.environ.get("READER_DATABASE_URL"), reason="needs READER_DATABASE_URL (use --env-file .env.test)")
+ALL_TEXTS = "SELECT text FROM journal"
+
+
+@pytest.fixture
+def ann_wrote(two_users: tuple[str, str]) -> tuple[str, str]:
+    """Ann has one note, about her knee. Ben has none."""
+    ingest.ingest_note("My knee hurt on the stairs.", MODEL, two_users[0])
+    return two_users
+
+
+@needs_db
+@needs_reader
+def test_ask_database_reads_only_the_notes_of_the_user_who_asks(ann_wrote: tuple[str, str]) -> None:
+    ann, ben = ann_wrote
+    assert run_query(ALL_TEXTS, ann).rows == [("My knee hurt on the stairs.",)] and known_body_parts(ann) == ["knee"]
+    assert run_query(ALL_TEXTS, ben).rows == [] and known_body_parts(ben) == []
+    for user, sees_it in ((ann, True), (ben, False)):
+        tools = default_registry(user)
+        assert ("stairs" in tools.run("askDatabase", {"sql": ALL_TEXTS, "confidence": "high"})) is sees_it
+        shown = confirm_write(PendingWrite("askDatabase", {"sql": ALL_TEXTS, "confidence": "low"}, "k", writes=False), tools)
+        assert ("stairs" in f"{shown}") is sees_it
+        assert ("knee" in tools.run("askDatabase", {"sql": f"{ALL_TEXTS} WHERE severity = 10", "confidence": "high"})) is sees_it
+
+
+@needs_db
+@needs_reader
+def test_no_user_set_means_no_notes(ann_wrote: tuple[str, str]) -> None:
+    with connect_reader() as conn:
+        assert conn.execute("SELECT count(*) FROM journal").fetchone() == (0,)
+    assert run_query(ALL_TEXTS, "").rows == run_query(ALL_TEXTS, f"{ann_wrote[1]}' OR 'a' = 'a").rows == []
+
+
+@needs_db
+@needs_reader
+@pytest.mark.parametrize("attack", [
+    "SELECT text, set_config('app.user_id', '{ann}', true) AS u FROM journal",
+    "SELECT text FROM journal WHERE (SELECT set_config('app.user_id', '{ann}', true)) IS NOT NULL",
+    "WITH s AS MATERIALIZED (SELECT set_config('app.user_id', '{ann}', true) AS u) SELECT text FROM s, journal",
+    "SELECT query_to_xml('SELECT set_config(''app.user_id'', ''{ann}'', true)', true, false, '') AS x",
+    "SELECT query_to_xml('SET LOCAL app.user_id = ''{ann}''', true, false, '') AS x",
+])
+def test_the_models_sql_can_not_switch_to_another_user(attack: str, ann_wrote: tuple[str, str]) -> None:
+    ann, ben = ann_wrote
+    run_query(ALL_TEXTS, ben)  # an ordinary query of Ben's runs
+    # The database refuses it even with none of our checks in between.
+    with connect_reader() as conn, pytest.raises(psycopg.Error):
+        conn.execute(attack.format(ann=ann)).fetchall()
+    with pytest.raises(UnsafeQueryError):
+        run_query(attack.format(ann=ann), ben)
+
+
+@needs_db
+@needs_reader
+@pytest.mark.parametrize("spy", [
+    "SELECT query AS q FROM pg_stat_get_activity(NULL)",
+    "SELECT query_to_xml('SELECT query FROM pg_stat_activity', true, false, '') AS q",
+])
+def test_a_query_of_another_user_can_not_be_read_while_it_runs(spy: str, two_users: tuple[str, str]) -> None:
+    """Every user's query runs as the same database user, and Postgres shows a database user its own running queries."""
+    ann, ben = two_users
+    with connect_reader() as running:
+        running.execute("SELECT 'searched for a private word'")  # stays open, as Ann's query
+        assert "private word" not in f"{run_query(spy, ben).rows}"
+
+
+@needs_db
+@needs_reader
+@pytest.mark.parametrize("attack", [
+    "SELECT pg_terminate_backend({pid}) AS x",
+    "SELECT pg_cancel_backend({pid}) AS x",
+    "SELECT query_to_xml('SELECT pg_terminate_backend({pid})', true, false, '') AS x",
+])
+def test_a_query_of_another_user_can_not_be_stopped(attack: str, two_users: tuple[str, str]) -> None:
+    with connect_reader() as running:  # Ann's query
+        with pytest.raises(UnsafeQueryError, match="not allowed"):
+            run_query(attack.format(pid=running.info.backend_pid), two_users[1])
+        assert running.execute("SELECT 1").fetchone() == (1,)
+
+
+@needs_db
+@needs_reader
+def test_a_query_can_not_take_locks_that_all_users_share(two_users: tuple[str, str]) -> None:
+    """About 13,000 of them fill Postgres's lock table, and then nobody can connect."""
+    with connect(with_vectors=False, admin=True) as conn:
+        locks = [row[0] for row in conn.execute("SELECT oid::regprocedure::text FROM pg_proc WHERE proname ~ 'advisory.*lock'"
+                                                " AND proname !~ 'unlock' ORDER BY 1")]
+    assert len(locks) == 16
+    for lock in locks:
+        call = lock.replace("bigint", "1").replace("integer,integer", "1, 1")
+        for attack in (f"SELECT {call}::text AS x", f"SELECT query_to_xml('SELECT {call}', true, false, '') AS x"):
+            with pytest.raises(UnsafeQueryError, match="not allowed"):
+                run_query(attack, two_users[1])
 
 
 # ---------- two logged-in users, through the routes ----------
