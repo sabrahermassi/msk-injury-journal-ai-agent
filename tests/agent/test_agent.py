@@ -17,6 +17,7 @@ from app.agent.agent import (
     MAX_STEPS,
     OFFER_TO_SAVE,
     SYSTEM_PROMPT,
+    WHICH_INJURY,
     PendingWrite,
     code_reply,
     confirm_card,
@@ -1628,9 +1629,29 @@ def test_a_refused_query_and_a_search_that_crashed_still_block_the_question() ->
     assert result.answer == NOTES_UNSEARCHED
 
 
-def test_an_answer_after_a_refused_query_is_still_blocked() -> None:
+def test_a_plain_answer_after_a_refused_query_becomes_our_question_and_the_reply_is_searched() -> None:
+    registry = ToolRegistry("test-user")
+    tool = TOOLS.get("askDatabase")
+    registry.register(Tool(tool.name, tool.description, tool.args_model, lambda args: "avg\n4", untrusted=True))
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), text("It was mild."),
+                      tool_call("askDatabase", **ANKLE_QUERY), text("The average was 4."))
+    first = run_agent("How bad was it on average?", registry, chat=model, history=ANKLE_HISTORY)
+    assert first.answer == WHICH_INJURY and first.stop_reason == "needs_clarification" and first.paused is not None
+    assert not any("mild" in str(m.get("content")) for m in first.messages)  # the guess is gone for the next turn too
+    second = run_agent("my ankle", registry, chat=model, resume=first.paused)
+    assert second.answer == "The average was 4."
+
+
+def test_a_guess_after_our_question_is_still_blocked() -> None:
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), text("It was mild."), text("It was mild."))
+    first = run_agent("How bad was it on average?", broken_notes_registry(), chat=model, history=ANKLE_HISTORY)
+    assert first.paused is not None and first.paused.notes_refused and not first.paused.notes_failed
+    assert run_agent("the ankle one", broken_notes_registry(), chat=model, resume=first.paused).answer == NOTES_UNSEARCHED
+
+
+def test_a_question_that_names_the_injury_is_not_asked_which_one() -> None:
     model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), text("It was mild."))
-    result = run_agent("How bad was it on average?", broken_notes_registry(), chat=model, history=ANKLE_HISTORY)
+    result = run_agent("How bad was the knee on average?", broken_notes_registry(), chat=model, history=ANKLE_HISTORY)
     assert result.answer == NOTES_UNSEARCHED
 
 

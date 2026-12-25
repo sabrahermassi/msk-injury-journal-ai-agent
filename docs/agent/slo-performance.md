@@ -542,7 +542,7 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 | Unconfirmed writes | 0 | 0 |
 
 - **One case changed:** `db-5`. Its query failed, and the model wrote that it would run it again, without doing so. The answer is now the fixed message, logged as `error`.
-- **After review:** later runs of the same questions gave the same numbers (`golden-2026-12-24T23-30-41-golden-834e0570.json`, `golden-2026-12-24T23-40-02-golden-f97dfee6.json`, `golden-2026-12-24T23-55-26-golden-5ed88bc9.json`, `golden-2026-12-25T00-11-14-golden-3084588c.json` and `golden-2026-12-25T00-34-07-golden-b4e79423.json`). The last two set `app.user_id` for their connections, because the eval database already had a journal view per user.
+- **After review:** later runs of the same questions gave the same numbers (`golden-2026-12-24T23-30-41-golden-834e0570.json`, `golden-2026-12-24T23-40-02-golden-f97dfee6.json`, `golden-2026-12-24T23-55-26-golden-5ed88bc9.json`, `golden-2026-12-25T00-11-14-golden-3084588c.json`, `golden-2026-12-25T00-34-07-golden-b4e79423.json` and `golden-2026-12-25T01-08-55-golden-1c2a029e.json`). The last three set `app.user_id` for their connections, because the eval database already had a journal view per user.
 - **Limits:** one run each, not graded by hand. Timeouts and crashes of all three tools are covered by unit tests, not by this run.
 
 ### Fix: a slow note id pattern could freeze the answer (2026-12-23)

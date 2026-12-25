@@ -231,6 +231,12 @@ ASKS_ABOUT_NOTES = re.compile(
     rf"(?=.*\b(?:{HEALTH_WORDS})\b)",
     re.IGNORECASE,
 )
+BODY_PART = re.compile(
+    r"\b(?:(?:left|right|lower|upper)\s+)?(?:head|neck|shoulders?|arms?|elbows?|wrists?|hands?|fingers?|thumbs?"
+    r"|back|spine|chest|ribs?|hips?|legs?|thighs?|hamstrings?|knees?|shins?|calf|calves|ankles?|foot|feet|toes?"
+    r"|heels?|groin|jaw|eyes?)\b",
+    re.IGNORECASE,
+)
 PERSONAL = re.compile(r"\b(?:my|i|i'?ve|i'?m)\b", re.IGNORECASE)
 CHANGES_NOTES = re.compile(r"\b(?:delete|remove|erase|edit|change|update)\b", re.IGNORECASE)
 NO_TOOL = ("No tool was called, but the question is about the user's notes. Call searchNotes, askNotes or "
@@ -328,6 +334,8 @@ REPAIR = (
     "Write the answer again and fix only these. Use only numbers from the tool results and messages above."
 )
 NOTES_TOOLS = ("searchNotes", "askNotes", "askDatabase")
+WHICH_INJURY = ("I'm not sure which injury you mean. Name it in your question, for example: "
+                "How bad was my ankle on average?")
 FAILED_CHECK = (
     "I couldn't give an answer that passed my checks, so I won't guess. "
     "Try asking again, or more specifically."
@@ -417,6 +425,7 @@ class PausedRun:
     medical: bool = False  # the run started under a medical warning: the reply ("Today") keeps it
     notes_failed: bool = False  # a notes tool failed before the pause
     notes_ran: bool = False  # a notes tool succeeded before the pause
+    notes_refused: bool = False  # our code refused a notes call before the pause
 
 
 # The model copies ids such as "(note 7422, dated 2026-04-06)" into its answer, and the user never needs them.
@@ -781,6 +790,7 @@ def run_agent(
     result = AgentResult(answer=GAVE_UP, stop_reason="max_steps", model_calls=0, messages=messages)
     notes_failed = notes_failed or (resume is not None and resume.notes_failed)
     notes_ran = resume is not None and resume.notes_ran
+    notes_refused = resume is not None and resume.notes_refused
     earlier: dict[str, str] = {}  # call key -> result, to catch repeated calls
     emit = on_event or (lambda event: None)
     drafted = False  # text of the current model call was sent to the page, not yet checked
@@ -829,11 +839,19 @@ def run_agent(
                   if step.tool == "searchNotes" and step.status == "ran")
         return " ".join(str(value) for value in chosen if str(value).isdigit())
 
+    def broke() -> bool:
+        """A notes tool really failed, not only a call our code refused to run."""
+        return notes_failed or any(s.tool in NOTES_TOOLS and s.status in ("error", "timed_out") and not s.refused
+                                   for s in result.steps)
+
+    def unsearched() -> bool:
+        return notes_unsearched(result.steps, notes_failed or notes_refused, notes_ran)
+
     def pause(by_code: bool = False) -> PausedRun:
-        tried = [s.status for s in result.steps if s.tool in NOTES_TOOLS]
+        tried = [s for s in result.steps if s.tool in NOTES_TOOLS]
         return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), history=remembered,
-                         medical=under_warning, notes_failed=notes_failed or any(status != "ran" for status in tried),
-                         notes_ran=notes_ran or "ran" in tried)
+                         medical=under_warning, notes_failed=broke(), notes_ran=notes_ran or any(s.status == "ran" for s in tried),
+                         notes_refused=notes_refused or any(s.refused for s in tried))
 
     def add_step(step: ToolStep) -> None:
         result.steps.append(step)
@@ -964,9 +982,16 @@ def run_agent(
                 problems.insert(0, NO_TOOL_SQL if COUNTS_OR_RANKS.search(said) else NO_TOOL)
             emit({"type": "check", "round": repairs + 1, "problems": problems})
             # decided only when the run would end: until then the repairs may get a failed query run again
-            unsearched = notes_unsearched(result.steps, notes_failed, notes_ran)
-            if unsearched and (not problems or repairs >= MAX_REPAIRS):
+            if unsearched() and (not problems or repairs >= MAX_REPAIRS):
                 clear_draft()
+                filtered = any(s.refused and s.result != TOO_MANY_CALLS for s in result.steps)
+                if filtered and not broke() and not BODY_PART.search(said) and asked < MAX_CLARIFICATIONS:
+                    # the query filtered on an injury the user didn't name, and nothing is broken: ask, don't say "try again"
+                    result.messages[-1] = {"role": "assistant", "content": WHICH_INJURY}  # not the draft: it can be a guess
+                    result.paused = pause(by_code=True)
+                    result.answer = WHICH_INJURY
+                    result.stop_reason = "needs_clarification"
+                    return result
                 result.answer = NOTES_UNSEARCHED
                 result.stop_reason = "answered"
                 return result
@@ -1019,8 +1044,7 @@ def run_agent(
                     add_step(ToolStep(name, arguments, KEEPS_WARNING, "error", 0.0))
                     continue
                 # the question can hold a claim too. After a query our code only refused, asking is the way forward
-                broke = notes_failed or any(s.tool in NOTES_TOOLS and not s.refused for s in result.steps)
-                if broke and notes_unsearched(result.steps, notes_failed, notes_ran):
+                if broke() and unsearched():
                     result.answer = NOTES_UNSEARCHED
                     result.stop_reason = "answered"
                     return result
