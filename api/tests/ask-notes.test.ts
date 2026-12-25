@@ -1,8 +1,8 @@
-import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { readEvents, type AskNotesClient } from "../src/ask-notes/python-client.js";
 import type { NoteFieldsRequest, NoteRequest } from "../src/ask-notes/schemas.js";
+import { fromPage } from "./from-page.js";
 
 const NOTE = { id: 5, text: "Saw Dr. Lambert.", body_part: "ankle", severity: 4, note_date: "2026-04-06" };
 
@@ -40,23 +40,23 @@ function app(python: AskNotesClient) {
 describe("Notes API", () => {
   it("returns one note, 404 for an unknown one, 400 for a bad id", async () => {
     const python = fakePython();
-    expect((await request(app(python)).get("/api/notes/5")).body).toEqual(NOTE);
-    expect((await request(app(python)).get("/api/notes/6")).status).toBe(404);
-    expect((await request(app(python)).get("/api/notes/abc")).status).toBe(400);
+    expect((await fromPage(app(python)).get("/api/notes/5")).body).toEqual(NOTE);
+    expect((await fromPage(app(python)).get("/api/notes/6")).status).toBe(404);
+    expect((await fromPage(app(python)).get("/api/notes/abc")).status).toBe(400);
   });
 
   it("deletes a note with 204, 404 for an unknown one, 400 for a bad id", async () => {
     const python = fakePython();
-    expect((await request(app(python)).delete("/api/notes/5")).status).toBe(204);
-    const unknown = await request(app(python)).delete("/api/notes/6");
+    expect((await fromPage(app(python)).delete("/api/notes/5")).status).toBe(204);
+    const unknown = await fromPage(app(python)).delete("/api/notes/6");
     expect(unknown.status).toBe(404);
     expect(unknown.body).toEqual({ error: "Note not found." });
-    expect((await request(app(python)).delete("/api/notes/abc")).status).toBe(400);
+    expect((await fromPage(app(python)).delete("/api/notes/abc")).status).toBe(400);
   });
 
   it("saves a note exactly as typed", async () => {
     const python = fakePython();
-    const response = await request(app(python)).post("/api/notes").send({ text: " Knee sore after the run. " });
+    const response = await fromPage(app(python)).post("/api/notes").send({ text: " Knee sore after the run. " });
     expect(response.body).toEqual({ note_id: 5, chunks: 1, created: true });
     expect(python.saved).toEqual([{ text: " Knee sore after the run. " }]);
   });
@@ -65,22 +65,22 @@ describe("Notes API", () => {
     "rejects the note %j with 400 and never calls Python",
     async (body) => {
       const python = fakePython();
-      expect((await request(app(python)).post("/api/notes").send(body)).status).toBe(400);
+      expect((await fromPage(app(python)).post("/api/notes").send(body)).status).toBe(400);
       expect(python.saved).toEqual([]);
     },
   );
 
   it("corrects a note's fields, and null clears one", async () => {
     const python = fakePython();
-    const response = await request(app(python)).put("/api/notes/5/fields").send(FIXED);
+    const response = await fromPage(app(python)).put("/api/notes/5/fields").send(FIXED);
     expect(response.body).toEqual({ ...NOTE, ...FIXED });
     const cleared = { body_part: null, severity: null, note_date: null };
-    await request(app(python)).put("/api/notes/5/fields").send(cleared);
+    await fromPage(app(python)).put("/api/notes/5/fields").send(cleared);
     expect(python.fixed).toEqual([[5, FIXED], [5, cleared]]);
   });
 
   it("returns 404 for a note that isn't yours", async () => {
-    expect((await request(app(fakePython())).put("/api/notes/6/fields").send(FIXED)).status).toBe(404);
+    expect((await fromPage(app(fakePython())).put("/api/notes/6/fields").send(FIXED)).status).toBe(404);
   });
 
   it.each([
@@ -94,7 +94,7 @@ describe("Notes API", () => {
     ["5", { ...FIXED, injury: "sprain" }],
   ])("rejects note %s with %j with 400 and never calls Python", async (id, body) => {
     const python = fakePython();
-    expect((await request(app(python)).put(`/api/notes/${id}/fields`).send(body)).status).toBe(400);
+    expect((await fromPage(app(python)).put(`/api/notes/${id}/fields`).send(body)).status).toBe(400);
     expect(python.fixed).toEqual([]);
   });
 

@@ -17,12 +17,16 @@ from pydantic import BaseModel
 from app.agent.router import AgentRequest, ConfirmRequest
 from app.ask_notes.documents_router import DocumentFieldsRequest
 from app.ask_notes.router import NoteFieldsRequest, NoteRequest
+from app.core.auth_router import InviteRequest, LogInRequest, ResetRequest
 from app.journal.router import HighlightsRequest, JournalRequest
 
 CONTRACT_PATH = Path(__file__).resolve().parents[2] / "api" / "tests" / "python-requests.json"
 
 # Zod schema name in api/src -> the Python model of the endpoint it is forwarded to.
 FORWARDED: dict[str, type[BaseModel]] = {
+    "LogInRequest": LogInRequest,  # POST /api/auth/login -> /auth/login
+    "InviteRequest": InviteRequest,  # POST /api/auth/invite -> /auth/invite
+    "ResetRequest": ResetRequest,  # POST /api/auth/reset -> /auth/reset
     "JournalRequest": JournalRequest,  # POST /api/journal -> /journal
     "HighlightsRequest": HighlightsRequest,  # POST /api/journal/summary/highlights -> /journal/summary/highlights
     "NoteRequest": NoteRequest,  # POST /api/notes -> /notes

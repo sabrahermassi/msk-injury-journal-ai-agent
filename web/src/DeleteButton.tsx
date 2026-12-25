@@ -1,8 +1,9 @@
+import { callApi } from "./call-api";
 import { useEffect, useRef, useState } from "react";
 import { failure, messageFor } from "./server-message";
 
 async function deleteAt(url: string): Promise<void> {
-  const response = await fetch(url, { method: "DELETE" });
+  const response = await callApi(url, { method: "DELETE" });
   // 404: already gone, for example when the answer to the first try was lost.
   if (!response.ok && response.status !== 404) throw await failure(response, "Deleting failed");
 }

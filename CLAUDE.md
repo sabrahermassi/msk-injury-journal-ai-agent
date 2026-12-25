@@ -31,7 +31,7 @@ RAG over long notes (P2), retrieval evals (P3), an agent with tools (P4), re-arc
   - `app/agent/golden_run.py` uses `app/redesign/` for its synthetic notes and its comparison. It is eval code too.
   - `app/core/contract.py` imports the routers of three projects, to write the file that the TS API's contract test reads.
 - `api/src/`: TypeScript API (Express + Zod, port 3000), one folder per project. React only calls `/api/...`.
-- `web/src/`: React + Vite (port 5173), one folder per project. Both also have `documents/`, for the medical PDFs.
+- `web/src/`: React + Vite (port 5173), one folder per project. Both also have `documents/`, for the medical PDFs, and `auth/`, for log in and the invite and reset links. The page calls the API only through `web/src/call-api.ts`.
 - `tests/`, `eval/`, `data/`, `docs/`: same per-project folder names. Python folders `snake_case`, TS and docs `kebab-case`.
 - What each page is called and does, in the user's words: `docs/feature-map.md`.
 

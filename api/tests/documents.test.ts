@@ -1,9 +1,9 @@
-import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { FieldTooLong, UploadRefused, type DocumentsClient } from "../src/documents/python-client.js";
 import type { Document, DocumentFieldsRequest, RefusalCode } from "../src/documents/schemas.js";
 import { MAX_UPLOAD_BYTES } from "../src/config.js";
+import { fromPage } from "./from-page.js";
 
 const DOCUMENT: Document = {
   id: 3,
@@ -65,7 +65,7 @@ const app = (python: DocumentsClient) => createApp({ documents: python });
 describe("POST /api/documents", () => {
   it("sends one PDF to Python with its name and bytes, and returns Python's answer", async () => {
     const python = fakePython();
-    const response = await request(app(python)).post("/api/documents").attach("file", PDF, "knee.pdf");
+    const response = await fromPage(app(python)).post("/api/documents").attach("file", PDF, "knee.pdf");
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ document: DOCUMENT, created: true, chunks: 4, blank_pages: [] });
     expect(python.uploads).toHaveLength(1);
@@ -75,7 +75,7 @@ describe("POST /api/documents", () => {
 
   it("decides by the content, not by the name or the type the client sends", async () => {
     const python = fakePython();
-    const response = await request(app(python)).post("/api/documents").attach("file", Buffer.from("PK\u0003\u0004 zip"), {
+    const response = await fromPage(app(python)).post("/api/documents").attach("file", Buffer.from("PK\u0003\u0004 zip"), {
       filename: "report.pdf",
       contentType: "application/pdf",
     });
@@ -86,7 +86,7 @@ describe("POST /api/documents", () => {
 
   it("refuses an empty file with its code and does not call Python", async () => {
     const python = fakePython();
-    const response = await request(app(python)).post("/api/documents").attach("file", Buffer.alloc(0), "empty.pdf");
+    const response = await fromPage(app(python)).post("/api/documents").attach("file", Buffer.alloc(0), "empty.pdf");
     expect(response.status).toBe(422);
     expect(response.body.detail.code).toBe("empty");
     expect(python.uploads).toEqual([]);
@@ -95,7 +95,7 @@ describe("POST /api/documents", () => {
   it("refuses a file over 10 MB as too_large and does not call Python", async () => {
     const python = fakePython();
     const big = Buffer.concat([PDF, Buffer.alloc(MAX_UPLOAD_BYTES)]);
-    const response = await request(app(python)).post("/api/documents").attach("file", big, "big.pdf");
+    const response = await fromPage(app(python)).post("/api/documents").attach("file", big, "big.pdf");
     expect(response.status).toBe(413);
     expect(response.body.detail.code).toBe("too_large");
     expect(python.uploads).toEqual([]);
@@ -119,7 +119,7 @@ describe("POST /api/documents", () => {
       });
       const response = await fetch(`http://127.0.0.1:${port}/api/documents`, {
         method: "POST",
-        headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+        headers: { Origin: "http://localhost:5173", "content-type": `multipart/form-data; boundary=${boundary}` },
         body,
         duplex: "half",
       } as RequestInit);
@@ -134,11 +134,11 @@ describe("POST /api/documents", () => {
   it("refuses no file, a second file, another field and a body that is not multipart", async () => {
     const python = fakePython();
     const wrong = { detail: { code: "bad_upload", message: "Upload exactly one PDF file." } };
-    const none = await request(app(python)).post("/api/documents").field("note", "hello");
-    const two = await request(app(python)).post("/api/documents").attach("file", PDF, "a.pdf").attach("file", PDF, "b.pdf");
-    const extra = await request(app(python)).post("/api/documents").field("user_id", "someone").attach("file", PDF, "a.pdf");
-    const otherField = await request(app(python)).post("/api/documents").attach("upload", PDF, "a.pdf");
-    const json = await request(app(python)).post("/api/documents").send({ file: "x" });
+    const none = await fromPage(app(python)).post("/api/documents").field("note", "hello");
+    const two = await fromPage(app(python)).post("/api/documents").attach("file", PDF, "a.pdf").attach("file", PDF, "b.pdf");
+    const extra = await fromPage(app(python)).post("/api/documents").field("user_id", "someone").attach("file", PDF, "a.pdf");
+    const otherField = await fromPage(app(python)).post("/api/documents").attach("upload", PDF, "a.pdf");
+    const json = await fromPage(app(python)).post("/api/documents").send({ file: "x" });
     for (const response of [none, two, extra, otherField, json]) {
       expect(response.status).toBe(400);
       expect(response.body).toEqual(wrong);
@@ -159,7 +159,7 @@ describe("POST /api/documents", () => {
         throw new UploadRefused(code, `Python's words for ${code}.`);
       },
     });
-    const response = await request(app(python)).post("/api/documents").attach("file", PDF, "a.pdf");
+    const response = await fromPage(app(python)).post("/api/documents").attach("file", PDF, "a.pdf");
     expect(response.status).toBe(status);
     expect(response.body).toEqual({ detail: { code, message: `Python's words for ${code}.` } });
   });
@@ -170,7 +170,7 @@ describe("POST /api/documents", () => {
         throw new Error("Python service answered 500 on /documents");
       },
     });
-    const response = await request(app(python)).post("/api/documents").attach("file", PDF, "a.pdf");
+    const response = await fromPage(app(python)).post("/api/documents").attach("file", PDF, "a.pdf");
     expect(response.status).toBe(502);
     expect(response.body).toEqual({ error: "The AI service is not available." });
   });
@@ -183,7 +183,7 @@ describe("a slow upload", () => {
         throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
       },
     });
-    const response = await request(app(python)).post("/api/documents").attach("file", PDF, "a.pdf");
+    const response = await fromPage(app(python)).post("/api/documents").attach("file", PDF, "a.pdf");
     expect(response.status).toBe(504);
     expect(response.body.error).toContain("may still finish");
   });
@@ -191,7 +191,7 @@ describe("a slow upload", () => {
 
 describe("GET /api/documents", () => {
   it("lists the documents", async () => {
-    expect((await request(app(fakePython())).get("/api/documents")).body).toEqual({ documents: [DOCUMENT] });
+    expect((await fromPage(app(fakePython())).get("/api/documents")).body).toEqual({ documents: [DOCUMENT] });
   });
 
   it("answers 502 when Python fails", async () => {
@@ -200,7 +200,7 @@ describe("GET /api/documents", () => {
         throw new Error("down");
       },
     });
-    const response = await request(app(python)).get("/api/documents");
+    const response = await fromPage(app(python)).get("/api/documents");
     expect(response.status).toBe(502);
     expect(response.body).toEqual({ error: "The documents service is not available." });
   });
@@ -209,14 +209,14 @@ describe("GET /api/documents", () => {
 describe("PUT /api/documents/:id/fields", () => {
   it("sends the 8 fields to Python and returns the corrected document", async () => {
     const python = fakePython();
-    const response = await request(app(python)).put("/api/documents/3/fields").send(FIELDS);
+    const response = await fromPage(app(python)).put("/api/documents/3/fields").send(FIELDS);
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ...DOCUMENT, ...FIELDS });
     expect(python.fixed).toEqual([[3, FIELDS]]);
   });
 
   it("answers 404 for a document that is not this user's", async () => {
-    const response = await request(app(fakePython())).put("/api/documents/9/fields").send(FIELDS);
+    const response = await fromPage(app(fakePython())).put("/api/documents/9/fields").send(FIELDS);
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "Document not found." });
   });
@@ -229,7 +229,7 @@ describe("PUT /api/documents/:id/fields", () => {
     ["a NUL character", { ...FIELDS, doctor: "a\u0000b" }],
   ])("rejects %s with 400 and never calls Python", async (_name, body) => {
     const python = fakePython();
-    const response = await request(app(python)).put("/api/documents/3/fields").send(body);
+    const response = await fromPage(app(python)).put("/api/documents/3/fields").send(body);
     expect(response.status).toBe(400);
     expect(python.fixed).toEqual([]);
   });
@@ -240,28 +240,28 @@ describe("PUT /api/documents/:id/fields", () => {
         throw new FieldTooLong("The clinic is longer than 200 characters. Shorten it.");
       },
     });
-    const response = await request(app(python)).put("/api/documents/3/fields").send({ ...FIELDS, clinic: "x".repeat(201) });
+    const response = await fromPage(app(python)).put("/api/documents/3/fields").send({ ...FIELDS, clinic: "x".repeat(201) });
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: "The clinic is longer than 200 characters. Shorten it." });
   });
 
   it("sends a long value to Python when it is unchanged by this edit (Python decides)", async () => {
     const python = fakePython();
-    const response = await request(app(python)).put("/api/documents/3/fields").send({ ...FIELDS, clinic: "x".repeat(250) });
+    const response = await fromPage(app(python)).put("/api/documents/3/fields").send({ ...FIELDS, clinic: "x".repeat(250) });
     expect(response.status).toBe(200);
     expect(python.fixed).toHaveLength(1);
   });
 
   it.each(["abc", "0", "-1", "1.5"])("rejects the id %s with 400", async (id) => {
     const python = fakePython();
-    expect((await request(app(python)).put(`/api/documents/${id}/fields`).send(FIELDS)).status).toBe(400);
+    expect((await fromPage(app(python)).put(`/api/documents/${id}/fields`).send(FIELDS)).status).toBe(400);
     expect(python.fixed).toEqual([]);
   });
 });
 
 describe("GET /api/documents/:id/file", () => {
   it("serves the file only as a PDF, with a name that is not the original", async () => {
-    const response = await request(app(fakePython())).get("/api/documents/3/file").buffer(true);
+    const response = await fromPage(app(fakePython())).get("/api/documents/3/file").buffer(true);
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toBe("application/pdf");
     expect(response.headers["content-disposition"]).toBe('inline; filename="document-3.pdf"');
@@ -271,11 +271,11 @@ describe("GET /api/documents/:id/file", () => {
 
   it("tells a missing document from a missing file, and rejects a bad id", async () => {
     const python = fakePython();
-    expect((await request(app(python)).get("/api/documents/9/file")).body).toEqual({ error: "Document not found." });
-    expect((await request(app(python)).get("/api/documents/4/file")).body).toEqual({
+    expect((await fromPage(app(python)).get("/api/documents/9/file")).body).toEqual({ error: "Document not found." });
+    expect((await fromPage(app(python)).get("/api/documents/4/file")).body).toEqual({
       error: "The file is missing. Upload it again.",
     });
-    expect((await request(app(python)).get("/api/documents/abc/file")).status).toBe(400);
+    expect((await fromPage(app(python)).get("/api/documents/abc/file")).status).toBe(400);
   });
 
   it("answers 502 when Python fails", async () => {
@@ -284,16 +284,16 @@ describe("GET /api/documents/:id/file", () => {
         throw new Error("down");
       },
     });
-    expect((await request(app(python)).get("/api/documents/3/file")).status).toBe(502);
+    expect((await fromPage(app(python)).get("/api/documents/3/file")).status).toBe(502);
   });
 });
 
 describe("DELETE /api/documents/:id", () => {
   it("answers 204 with no body, 404 for an unknown document", async () => {
-    const deleted = await request(app(fakePython())).delete("/api/documents/3");
+    const deleted = await fromPage(app(fakePython())).delete("/api/documents/3");
     expect(deleted.status).toBe(204);
     expect(deleted.text).toBe("");
-    const unknown = await request(app(fakePython())).delete("/api/documents/9");
+    const unknown = await fromPage(app(fakePython())).delete("/api/documents/9");
     expect(unknown.status).toBe(404);
     expect(unknown.body).toEqual({ error: "Document not found." });
   });
@@ -301,7 +301,7 @@ describe("DELETE /api/documents/:id", () => {
   it.each(["abc", "0", "-1", "1.5"])("refuses the id %s and does not call Python", async (id) => {
     const asked: number[] = [];
     const python = fakePython({ remove: async (asking) => asked.push(asking) > 0 });
-    expect((await request(app(python)).delete(`/api/documents/${id}`)).status).toBe(400);
+    expect((await fromPage(app(python)).delete(`/api/documents/${id}`)).status).toBe(400);
     expect(asked).toEqual([]);
   });
 });

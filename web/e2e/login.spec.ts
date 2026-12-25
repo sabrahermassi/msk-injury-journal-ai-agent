@@ -1,0 +1,148 @@
+import { expect, test, type Page } from "@playwright/test";
+import { answerToday, openAsk } from "./first-page.ts";
+
+const EMAIL = "name@example.com";
+const PASSWORD = "correct horse battery";
+const LOGGED_OUT = { status: 401, json: { error: "You are not logged in. Log in and try again.", code: "no_session" } };
+
+// A made-up API that remembers whether this browser is logged in, and what it was sent.
+async function api(page: Page, loggedIn: boolean) {
+  const state = { loggedIn, sent: [] as { path: string; body: unknown }[] };
+  await page.route("**/api/**", (route) => route.abort());
+  await answerToday(page);
+  await page.route("**/api/auth/**", (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/auth/", "");
+    if (path === "me") return route.fulfill(state.loggedIn ? { json: { email: EMAIL } } : LOGGED_OUT);
+    const body = route.request().postDataJSON();
+    state.sent.push({ path, body });
+    if (path === "login" && body.password !== PASSWORD) {
+      return route.fulfill({ status: 401, json: { error: "The email or the password is wrong. Try again, or ask for a reset link.", code: "bad_login" } });
+    }
+    if (body?.code === "used") {
+      return route.fulfill({ status: 400, json: { error: "This link does not work: it was used or it ended. Ask for a new one.", code: "bad_link" } });
+    }
+    state.loggedIn = path === "login" || path === "invite";
+    return route.fulfill({ status: 204 });
+  });
+  return state;
+}
+
+const logInPage = (page: Page) => page.getByRole("heading", { name: "Log in" });
+const progress = (page: Page) => page.getByRole("button", { name: "Your progress" });
+
+test("a wrong password says so, the right one opens the app, and log out closes it", async ({ page }) => {
+  const state = await api(page, false);
+  await page.goto("/");
+  await expect(logInPage(page)).toBeVisible();
+  await expect(progress(page)).toHaveCount(0);
+
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill("wrong");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The email or the password is wrong. Try again, or ask for a reset link.");
+  await expect(page.getByLabel("Email")).toHaveValue(EMAIL);
+
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.keyboard.press("Enter");
+  await expect(progress(page)).toBeVisible();
+  await expect(page.getByText(EMAIL)).toBeVisible();
+
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(logInPage(page)).toBeVisible();
+  await expect(page.getByText(EMAIL)).toHaveCount(0);
+  expect(state.sent.map((call) => call.path)).toEqual(["login", "login", "logout"]);
+});
+
+test("log out that fails says you are still logged in", async ({ page }) => {
+  await api(page, true);
+  await page.route("**/api/auth/logout", (route) => route.fulfill({ status: 502, json: { error: "x" } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.locator(".sidebar").getByRole("alert")).toHaveText("You are still logged in. Try again.");
+  await expect(progress(page)).toBeVisible();
+});
+
+// One call of each kind: a page that loads, a save, a question. With the page to open while the session still works.
+const CALLS: [string, string | null, (page: Page) => Promise<void>][] = [
+  ["Search", null, async (page) => page.getByRole("button", { name: "Search your journal" }).click()],
+  ["saving a note", "New entry", async (page) => {
+    await page.getByLabel("New note").fill("Made-up note.");
+    await page.getByRole("button", { name: "Save note" }).click();
+  }],
+  ["a question", "Ask your journal", async (page) => {
+    await page.getByPlaceholder(/Ask about/).fill("How is my knee?");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+  }],
+];
+for (const [name, first, act] of CALLS) {
+  test(`a session that ended leads to log in, from ${name}, and nothing stays on the page`, async ({ page }) => {
+    await api(page, true);
+    await page.goto("/");
+    await expect(progress(page)).toBeVisible();
+    if (first) await page.getByRole("button", { name: first }).click();
+    await page.waitForLoadState("networkidle"); // so the click below, and no earlier call, is what finds the session ended
+    await page.route(/\/api\/(?!auth)/, (route) => route.fulfill(LOGGED_OUT));
+    await act(page);
+    await expect(logInPage(page)).toBeVisible();
+    await expect(page.getByRole("status")).toHaveText("You were logged out. Log in again.");
+    await expect(page.locator(".app")).toHaveCount(0);
+  });
+}
+
+test("an emergency message stays on the page when the session ended", async ({ page }) => {
+  await api(page, true);
+  await openAsk(page);
+  const message = "Call the emergency number now.";
+  const events = [{ type: "emergency", level: "medical", message }, { type: "error", message: LOGGED_OUT.json.error }];
+  await page.route("**/api/agent/stream", (route) =>
+    route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
+  await page.getByPlaceholder(/Ask about/).fill("I can't feel my leg");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText(message)).toBeVisible();
+  await expect(logInPage(page)).toHaveCount(0);
+});
+
+test("an invite link makes the account, and its code never leaves in an address", async ({ page }) => {
+  const addresses: string[] = [];
+  page.on("request", (request) => addresses.push(request.url(), request.headers()["referer"] ?? ""));
+  const state = await api(page, false);
+  await page.goto("/invite#the-code");
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Choose a password").fill("too short");
+  await page.getByRole("button", { name: "Create account" }).click();
+  expect(state.sent).toEqual([]);
+
+  await page.getByLabel("Choose a password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(progress(page)).toBeVisible();
+  expect(state.sent).toEqual([{ path: "invite", body: { code: "the-code", email: EMAIL, password: PASSWORD } }]);
+  expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/");
+  expect(addresses.join()).not.toContain("the-code");
+});
+
+test("a used reset link is refused, a good one opened in the same tab works, and leads to log in", async ({ page }) => {
+  const state = await api(page, true); // logged in already: the link still shows its own page
+  await page.goto("/reset#used");
+  await page.getByLabel("New password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByRole("alert")).toContainText("Ask for a new one.");
+
+  await page.evaluate(() => { window.location.hash = "good"; });
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByRole("status")).toHaveText("Your password is changed. Log in with the new one.");
+  await expect(logInPage(page)).toBeVisible();
+  expect(state.sent.at(-1)).toEqual({ path: "reset", body: { code: "good", password: PASSWORD } });
+});
+
+test("the app says so when the API is down, and tries again", async ({ page }) => {
+  const state = await api(page, true);
+  let down = true;
+  await page.route("**/api/auth/me", (route) =>
+    down ? route.fulfill({ status: 503, json: { error: "The journal is unavailable." } }) : route.fallback());
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("The journal is unavailable.");
+  down = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(progress(page)).toBeVisible();
+  expect(state.sent).toEqual([]);
+});

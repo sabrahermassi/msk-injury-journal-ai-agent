@@ -279,6 +279,8 @@ Then go back to the code from before the update, or run `setup_db` again.
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1` | The names the services may be opened under, without a port |
 | `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | The web pages that may call them |
 
+The first address in `ALLOWED_ORIGINS` is the one in the invite and reset links. An `http://` address that is not this computer can't log in: the session cookie needs HTTPS there.
+
 A setting replaces its default list, so repeat the defaults you still need. An empty setting means the default. For example, to add your own domain:
 
 ```
@@ -302,7 +304,7 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 | `cd web && npm run test:e2e`                   | The browser test, with fake API answers   |
 | `scripts/check.sh`                             | All the checks above, and what failed     |
 
-**Accounts** (being built, #220: every route needs a log in, and the page to log in comes next, so the web app does not work until then). A link works once. Send it yourself, to its owner only:
+**Accounts** are by invite only, and the app opens on Log in. To start: make an invite, open its link and choose a password. A link works once. Send it yourself, to its owner only:
 
 | Command | What it does |
 | --- | --- |

@@ -1,5 +1,6 @@
 // Project 4.1: the shapes the TS API sends back, and the two calls the journal pages make.
 
+import { callApi } from "../call-api";
 import { failure } from "../server-message";
 
 export type JournalNote = {
@@ -19,14 +20,14 @@ export type JournalFilters = {
 };
 
 export async function fetchBodyParts(): Promise<string[]> {
-  const response = await fetch("/api/journal/body-parts");
+  const response = await callApi("/api/journal/body-parts");
   if (!response.ok) throw await failure(response, "Could not load body parts");
   return response.json();
 }
 
 // No text: the newest notes that pass the filters. Text: the notes that match it, best first.
 export async function fetchNotes(query: string, filters: JournalFilters): Promise<JournalNote[]> {
-  const response = await fetch("/api/journal", {
+  const response = await callApi("/api/journal", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(query ? { query, filters } : { filters }),
@@ -39,7 +40,7 @@ export type SavedNote = { note_id: number; chunks: number; created: boolean }; /
 
 // Save a new note. Python reads its fields (body part, severity, date) with the language model.
 export async function saveNote(text: string): Promise<SavedNote> {
-  const response = await fetch("/api/notes", {
+  const response = await callApi("/api/notes", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
@@ -52,7 +53,7 @@ export async function saveNote(text: string): Promise<SavedNote> {
 export type NoteFields = { body_part: string | null; severity: number | null; note_date: string | null };
 
 export async function fixFields(id: number, fields: NoteFields): Promise<void> {
-  const response = await fetch(`/api/notes/${id}/fields`, {
+  const response = await callApi(`/api/notes/${id}/fields`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(fields),
@@ -64,7 +65,7 @@ export async function fixFields(id: number, fields: NoteFields): Promise<void> {
 export type TimelinePoint = { note_id: number; note_date: string; body_part: string; severity: number };
 
 export async function fetchTimeline(): Promise<TimelinePoint[]> {
-  const response = await fetch("/api/journal/timeline");
+  const response = await callApi("/api/journal/timeline");
   if (!response.ok) throw await failure(response, "Could not load the timeline");
   return response.json();
 }
@@ -114,7 +115,7 @@ export type InjurySummary = {
 };
 
 export async function fetchSummary(): Promise<InjurySummary[]> {
-  const response = await fetch("/api/journal/summary");
+  const response = await callApi("/api/journal/summary");
   if (!response.ok) throw await failure(response, "Loading the summary failed");
   return (await response.json()).injuries;
 }
@@ -131,7 +132,7 @@ export type Highlights = {
 
 // Reads 3 notes of the injury, newest first, after skipping `skip`. One model call: it can take half a minute.
 export async function fetchHighlights(bodyPart: string, skip: number): Promise<Highlights> {
-  const response = await fetch("/api/journal/summary/highlights", {
+  const response = await callApi("/api/journal/summary/highlights", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ body_part: bodyPart, skip }),

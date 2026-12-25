@@ -18,8 +18,9 @@ flowchart LR
 - **TS API** (Express + Zod, `:3000`): the only entry the page uses. It checks every request, and every answer from Python, against a Zod schema.
 - **AI service** (FastAPI, `:8000`): does the work. It checks every request again with Pydantic.
 - **All bodies are JSON**, except the agent stream (Server-Sent Events), the PDF upload (multipart) and the saved PDF file.
-- **Every endpoint needs a session.** The TS API reads the cookie `session` and sends its value to Python as `X-Session-Id`; an `X-Session-Id` header from the browser is never passed on. Python looks the session up and works on that user's data only. Without a session, or with an ended one, Python answers `401` with `detail` `{"code": "no_session", "message": ...}`, and the TS API `401` with `{"error": "You are not logged in. Log in and try again.", "code": "no_session"}`. On the agent stream it comes instead of the stream, not as an event, unless the question is an emergency (see that route). The exceptions are `POST /auth/login`, `/auth/invite` and `/auth/reset`. No page to log in exists yet (#220, part D), so the web app does not work until then.
-- **Other websites may not call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. No Origin is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
+- **Every endpoint needs a session.** The TS API reads the cookie `session` and sends its value to Python as `X-Session-Id`; an `X-Session-Id` header from the browser is never passed on. Python looks the session up and works on that user's data only. Without a session, or with an ended one, Python answers `401` with `detail` `{"code": "no_session", "message": ...}`, and the TS API `401` with `{"error": "You are not logged in. Log in and try again.", "code": "no_session"}`. On the agent stream it comes instead of the stream, not as an event, unless the question is an emergency (see that route). The exceptions are log in, the invite and the reset link, on both hops. On any page, `no_session` leads to log in.
+- **Other websites may not call.** Both services answer `403` to a request whose Host name is not `localhost` or `127.0.0.1`, or that sends an Origin other than `http://localhost:5173` or `http://127.0.0.1:5173`. The TS API also refuses a write (anything but `GET`, `HEAD` and `OPTIONS`) with no Origin at all; a read without one is served. `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` change the lists (README, "Who may call the app").
+- **Every answer of the TS API** has `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, also a refusal, the answer stream and a PDF. It sends no CORS headers.
 - **Same limits on both hops.** Text limits are written twice, in Zod and in Pydantic, and `api/tests/python-contract.test.ts` checks they match. The TS API rejects first, so Python's errors rarely reach the page.
 - **Every call to Python has a time limit**, except the agent stream (see "Known gaps"). When it runs out, the TS API answers `504` with `{"error": ...}`, and the page shows the text. The limits are in `api/src/config.ts`: 30 s for reads, field fixes and deletes, 90 s for the highlights, 120 s for a PDF upload, 130 s for the Journal's text search, 180 s for saving a note and for Confirm.
 
@@ -27,6 +28,7 @@ flowchart LR
 
 | Method and path | What it does | Calls in Python |
 | --- | --- | --- |
+| `POST /api/auth/login`, `/logout`, `/logout-all`, `/invite`, `/reset`, and `GET /api/auth/me` | [Accounts](#accounts-apiauth) | The same path without `/api` |
 | `POST /api/agent/stream` | Ask the agent a question; the steps stream back | `POST /agent/stream` |
 | `POST /api/agent/confirm` | Confirm or cancel a write the agent proposed | `POST /agent/confirm` |
 | `GET /api/facts` | The facts the agent remembers | `GET /facts` |
@@ -45,6 +47,21 @@ flowchart LR
 | `PUT /api/documents/:id/fields` | Correct a document's extracted fields | `PUT /documents/{document_id}/fields` |
 | `GET /api/documents/:id/file` | The saved PDF, to open at a cited page | `GET /documents/{document_id}/file` |
 | `DELETE /api/documents/:id` | Delete a saved PDF for good | `DELETE /documents/{document_id}` |
+
+### Accounts: `/api/auth/...`
+
+| Route | Request | Success | Refused |
+| --- | --- | --- | --- |
+| `POST /api/auth/login` | `{email, password}` | `204` and the cookie | `401` `bad_login` (the same for an unknown email) |
+| `POST /api/auth/invite` | `{code, email, password}` | `204` and the cookie: the new account is logged in | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `400` with no code for an email that can't be one |
+| `POST /api/auth/reset` | `{code, password}` | `204`, no cookie: log in with the new password | `400` `bad_link`, `422` `weak_password` |
+| `POST /api/auth/logout`, `/api/auth/logout-all` | none | `204`, and the cookie is cleared. No page calls `logout-all` | `401` `no_session` |
+| `GET /api/auth/me` | none | `200` `{email}` | `401` `no_session` |
+
+- **A refusal** is `{"error": <text for the user>, "code": ...}`. A body that fails the schema is a `400` that never repeats what was sent.
+- **The cookie** is `session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, 30 days, and `Secure`. Only a page on `http://localhost` or `http://127.0.0.1` gets it without `Secure`, because Safari would not keep it. So an `ALLOWED_ORIGINS` with another `http://` address can't log in: use HTTPS there.
+- **The session id is only in the cookie**, never in a body or a log. Every log in makes a new one.
+- **Log out clears the cookie only after Python ended the session.** If that fails, the page says you are still logged in.
 
 ### `POST /api/agent/stream`
 
@@ -298,13 +315,13 @@ FastAPI answers on `:8000`. The page never calls it directly. FastAPI's own page
 | `PUT /documents/{document_id}/fields` | as `/api/documents/:id/fields` | `200`, the document | TS API |
 | `GET /documents/{document_id}/file` | none | `200`, the PDF bytes | TS API |
 | `DELETE /documents/{document_id}` | none | `204`, no body | TS API |
-| `POST /auth/login` | `{email, password}` | `200`, `{session_id}` | not yet (#220) |
-| `POST /auth/logout`, `POST /auth/logout-all` | `X-Session-Id` header | `204`: this session, or every session of the user, has ended | not yet (#220) |
-| `GET /auth/me` | `X-Session-Id` header | `200`, `{email}` | not yet (#220) |
-| `POST /auth/invite` | `{code, email, password}` | `200`, `{session_id}` of the new account | not yet (#220) |
-| `POST /auth/reset` | `{code, password}` | `204`: the password is changed, and every session and other reset link of the user has ended | not yet (#220) |
+| `POST /auth/login` | `{email, password}` | `200`, `{session_id}` | TS API |
+| `POST /auth/logout`, `POST /auth/logout-all` | `X-Session-Id` header | `204`: this session, or every session of the user, has ended | TS API |
+| `GET /auth/me` | `X-Session-Id` header | `200`, `{email}` | TS API |
+| `POST /auth/invite` | `{code, email, password}` | `200`, `{session_id}` of the new account | TS API |
+| `POST /auth/reset` | `{code, password}` | `204`: the password is changed, and every session and other reset link of the user has ended | TS API |
 
-**The account routes** are built in Python only: the TS API does not call them yet. They refuse with `detail` as `{"code", "message"}`:
+**The account routes** refuse with `detail` as `{"code", "message"}`:
 `401` `bad_login` (a wrong password and an unknown email alike), `401` `no_session`, `400` `bad_link` (unknown, used or ended), `409` `email_in_use`, `422` `weak_password` (12 to 1,024 characters). A body that fails the Pydantic model (a missing field, an email that can't be one, a field over 2,000 characters) gets the usual `422` list, without the `input` FastAPI adds: it would repeat the password or the code.
 
 **How Python answers errors.** The body is `{"detail": ...}`, with one exception: an unhandled exception (`500`) gets Starlette's default plain-text answer, `Internal Server Error`, not JSON. A client must not assume every error body parses as JSON.
@@ -393,8 +410,9 @@ One list for the whole app. The page shows the `error` text as it is.
 | Status | Where | Meaning | What the user can do |
 | --- | --- | --- | --- |
 | `400` | TS API | The request is wrong: the body fails the schema, or an id is not a number. `issues` lists the problems. A body that is not valid JSON has no `issues`: `{"error": "The request is not valid JSON."}`. | Fix the input. A bug in the page if it comes from a normal click. |
-| `401` | TS API, Python | Not logged in, or the session ended: `code` is `no_session`. | Log in. |
-| `403` | TS API, Python | The request comes from a foreign website: its Host or Origin is not in the allowed list. Refused before the body is read. The TS API sends `{"error": ...}`, Python `{"detail": ...}`. | Open the app at `http://localhost:5173`, or add the address to `ALLOWED_HOSTS` or `ALLOWED_ORIGINS`. |
+| `401` | TS API, Python | Not logged in, or the session ended: `code` is `no_session`. A wrong email or password: `bad_login`. | Log in, or ask for a reset link. |
+| `400`, `409`, `422` with a `code` | TS API, Python | An invite or reset link that does not work (`bad_link`), an email that has an account (`email_in_use`), or a password that is too short (`weak_password`). | What the message says. |
+| `403` | TS API, Python | The request comes from a foreign website: its Host or Origin is not in the allowed list. Or, on the TS API, a write has no Origin. Refused before the body is read. The TS API sends `{"error": ...}`, Python `{"detail": ...}`. | Open the app at `http://localhost:5173`, or add the address to `ALLOWED_HOSTS` or `ALLOWED_ORIGINS`. |
 | `404` | TS API, Python | The note, the document, the fact or the pending save does not exist for this user. | Reload, or ask again. |
 | `413` | TS API, Python | A JSON body over the TS API's limit of 100 KB: `{"error": "The request is too large."}`. Python has its own limit of 1 MB, which a request through the TS API never reaches. | Send less. A PDF upload has its own 10 MB limit, with code `too_large`. |
 | `415`, `413`, `422`, `503`, `500` with a `code` | TS API, Python | A PDF upload was refused: `not_pdf`, `too_large`, `too_many_pages`, `no_text`, `empty`, `unreadable`, `fields_failed`, `model_down` or `save_failed`. The page chooses its text from the `code`. Table in the [PDF ingestion spec](pdf-ingestion-spec.md). | What the message says, for example upload a PDF with selectable text. |
@@ -434,14 +452,12 @@ Error events in the answer stream have the same three fields.
 
 ### Accounts
 
+The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). #235 adds `429` to log in, the invite and the reset. The rows for `me` and the invite show what #239 adds.
+
 | Route | Request | Success | Refused | Issue |
 | --- | --- | --- | --- | --- |
-| `POST /api/auth/login` | `{email, password}` | `204` and the cookie | `401` `bad_login` (same for an unknown email), `429` | #220 |
-| `POST /api/auth/logout` | none | `204`, session ended | `401` | #220 |
-| `POST /api/auth/logout-all` | none | `204` | `401` | #220 |
-| `GET /api/auth/me` | none | `200` `{email, demo, needs_consent}` | `401` | #220, #239 |
-| `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `429` | #220, #239 |
-| `POST /api/auth/reset` | `{code, password}` | `204`, every session ended | `400` `bad_link`, `422`, `429` | #220 |
+| `GET /api/auth/me` | none | `200` `{email, demo, needs_consent}` | `401` | #239, #238 |
+| `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `429` | #239, #235 |
 | `POST /api/auth/consent` | `{version}` | `204` | `401`, `422` | #239 |
 | `POST /api/account/delete` | `{password}` | `204` | `403` `wrong_password`, `429` | #220 |
 | `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `403` `wrong_password`, `403` `demo`, `429` | #239 |

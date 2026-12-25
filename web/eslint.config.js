@@ -18,5 +18,9 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      'no-restricted-globals': ['error', { name: 'fetch', message: 'Use callApi: it notices an ended session.' }],
+    },
   },
+  { files: ['src/call-api.ts'], rules: { 'no-restricted-globals': 'off' } },
 ])

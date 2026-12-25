@@ -1,4 +1,4 @@
-// Only this computer by default, because there is no login. API_HOST=0.0.0.0 would open the API to the whole network.
+// Only this computer by default: there is no HTTPS, so API_HOST=0.0.0.0 would send the session and the notes in the clear.
 // A blank API_HOST counts as not set: Node treats listen(port, "") as "all interfaces".
 export const HOST = process.env.API_HOST?.trim() || "127.0.0.1";
 export const PORT = Number(process.env.PORT ?? 3000);
