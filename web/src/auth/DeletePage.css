@@ -15,15 +15,28 @@
   padding: 32px;
 }
 
+main.delete-account {
+  width: auto;
+  margin: var(--page-top) var(--page-side);
+}
+
 .delete-account h1 {
   margin: 0 0 12px;
   font-family: var(--serif);
-  font-weight: 300;
+  font-weight: 500;
+  font-size: 2.125rem;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+@media (max-width: 760px) {
+  main.delete-account {
+    padding: 24px;
+  }
 }
 
 .delete-account p,
-.delete-account ul,
-.delete-account label {
+.delete-account ul {
   font-size: var(--text-secondary);
   line-height: 1.6;
 }
@@ -37,13 +50,6 @@
   flex-direction: column;
   gap: 14px;
   margin-top: 18px;
-}
-
-.delete-account label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-weight: 500;
 }
 
 .delete-account button.final {

@@ -7,7 +7,7 @@ import RecordCard from "./RecordCard";
 import Timeline from "./Timeline";
 import { useLatestNotes } from "./useLatestNotes";
 import { useRecord } from "./useRecord";
-import { sentenceCase } from "./words";
+import { painClass, sentenceCase } from "./words";
 import "./JournalPage.css";
 
 const RECENT = 5;
@@ -54,13 +54,15 @@ export default function TodayPage({ onNewEntry, onViewAll }: { onNewEntry: () =>
       <Timeline />
 
       <div className="section-top">
-        <h2 className="section-title">Recent activity</h2>
-        <button type="button" className="view-all" onClick={onViewAll}>
-          View all
-        </button>
+        <h2 className="section-title">Latest entries</h2>
+        {recent !== null && recent.length > 0 && (
+          <button type="button" className="view-all" onClick={onViewAll}>
+            View all
+          </button>
+        )}
       </div>
       {latest.error && <Failed message={latest.error} onRetry={latest.retry} />}
-      {recent === null && !latest.error && <p className="loading">Loading your latest notes…</p>}
+      {recent === null && !latest.error && <p className="loading">Loading your latest entries…</p>}
       {recent !== null && recent.length === 0 && (
         <div className="first-note">
           <p className="empty">No notes yet.</p>
@@ -76,7 +78,7 @@ export default function TodayPage({ onNewEntry, onViewAll }: { onNewEntry: () =>
               <button type="button" aria-expanded={openId === note.id} onClick={() => setOpenId(openId === note.id ? null : note.id)}>
                 <span>
                   <span className="part">{sentenceCase(note.body_part ?? "Note")}</span>
-                  {note.severity !== null && <span className="severity">Severity {note.severity}/10</span>}
+                  {note.severity !== null && <span className={`severity ${painClass(note.severity)}`}>Pain {note.severity}/10</span>}
                 </span>
                 <span className="note-text">{openId === note.id ? note.text : withoutDate(note.text, note.note_date)}</span>
                 <span className="when">{note.note_date ? rowDate(note.note_date) : "No date"}</span>

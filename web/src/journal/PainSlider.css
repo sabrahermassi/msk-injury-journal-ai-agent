@@ -1,0 +1,81 @@
+/* The pain slider is coloured like the pain tags. */
+.pain-filter {
+  --fill: var(--focus-line);
+}
+
+.pain-filter[data-band="pain-low"] {
+  --fill: var(--pain-low);
+}
+
+.pain-filter[data-band="pain-mid"] {
+  --fill: var(--pain-mid);
+}
+
+.pain-filter[data-band="pain-high"] {
+  --fill: var(--pain-high);
+}
+
+.pain-filter b {
+  color: var(--fill);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pain-track {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--height-field);
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  display: flex;
+  align-items: center;
+}
+
+.pain-filter input[type="range"] {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.pain-filter input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-tag);
+  background: linear-gradient(to right, var(--fill) var(--at), var(--border) var(--at));
+}
+
+.pain-filter input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 2px solid var(--fill);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.pain-filter input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius-tag);
+  background: var(--border);
+}
+
+.pain-filter input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-tag);
+  background: var(--fill);
+}
+
+.pain-filter input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--fill);
+  border-radius: 50%;
+  background: var(--card);
+}

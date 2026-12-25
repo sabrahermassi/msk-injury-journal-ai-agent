@@ -111,6 +111,9 @@ export async function fetchFacts(): Promise<Fact[]> {
   return (await response.json()).facts;
 }
 
+// The service's own refusal, word for word: under it the page offers a search.
+export const NOT_FOUND = "I could not find that in your notes.";
+
 export const MAX_QUESTION_LENGTH = 2000; // the API rejects longer questions
 
 export class InvalidQuestionError extends Error {}
@@ -164,6 +167,6 @@ export async function decideWrite(
   });
   const body = await response.json().catch(() => ({}));
   if (decision === "confirm" && response.status === 504 && typeof body.error === "string") throw new UnsureDecision(body.error);
-  if (!response.ok) throw new Error(body.error ?? `Saving failed: ${response.status}`);
+  if (!response.ok) throw new Error(body.error ?? "Saving failed. Try again.");
   return body as ConfirmResult;
 }

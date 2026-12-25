@@ -33,3 +33,6 @@ node_modules/
 # The browser test's output (web/)
 test-results/
 playwright-report/
+
+# Impeccable design reports
+.impeccable/

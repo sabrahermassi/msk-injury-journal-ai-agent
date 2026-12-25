@@ -37,24 +37,25 @@ test("the body part filter finds PDFs with a longer name, as it does for notes",
   await expect(page.locator(".recent li")).toHaveCount(1);
   searched.length = 0; // Your progress, the first page, lists the notes too
   await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
-  await expect(page.getByRole("heading", { name: "Your latest entries" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest entries" })).toBeVisible();
   searched.length = 0; // so does Search, before any search
 
   const parts = page.locator(".results .part");
   const search = page.locator(".search").getByRole("button", { name: "Search" });
-  const bodyPart = page.locator(".filters select");
+  const bodyPart = page.getByRole("combobox", { name: "Body part" });
 
   await bodyPart.selectOption("knee");
   await expect(page.getByText("Body part also finds longer names, so knee finds right knee.")).toBeVisible();
   await search.click();
   await expect(parts).toHaveText(["Right knee", "Knee", "Right knee"]); // the note, then the 2 PDFs
 
-  await bodyPart.selectOption("Right knee"); // the case does not matter, and a shorter name is not found
+  await bodyPart.selectOption("right knee"); // the case does not matter, and a shorter name is not found
   await search.click();
   await expect(parts).toHaveText(["Right knee", "Right knee"]);
 
   // "Any": the page needs one filter before it searches, so an early date is set.
   await bodyPart.selectOption("");
+  await page.getByRole("combobox", { name: "Date" }).selectOption("own");
   await page.getByRole("textbox", { name: "From" }).fill("2024-01-01");
   await search.click();
   await expect(parts).toHaveText(["Right knee", "Knee", "Right knee", "Ankle", "Body part unknown"]);

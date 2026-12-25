@@ -42,7 +42,7 @@ export default function AddNote({
         setSaved({ id: result.note_id, created: result.created });
         onChanged(); // the note exists now: refresh the list and the timeline
       })
-      .catch((failure: unknown) => setError(messageFor(failure, "Saving the note failed. Are all 3 services running?")))
+      .catch((failure: unknown) => setError(messageFor(failure, "Saving the note failed. Try again in a moment.")))
       .finally(() => setSaving(false));
   }
 
@@ -61,9 +61,9 @@ export default function AddNote({
           onChange={(event) => setText(event.target.value)}
         />
         <button type="submit" disabled={saving || saved !== null || text.trim() === ""}>
-          {saving ? "Saving… reading the fields" : "Save note"}
+          {saving ? "Saving your note…" : "Save note"}
         </button>
-        {saved !== null && <p className="saved-message">Confirm or fix the fields below before adding another note.</p>}
+        {saved !== null && <p className="saved-message">Check the details below before you add another note.</p>}
       </form>
 
       {error && <p className="error">{error}</p>}

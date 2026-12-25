@@ -52,7 +52,7 @@ test("a deleted note leaves the results, and the counts load again", async ({ pa
   await page.route("**/api/notes/2", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } }));
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
-  await page.locator(".filters select").selectOption("knee");
+  await page.getByRole("combobox", { name: "Body part" }).selectOption("knee");
   await page.locator(".search").getByRole("button", { name: "Search" }).click();
   await page.getByRole("button", { name: "Delete this note" }).first().click();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
@@ -72,7 +72,7 @@ test("a note deleted on New entry is gone from the Search results too", async ({
   });
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
-  await page.locator(".filters select").selectOption("knee");
+  await page.getByRole("combobox", { name: "Body part" }).selectOption("knee");
   await page.locator(".search").getByRole("button", { name: "Search" }).click();
   await expect(page.locator(".results .note-text")).toHaveText(["Made-up note 2.", "Made-up note 1."]);
 

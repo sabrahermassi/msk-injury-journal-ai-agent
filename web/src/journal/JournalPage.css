@@ -61,38 +61,83 @@
   margin-top: 16px;
 }
 
-/* Search and filters. */
+/* Search: the words box is the one strong thing, with quiet filters under it. */
 form.search {
-  margin-bottom: 18px;
-  container-type: inline-size;
+  margin-bottom: 24px;
 }
 
-/* Too narrow for four filters: two and two, never one left alone. */
-@container (max-width: 559px) {
-  form.search .filters {
+.search-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: var(--height-search);
+  padding: 8px 8px 8px 16px;
+  color: var(--muted);
+}
+
+.search-top svg {
+  flex: none;
+}
+
+.search-top input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: var(--text-card);
+}
+
+/* Equal columns, so the boxes' edges line up. */
+.search-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+button.clear-filters {
+  grid-column: -2;
+  justify-self: end;
+  min-height: var(--height-field);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sage-text);
+}
+
+@media (max-width: 760px) {
+  .search-top {
+    padding-left: 12px;
+  }
+
+  .search-top input {
+    font-size: var(--text-read);
+  }
+
+  .search-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .search-filters .pain-filter {
+    grid-column: 1 / -1;
   }
 }
 
-.filters {
+/* A saved note's details: two equal columns. */
+.confirm-fields .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.filters label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  color: var(--muted);
-  font-size: var(--text-secondary);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+  margin-top: 16px;
 }
 
 /* The notes: one card, a row per note, a few at a time. */
 .section-title {
   margin: 28px 0 12px;
-  font-size: 1.625rem;
+  font-size: var(--text-section);
 }
 
 .result-count {
@@ -114,6 +159,7 @@ button.show-more {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  container-type: inline-size;
 }
 
 .results li {
@@ -130,6 +176,15 @@ button.show-more {
   margin-top: 0;
 }
 
+.results li > .delete-confirm {
+  grid-column: 1 / -1;
+  flex-flow: row wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px 16px;
+  max-width: none;
+}
+
 .results li:first-child {
   border-top: none;
 }
@@ -142,22 +197,65 @@ button.show-more {
 
 .part {
   font-family: var(--serif);
-  font-size: 1.125rem;
+  font-size: var(--text-card);
+  font-weight: 600;
 }
 
 .note-text {
+  max-width: 65ch;
   margin: 2px 0 0;
-  color: color-mix(in oklab, var(--text) 82%, transparent);
-  font-size: var(--text-secondary);
+  font-size: var(--text-body);
+  line-height: 1.6;
   white-space: pre-wrap; /* keep the note's paragraphs */
   overflow-wrap: anywhere;
 }
 
 .tags {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+}
+
+.tags .pill {
+  margin-right: 10px;
+}
+
+/* Edit and Delete are quiet, so the note stands out. */
+.tags > button.secondary {
+  min-height: var(--height-button);
+  padding: 0 10px;
+  background: none;
+  border-color: transparent;
+  color: var(--sage-text);
+}
+
+.tags > button.delete-open {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* A narrow list: the note gets the full width, with its date above and its buttons below. */
+@container (max-width: 599px) {
+  .results:not(.recent) li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+    padding: 14px 16px;
+  }
+
+  .results:not(.recent) .when {
+    grid-column: 1 / -1;
+  }
+
+  .results:not(.recent) li .tags {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .results:not(.recent) li .tags .pill {
+    margin-right: auto;
+  }
 }
 
 /* The timeline card. */
@@ -169,10 +267,14 @@ button.show-more {
   gap: 12px;
 }
 
+/* A long body part name must not make the list wider than a phone. */
+.timeline-top label {
+  min-width: 0;
+}
+
 .timeline-top select {
-  padding: 11px 16px;
-  border-color: var(--border);
-  border-radius: var(--radius-control);
+  height: var(--height-field);
+  padding-left: 12px;
   font-size: var(--text-secondary);
 }
 
@@ -210,6 +312,18 @@ button.show-more {
   fill: var(--chart);
   stroke: var(--card); /* a ring so dots stay apart from the line */
   stroke-width: 2;
+}
+
+.chart .dot.pain-low {
+  fill: var(--success);
+}
+
+.chart .dot.pain-mid {
+  fill: var(--pain-mid-dot);
+}
+
+.chart .dot.pain-high {
+  fill: var(--error);
 }
 
 .chart .dot.active {
@@ -274,6 +388,7 @@ button.show-more {
 
   .results li {
     grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
     padding: 14px 16px;
   }
 
@@ -281,8 +396,22 @@ button.show-more {
     grid-column: 1 / -1;
   }
 
-  .filters {
-    grid-template-columns: 1fr 1fr;
+  .results li .tags {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin: -2px 0 -6px; /* the 44px buttons bring their own space */
+  }
+
+  .results li .tags .pill {
+    margin-right: auto;
+  }
+
+  .tags > button.secondary {
+    min-height: var(--height-tap);
+  }
+
+  .confirm-fields .filters {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -295,6 +424,9 @@ button.show-more {
 }
 
 a.open-pdf {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--sage-text);
   font-size: var(--text-secondary);
   font-weight: 600;
@@ -338,9 +470,12 @@ a.open-pdf {
 }
 
 .recent .severity {
-  color: var(--muted);
+  width: fit-content;
+  padding: 1px 8px;
+  border-radius: var(--radius-tag);
   font-family: var(--sans);
-  font-size: var(--text-secondary);
+  font-size: var(--text-small);
+  font-weight: 600;
 }
 
 .recent .note-text {
@@ -395,4 +530,16 @@ button.view-all {
 
 .first-note p {
   margin: 0 0 10px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recent .chevron {
+    transition: transform var(--time-move) var(--ease-out);
+  }
+}
+
+@media (max-width: 760px) {
+  a.open-pdf {
+    min-height: var(--height-tap);
+  }
 }

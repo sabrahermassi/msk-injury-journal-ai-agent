@@ -61,7 +61,7 @@ export default function NewEntryPage({
       title="New entry"
       intro={
         kind === "note"
-          ? "Write how it went. You can fix the body part, severity and date after saving."
+          ? "Write how it went. You can fix the body part, pain level and date after saving."
           : "Reports, letters or lab results. A scan without selectable text can't be read."
       }
       rail={
@@ -95,11 +95,12 @@ export default function NewEntryPage({
       <div hidden={kind !== "note"}>
         <AddNote deleted={deleted} listEdit={listEdit} onEdited={onEdited} onChanged={() => setVersion((v) => v + 1)} />
 
-        <h2 className="section-title">Latest notes</h2>
+        <h2 className="section-title">Latest entries</h2>
         {latest.error && <Failed message={latest.error} onRetry={latest.retry} />}
-        {latest.notes === null && !latest.error && <p className="loading">Loading your latest notes…</p>}
+        {latest.notes === null && !latest.error && <p className="loading">Loading your latest entries…</p>}
         {shown !== null && shown.length === 0 && <p className="empty">No notes yet. Write your first one above.</p>}
-        {shown !== null && shown.length > 0 && <NoteList
+        {shown !== null && shown.length > 0 && (
+          <NoteList
             key={version}
             notes={shown}
             step={5}
@@ -108,7 +109,8 @@ export default function NewEntryPage({
               setListEdit({ id: noteId });
               onEdited();
             }}
-          />}
+          />
+        )}
       </div>
     </PageLayout>
   );

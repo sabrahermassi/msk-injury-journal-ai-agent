@@ -7,7 +7,8 @@
   --text: #142922;
   --muted: #69706a;
   --border: #e0e7e1; /* hairlines */
-  --input: #848f86; /* field outlines: strong enough to see */
+  --input: #d3d8d4; /* field and button outlines: soft by choice, fainter than WCAG asks of a field's edge */
+  --focus-line: color-mix(in oklab, var(--accent) 45%, white); /* the edge of the field being typed in */
   --accent: #21382b; /* dark green: main buttons, focus */
   --on-accent: #f4f7f1;
   --sage: #e2ece4; /* soft highlight: active nav, pills */
@@ -15,19 +16,48 @@
   --chart: #7a8f72;
   --error: #a5453f;
   --success: #3b7a4a;
+  --pain-low-bg: #dcefe0; /* pain levels 1-3, 4-6 and 7-10: a soft tag, its text, and the chart dot */
+  --pain-low: #24593a;
+  --pain-mid-bg: #f7ead0;
+  --pain-mid: #7a5200;
+  --pain-mid-dot: #b7801a;
+  --pain-high-bg: #f6ded8;
+  --pain-high: #93352c;
   --mark: #f2dd8f; /* highlighted quote */
   --on-mark: #142922;
   --scrim: rgb(0 0 0 / 30%); /* behind the open menu on a phone */
   --text-body: 1rem; /* 16px, unless the browser is set to larger text */
   --text-secondary: 0.875rem; /* card text, hints, filters, buttons */
-  --text-small: 0.75rem; /* dates, captions, tags, chart labels: nothing is smaller */
+  --text-small: 0.8125rem; /* dates, captions, tags, chart labels: nothing is smaller */
+  --text-read: 1.0625rem; /* sentences read at length: the doctor summary and page intros */
+  --text-card: 1.25rem; /* headings of cards and of parts inside them */
+  --text-section: 1.625rem; /* headings over a list */
   --radius-card: 12px; /* cards and lists */
+  --radius-box: 20px; /* the boxes you type a search or a question in */
+  --shadow-soft: 0 4px 20px color-mix(in srgb, var(--text) 7%, transparent); /* under those boxes only */
   --radius-control: 8px; /* every button and field */
   --radius-tag: 6px; /* small labels, which are not buttons */
   --serif: "Newsreader", ui-serif, Georgia, serif;
   --sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --italic: "Crimson Text", var(--serif); /* the warm lines only, in italic: never forms or instructions */
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* quick start, soft landing: presses */
+  --ease-calm: cubic-bezier(0.33, 0, 0.2, 1); /* soft start and landing: what appears */
+  --height-field: 44px; /* a field or drop-down */
+  --height-search: 60px; /* the main search box */
+  --height-button: 40px; /* a button on a computer */
+  --height-tap: 44px; /* the least a phone target is */
+  --page-top: 32px; /* the page's own padding, smaller on a phone */
+  --page-side: 44px;
+  --page-bottom: 56px;
+  --time-press: 120ms; /* a pressed button */
+  --time-tint: 150ms; /* hover colours */
+  --time-move: 0.2s; /* the phone menu and a row's arrow */
+  --time-page: 0.8s; /* switching pages */
+  --time-open: 0.65s; /* what loads or opens on a page */
+  --time-flow: 0.55s; /* the switch's colour flowing across */
+  --tints: background-color var(--time-tint) ease-out, border-color var(--time-tint) ease-out, color var(--time-tint) ease-out,
+    filter var(--time-tint) ease-out;
   color-scheme: light;
   font-family: var(--sans);
   color: var(--text);
@@ -106,7 +136,7 @@ button.new-entry {
 button.new-entry[aria-current="page"] {
   box-shadow:
     0 0 0 3px var(--card),
-    0 0 0 5px var(--accent);
+    0 0 0 6px var(--sage);
 }
 
 .sidebar nav {
@@ -179,27 +209,83 @@ button.nav-item[aria-current="page"]:hover:not(:disabled) {
   min-width: 0;
 }
 
-/* A tab fades in when it is shown, instead of appearing at once. */
-.page:not([hidden]) {
-  animation: page-in 0.18s ease-out;
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
-@keyframes page-in {
+/* Digits of one width, so dates and pain levels line up. */
+.when,
+.pill,
+.record,
+.sum-facts dd {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Motion: hover colours ease in. With motion allowed, buttons give when pressed and whatever appears rises into place. */
+button,
+a,
+summary,
+input,
+select,
+textarea {
+  transition: var(--tints);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: var(--tints), transform var(--time-press) var(--ease-out);
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  /* A page, on every switch to it. */
+  .page:not([hidden]) {
+    animation: rise-in var(--time-page) var(--ease-calm);
+  }
+
+  /* What loads or opens after the page is there: an animation runs when the element is added or starts to match. */
+  .results,
+  .timeline,
+  .card,
+  .add-note,
+  .confirm,
+  .delete-confirm,
+  .sum-menu,
+  .summary,
+  .note,
+  .turn,
+  .doc-card,
+  .upload-card,
+  .first-note,
+  .empty,
+  details[open] > :not(summary),
+  .recent button[aria-expanded="true"] .note-text {
+    animation: rise-in var(--time-open) var(--ease-calm);
+  }
+}
+
+@keyframes rise-in {
   from {
     opacity: 0;
+    transform: translateY(18px);
   }
 }
 
 main {
   width: 100%;
   max-width: 1200px;
-  padding: 56px 44px;
+  padding: var(--page-top) var(--page-side) var(--page-bottom);
+  overflow-wrap: anywhere; /* a very long word or link breaks instead of pushing the page sideways */
 }
 
 /* ---------- Page headings ---------- */
 .page-head {
   position: relative;
-  margin-bottom: 36px;
+  margin-bottom: 24px;
 }
 
 .page-head h1 {
@@ -208,17 +294,17 @@ main {
   gap: 12px;
   margin: 0;
   font-family: var(--serif);
-  font-weight: 300;
-  font-size: 3rem;
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  font-size: 2.125rem;
+  letter-spacing: -0.015em;
   line-height: 1.1;
 }
 
 .page-head p {
   max-width: 600px;
-  margin: 18px 0 0;
+  margin: 8px 0 0;
   color: var(--muted);
-  font-size: var(--text-body);
+  font-size: var(--text-read);
   line-height: 1.55;
 }
 
@@ -229,19 +315,71 @@ main {
   font-style: italic;
 }
 
-/* New entry: which of the two is being added. */
+/* New entry: which of the two is being added. A switch, so it does not look like the main button. */
 .entry-kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
   margin-bottom: 18px;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-control);
+}
+
+.entry-kinds button,
+.entry-kinds button.secondary {
+  min-height: 34px;
+  border: 0;
+  border-radius: var(--radius-tag);
+  background: none;
+  color: var(--text);
+  z-index: 1;
+}
+
+/* The chosen side's colour is one shape behind both buttons, placed by its two edges. */
+.entry-kinds::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  right: calc(50% + 1px);
+  border-radius: var(--radius-tag);
+  background: var(--sage);
+}
+
+.entry-kinds:has(button:last-child[aria-pressed="true"])::before {
+  left: calc(50% + 1px);
+  right: 3px;
+}
+
+/* The front edge leaves first and the back edge follows, so the colour stretches across like water. */
+@media (prefers-reduced-motion: no-preference) {
+  .entry-kinds::before {
+    transition:
+      left calc(var(--time-flow) * 0.6) var(--ease-calm),
+      right var(--time-flow) var(--ease-calm);
+  }
+
+  .entry-kinds:has(button:last-child[aria-pressed="true"])::before {
+    transition:
+      left var(--time-flow) var(--ease-calm),
+      right calc(var(--time-flow) * 0.6) var(--ease-calm);
+  }
+}
+
+.entry-kinds button.secondary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--sage) 55%, transparent);
 }
 
 .entry-kinds button[aria-pressed="true"],
 .entry-kinds button[aria-pressed="true"]:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  filter: none;
+  background: none;
+  color: var(--sage-text);
+  font-weight: 600;
 }
 
 .nav-item[aria-current="page"] .badge {
@@ -313,7 +451,7 @@ h2 {
 
 .rail h2 {
   margin: 0 0 8px;
-  font-size: 1.1875rem;
+  font-size: var(--text-card);
 }
 
 .rail p,
@@ -431,6 +569,21 @@ button {
   color: inherit;
 }
 
+select {
+  max-width: 100%;
+}
+
+/* Fold-out lines are tall enough to press: 24px, and 44px on a phone. */
+summary {
+  padding-block: 4px;
+}
+
+@media (max-width: 760px) {
+  summary {
+    padding-block: 14px;
+  }
+}
+
 input,
 select,
 textarea {
@@ -445,7 +598,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: var(--height-button);
   padding: 0 18px;
   border: 1px solid var(--accent);
   border-radius: var(--radius-control);
@@ -484,16 +637,72 @@ textarea:disabled {
   cursor: default;
 }
 
+/* A main button that cannot be pressed yet turns pale, like the arrow in an empty box. */
+button:disabled:not(.secondary) {
+  border-color: var(--sage);
+  background: var(--sage);
+  color: var(--muted);
+  opacity: 1;
+}
+
 :focus-visible {
-  outline: 3px solid color-mix(in oklab, var(--accent) 40%, transparent);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
-input[type="range"] {
-  padding: 8px 0;
-  border: none;
+/* A field being typed in darkens its edge instead; buttons keep the ring for the keyboard. */
+input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--focus-line);
+}
+
+/* A box to type a search or a question in, with its arrow. The field inside has no edge of its own. */
+.soft-box {
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-box);
+  box-shadow: var(--shadow-soft);
+}
+
+.soft-box:focus-within {
+  border-color: var(--focus-line);
+}
+
+.soft-box input[type="search"],
+.soft-box input[type="search"]:focus-visible {
+  border-color: transparent;
   background: none;
-  accent-color: var(--accent);
+  color: var(--text);
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+button.send {
+  width: var(--height-button);
+  min-width: var(--height-button);
+  min-height: var(--height-button);
+  flex: none;
+  padding: 0;
+  border-radius: var(--radius-control);
+}
+
+button.send:disabled,
+button.send.idle {
+  border-color: var(--sage);
+  background: var(--sage);
+  color: var(--muted);
+  opacity: 1;
+}
+
+@media (max-width: 760px) {
+  html button.send {
+    width: var(--height-field);
+    min-width: var(--height-field);
+  }
 }
 
 /* A search box and its button side by side. */
@@ -510,6 +719,84 @@ input[type="range"] {
 }
 
 /* ---------- Shared bits ---------- */
+/* One look for every field: a small label above, the same height and border. */
+input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"]),
+select {
+  min-height: var(--height-field);
+}
+
+.filter,
+.doc-form label,
+.account form label:not(.show),
+.delete-account label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.filter select,
+.filter input:not([type="range"]),
+.doc-form select,
+.doc-form input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--height-field);
+  padding: 0 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--text-secondary);
+}
+
+.confirm-buttons button,
+.doc-buttons button,
+.account form button,
+.delete-account form button {
+  min-height: var(--height-field);
+}
+
+/* A drop-down with the page's own arrow. */
+.drop {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.drop select {
+  appearance: none;
+  width: 100%;
+  padding-right: 32px;
+}
+
+.drop::after,
+.drop-arrow {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  pointer-events: none;
+}
+
+.drop::after {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-75%) rotate(45deg);
+}
+
+.drop-arrow {
+  flex: none;
+  transform: translateY(-25%) rotate(45deg);
+}
+
+/* One thin bar on everything that scrolls. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
 .card {
   background: var(--card);
   border: 1px solid var(--border);
@@ -571,6 +858,28 @@ button.retry {
   gap: 8px;
 }
 
+/* Pain level colours. After .pill and the other tags, so these win. */
+.pill.pain-low,
+.severity.pain-low,
+dd.pain-low {
+  background: var(--pain-low-bg);
+  color: var(--pain-low);
+}
+
+.pill.pain-mid,
+.severity.pain-mid,
+dd.pain-mid {
+  background: var(--pain-mid-bg);
+  color: var(--pain-mid);
+}
+
+.pill.pain-high,
+.severity.pain-high,
+dd.pain-high {
+  background: var(--pain-high-bg);
+  color: var(--pain-high);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -584,6 +893,7 @@ button.retry {
 @media (max-width: 760px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr; /* a short page must not stretch the top bar */
   }
 
   .topbar {
@@ -609,11 +919,13 @@ button.retry {
     left: 0;
     width: 260px;
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    visibility: hidden; /* a closed menu takes no keyboard focus */
+    transition: transform var(--time-move) ease, visibility var(--time-move);
   }
 
   .sidebar.open {
     transform: none;
+    visibility: visible;
   }
 
   .scrim {
@@ -624,8 +936,10 @@ button.retry {
     background: var(--scrim);
   }
 
-  main {
-    padding: 22px 16px 40px;
+  :root {
+    --page-top: 16px;
+    --page-side: 16px;
+    --page-bottom: 40px;
   }
 
   .page-head h1 {
@@ -637,8 +951,13 @@ button.retry {
   .sidebar {
     transition: none;
   }
+}
 
-  .page:not([hidden]) {
-    animation: none;
+/* 44px to tap on a phone. Source numbers, source cards and the menu rows set their own size. */
+@media (max-width: 760px) {
+  html button:not(.sum-mark, .cite, .nav-item),
+  html .file-pick-button,
+  .entry-kinds button.secondary {
+    min-height: var(--height-tap);
   }
 }

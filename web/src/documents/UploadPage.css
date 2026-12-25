@@ -31,7 +31,7 @@
 .file-pick-button {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--height-button);
   padding: 0 18px;
   border-radius: var(--radius-control);
   background: var(--accent);
@@ -118,7 +118,7 @@
 .doc-head h3 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 1.125rem;
+  font-size: var(--text-card);
   overflow-wrap: anywhere;
 }
 
@@ -138,16 +138,18 @@
 a.button-link {
   display: inline-flex;
   align-items: center;
-  padding: 8px 16px;
+  min-height: var(--height-button);
+  padding: 0 18px;
+  font-size: var(--text-secondary);
   border: 1px solid var(--input);
   border-radius: var(--radius-control);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
 }
 
 a.button-link:hover {
-  border-color: var(--accent);
+  border-color: var(--focus-line);
 }
 
 .doc-fields {
@@ -173,15 +175,8 @@ a.button-link:hover {
 .doc-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.doc-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--text-secondary);
+  gap: 16px;
+  margin-top: 16px;
 }
 
 .doc-form .wide {

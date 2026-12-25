@@ -1,9 +1,9 @@
-import { useState } from "react";
-import DeleteButton from "../DeleteButton";
+import { useRef, useState } from "react";
+import { DeleteQuestion } from "../DeleteButton";
 import { documentFileUrl, shortDate, type SavedDocument } from "../documents/api";
 import type { JournalNote } from "./api";
 import CheckFields from "./CheckFields";
-import { sentenceCase } from "./words";
+import { painClass, sentenceCase } from "./words";
 
 type Entry = { kind: "note"; note: JournalNote } | { kind: "document"; document: SavedDocument };
 
@@ -17,6 +17,60 @@ function byDate(a: Entry, b: Entry): number {
   if (first === null) return 1;
   if (second === null) return -1;
   return second.localeCompare(first);
+}
+
+// One note. Its edit fields or its delete question open below it, never both, so the two buttons stay where they are.
+function NoteRow({ note, onDeleted, onEdited }: { note: JournalNote; onDeleted: () => void; onEdited: () => void }) {
+  const [open, setOpen] = useState<"edit" | "delete" | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  return (
+    <li>
+      <span className="when">{note.note_date ? shortDate(note.note_date) : "No date"}</span>
+      <div className="what">
+        <span className="part">{sentenceCase(note.body_part ?? "Body part unknown")}</span>
+        <p className="note-text">{note.text}</p>
+      </div>
+      <div className="tags">
+        <span className={note.severity === null ? "pill" : `pill ${painClass(note.severity)}`}>{note.severity === null ? "No pain level" : `${note.severity} / 10`}</span>
+        <button
+          type="button"
+          className="secondary"
+          disabled={deleting}
+          aria-expanded={open === "edit"}
+          onClick={() => setOpen(open === "edit" ? null : "edit")}
+        >
+          Edit details
+        </button>
+        <button
+          ref={deleteButton}
+          type="button"
+          className="secondary delete-open"
+          disabled={deleting}
+          aria-label="Delete this note"
+          aria-expanded={open === "delete"}
+          onClick={() => setOpen("delete")}
+        >
+          Delete
+        </button>
+      </div>
+      {open === "edit" && (
+        <CheckFields noteId={note.id} onSkip={() => setOpen(null)} onSaved={onEdited} onFixed={() => setOpen(null)} />
+      )}
+      {open === "delete" && (
+        <DeleteQuestion
+          url={`/api/notes/${note.id}`}
+          what="note"
+          onDeleted={onDeleted}
+          onBusy={setDeleting}
+          onCancel={() => {
+            setOpen(null);
+            deleteButton.current?.focus();
+          }}
+        />
+      )}
+    </li>
+  );
 }
 
 // Only `step` rows at first, so a long journal never fills the page. With no documents the notes keep the order they came in:
@@ -35,13 +89,6 @@ export default function NoteList({
   onEdited: (noteId: number) => void;
 }) {
   const [shown, setShown] = useState(step);
-  const [editing, setEditing] = useState<ReadonlySet<number>>(new Set()); // more than one, so none drops another's changes
-  const toggle = (noteId: number) =>
-    setEditing((all) => {
-      const next = new Set(all);
-      if (!next.delete(noteId)) next.add(noteId);
-      return next;
-    });
   const entries: Entry[] = [
     ...notes.map((note): Entry => ({ kind: "note", note })),
     ...documents.map((document): Entry => ({ kind: "document", document })),
@@ -53,28 +100,12 @@ export default function NoteList({
       <ul className="results">
         {visible.map((entry) =>
           entry.kind === "note" ? (
-            <li key={`note-${entry.note.id}`}>
-              <span className="when">{entry.note.note_date ? shortDate(entry.note.note_date) : "No date"}</span>
-              <div className="what">
-                <span className="part">{sentenceCase(entry.note.body_part ?? "Body part unknown")}</span>
-                <p className="note-text">{entry.note.text}</p>
-              </div>
-              <div className="tags">
-                <span className="pill">{entry.note.severity === null ? "severity ?" : `${entry.note.severity} / 10`}</span>
-                <button type="button" className="secondary" aria-expanded={editing.has(entry.note.id)} onClick={() => toggle(entry.note.id)}>
-                  Edit
-                </button>
-                <DeleteButton url={`/api/notes/${entry.note.id}`} what="note" onDeleted={() => onDeleted(entry.note.id)} />
-              </div>
-              {editing.has(entry.note.id) && (
-                <CheckFields
-                  noteId={entry.note.id}
-                  onSkip={() => toggle(entry.note.id)}
-                  onSaved={() => onEdited(entry.note.id)}
-                  onFixed={() => toggle(entry.note.id)}
-                />
-              )}
-            </li>
+            <NoteRow
+              key={`note-${entry.note.id}`}
+              note={entry.note}
+              onDeleted={() => onDeleted(entry.note.id)}
+              onEdited={() => onEdited(entry.note.id)}
+            />
           ) : (
             <li key={`document-${entry.document.id}`}>
               <span className="when">{entry.document.doc_date ? shortDate(entry.document.doc_date) : "No date"}</span>
@@ -88,7 +119,7 @@ export default function NoteList({
               <div className="tags">
                 <span className="pill">PDF</span>
                 <a className="open-pdf" href={documentFileUrl(entry.document.id)} target="_blank" rel="noopener noreferrer">
-                  Open
+                  Open PDF
                 </a>
               </div>
             </li>

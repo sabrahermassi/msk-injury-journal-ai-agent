@@ -34,7 +34,7 @@ export default function DocumentCard({
         setForm(toForm(fixed));
         setEditing(false);
       })
-      .catch((failure: unknown) => setError(failure instanceof FixRefused ? failure.message : messageFor(failure, "Saving the fixes failed. Are all 3 services running?")))
+      .catch((failure: unknown) => setError(failure instanceof FixRefused ? failure.message : messageFor(failure, "Saving the fixes failed. Try again in a moment.")))
       .finally(() => setSaving(false));
   }
 
@@ -65,7 +65,7 @@ export default function DocumentCard({
           </a>
           {!editing && (
             <button type="button" className="secondary" onClick={startEditing}>
-              Check fields
+              Edit details
             </button>
           )}
           {/* Also while editing: hiding it would lose the message of a delete that fails. */}
@@ -92,14 +92,16 @@ export default function DocumentCard({
           </label>
           <label>
             Type
-            <select value={form.doc_type} disabled={saving} onChange={(e) => change("doc_type", e.target.value)}>
-              <option value="">Unknown</option>
-              {(Object.keys(DOC_TYPE_LABELS) as DocType[]).map((type) => (
-                <option key={type} value={type}>
-                  {DOC_TYPE_LABELS[type]}
-                </option>
-              ))}
-            </select>
+            <span className="drop">
+              <select value={form.doc_type} disabled={saving} onChange={(e) => change("doc_type", e.target.value)}>
+                <option value="">Unknown</option>
+                {(Object.keys(DOC_TYPE_LABELS) as DocType[]).map((type) => (
+                  <option key={type} value={type}>
+                    {DOC_TYPE_LABELS[type]}
+                  </option>
+                ))}
+              </select>
+            </span>
           </label>
           {SHORT_FIELDS.map(([key, label]) => (
             <label key={key}>

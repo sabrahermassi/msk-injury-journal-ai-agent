@@ -1,16 +1,32 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import PageLayout from "../PageLayout";
+import SendButton from "../SendButton";
 import BodyPartsCard from "./BodyPartsCard";
 import Failed from "./Failed";
 import LatestNotes from "./LatestNotes";
 import NoteList from "./NoteList";
 import RecordCard from "./RecordCard";
+import PainSlider from "./PainSlider";
 import { sentenceCase } from "./words";
 import { useRecord } from "./useRecord";
 import { fetchDocuments, type SavedDocument } from "../documents/api";
 import { messageFor } from "../server-message";
 import { fetchBodyParts, fetchNotes, type JournalFilters, type JournalNote } from "./api";
 import "./JournalPage.css";
+
+// The date choices that count back from today, in days. "own" shows the two date boxes instead.
+const DATE_RANGES = [
+  ["30", "Last 30 days"],
+  ["90", "Last 3 months"],
+  ["365", "Last year"],
+] as const;
+
+function daysAgo(days: number): string {
+  const day = new Date();
+  day.setDate(day.getDate() - days);
+  const two = (part: number) => String(part).padStart(2, "0");
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`; // the local day, not the UTC one
+}
 
 // No language model guesses the filters. PDFs have no severity and are not searched by text here (Ask does that), so either one
 // leaves them out. The page stays mounted while hidden, so the old results show until the next search.
@@ -21,6 +37,7 @@ export default function JournalPage({
   onDeleted,
   edits,
   onEdited,
+  onAsk,
 }: {
   searchFor: { text: string } | null; // words from Ask, searched at once with no filters; "" shows the latest notes
   visit: number; // goes up each time the page is shown (0 = not shown yet): the counts and the dropdown reload
@@ -28,11 +45,13 @@ export default function JournalPage({
   onDeleted: (noteId: number) => void;
   edits: number; // notes corrected on any page
   onEdited: () => void;
+  onAsk: (text: string) => void; // the words go to the agent's box
 }) {
   const [query, setQuery] = useState("");
   const [bodyParts, setBodyParts] = useState<string[]>([]);
   const [bodyPart, setBodyPart] = useState("");
   const [minSeverity, setMinSeverity] = useState(0); // 0 means "any"
+  const [dateRange, setDateRange] = useState(""); // "" means any time
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -67,7 +86,7 @@ export default function JournalPage({
         if (!keepRows) setSearches((n) => n + 1);
       })
       .catch((failure: unknown) => {
-        if (thisRequest === latest.current) setNotesError(messageFor(failure, "Loading the notes failed. Are all 3 services running?"));
+        if (thisRequest === latest.current) setNotesError(messageFor(failure, "Loading the notes failed. Try again in a moment."));
       })
       .finally(() => {
         if (thisRequest === latest.current) setLoading(false);
@@ -119,9 +138,7 @@ export default function JournalPage({
     setSeen(searchFor);
     setQuery(searchFor?.text.slice(0, 1000) ?? "");
     setBodyPart("");
-    setMinSeverity(0);
-    setDateFrom("");
-    setDateTo("");
+    clearFilters();
     setTypedSearch(Boolean(searchFor?.text));
     setDocumentFilters(null);
     setFound(null);
@@ -176,13 +193,23 @@ export default function JournalPage({
     );
   }, [documents, documentFilters]);
 
+  function clearFilters() {
+    setBodyPart("");
+    setMinSeverity(0);
+    setDateRange("");
+    setDateFrom("");
+    setDateTo("");
+  }
+
   // Show the notes for what is typed and the filters that are set (only those are sent).
   function showNotes() {
     const filters: JournalFilters = {};
     if (chosenBodyPart) filters.body_part = chosenBodyPart;
     if (minSeverity > 0) filters.min_severity = minSeverity;
-    if (dateFrom) filters.date_from = dateFrom;
-    if (dateTo) filters.date_to = dateTo;
+    if (dateRange === "own") {
+      if (dateFrom) filters.date_from = dateFrom;
+      if (dateTo) filters.date_to = dateTo;
+    } else if (dateRange) filters.date_from = daysAgo(Number(dateRange));
     const text = query.trim();
     if (!text && Object.keys(filters).length === 0) {
       // nothing to search by: back to the latest notes
@@ -224,7 +251,7 @@ export default function JournalPage({
         <>
           <RecordCard {...record} />
           <BodyPartsCard
-            title="Most noted"
+            title="Body parts"
             injuries={[...(record.injuries ?? [])].sort((a, b) => b.note_count - a.note_count)}
             limit={5}
           />
@@ -232,52 +259,82 @@ export default function JournalPage({
       }
     >
       <form onSubmit={handleSubmit} className="search">
-        <div className="search-row">
+        <div className="search-top soft-box">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
           <input
             type="search"
-            placeholder="optional, e.g. pain after running"
+            aria-label="Words to search for"
+            placeholder="Search notes and PDFs"
             value={query}
             maxLength={1000}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <button type="submit" disabled={loading}>
-            {loading ? "Searching…" : "Search"}
-          </button>
+          <SendButton
+            label={loading ? "Searching…" : "Search"}
+            disabled={loading}
+            idle={!query.trim() && !chosenBodyPart && !minSeverity && !dateRange && found === null}
+          />
         </div>
 
-        <div className="filters">
-          <label>
+        <div className="search-filters">
+          <label className="filter">
             Body part
-            <select value={chosenBodyPart} onChange={(event) => setBodyPart(event.target.value)}>
-              <option value="">Any</option>
-              {allBodyParts.map((part) => (
-                <option key={part} value={part}>
-                  {sentenceCase(part)}
-                </option>
-              ))}
-            </select>
+            <span className="drop">
+              <select aria-label="Body part" value={chosenBodyPart} onChange={(event) => setBodyPart(event.target.value)}>
+                <option value="">Any</option>
+                {allBodyParts.map((part) => (
+                  <option key={part} value={part}>
+                    {sentenceCase(part)}
+                  </option>
+                ))}
+              </select>
+            </span>
           </label>
 
-          <label>
-            Min severity: {minSeverity === 0 ? "any" : minSeverity}
-            <input
-              type="range"
-              min={0}
-              max={10}
-              value={minSeverity}
-              onChange={(event) => setMinSeverity(Number(event.target.value))}
-            />
+          <label className="filter">
+            Date
+            <span className="drop">
+              <select aria-label="Date" value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
+                <option value="">Any time</option>
+                {DATE_RANGES.map(([days, words]) => (
+                  <option key={days} value={days}>
+                    {words}
+                  </option>
+                ))}
+                <option value="own">Custom</option>
+              </select>
+            </span>
           </label>
 
-          <label>
-            From
-            <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
-          </label>
+          <PainSlider
+            label="Lowest pain"
+            name="Lowest pain level"
+            value={minSeverity}
+            words={minSeverity === 0 ? "Any" : `${minSeverity} or more`}
+            onChange={setMinSeverity}
+          />
 
-          <label>
-            To
-            <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
-          </label>
+          {dateRange === "own" && (
+            <>
+              <label className="filter">
+                From
+                <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
+              </label>
+              <label className="filter">
+                To
+                <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
+              </label>
+            </>
+          )}
+
+          {(chosenBodyPart || minSeverity > 0 || dateRange) && (
+            <button type="button" className="clear-filters" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
         </div>
       </form>
 
@@ -307,7 +364,12 @@ export default function JournalPage({
         <p className="empty">PDFs have no pain level, so they aren't included.</p>
       )}
       {notes !== null && typedSearch && documents.length > 0 && (
-        <p className="empty">Documents aren't searched by text here. Ask about them on the "Ask your journal" page.</p>
+        <p className="empty">Documents aren't searched by text here, but the agent can answer about them.</p>
+      )}
+      {notes !== null && typedSearch && query.trim() && (notes.length === 0 || documents.length > 0) && (
+        <button type="button" className="secondary" onClick={() => onAsk(query.trim())}>
+          Ask the agent about this
+        </button>
       )}
     </PageLayout>
   );

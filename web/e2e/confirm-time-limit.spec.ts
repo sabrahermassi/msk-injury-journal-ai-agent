@@ -90,3 +90,12 @@ test("a query that ran out of time failed: it saves nothing", async ({ page }) =
   await expect(page.locator(".decision")).toHaveText("Failed: The query took too long. It saves nothing, so you can ask again.");
   await page.locator(".confirm-card").screenshot({ path: test.info().outputPath("query.png") });
 });
+
+test("a lost connection on Save says so in plain words", async ({ page }) => {
+  await askToSave(page, MESSAGE);
+  await page.route("**/api/agent/confirm", (route) => route.abort());
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(page.locator(".decision")).toHaveText("Not sure: The connection was lost, so it may have saved. Try again: it is never saved twice.");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+});

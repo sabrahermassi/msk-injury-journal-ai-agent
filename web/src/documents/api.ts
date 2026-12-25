@@ -32,7 +32,7 @@ export class UploadFailed extends Error {
   }
 }
 
-const UPLOAD_FALLBACK = "Uploading failed. Are all 3 services running?";
+const UPLOAD_FALLBACK = "Uploading failed. Try again in a moment.";
 
 // The TS API answers a refusal as {"detail": {"code", "message"}} and its own failures as {"error"}. Only a coded refusal is
 // certain: any other failed answer (a gateway's 503, the API's 502 or 504) may have come after the file was saved.

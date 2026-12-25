@@ -2,44 +2,53 @@ import { callApi } from "./call-api";
 import { useEffect, useRef, useState } from "react";
 import { failure, messageFor } from "./server-message";
 
+type What = "PDF" | "note" | "fact";
+
 async function deleteAt(url: string): Promise<void> {
   const response = await callApi(url, { method: "DELETE" });
   // 404: already gone, for example when the answer to the first try was lost.
   if (!response.ok && response.status !== 404) throw await failure(response, "Deleting failed");
 }
 
-// Delete one saved thing for good. The second click, to confirm, is on the page itself.
-export default function DeleteButton({ url, what, onDeleted }: { url: string; what: "PDF" | "note" | "fact"; onDeleted: () => void }) {
-  const [step, setStep] = useState<"idle" | "asking" | "deleting">("idle");
+// The second click, to confirm. `onBusy` tells the row that a delete is on its way.
+export function DeleteQuestion({
+  url,
+  what,
+  onDeleted,
+  onCancel,
+  onBusy,
+}: {
+  url: string;
+  what: What;
+  onDeleted: () => void;
+  onCancel: () => void;
+  onBusy?: (busy: boolean) => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
-  const open = useRef<HTMLButtonElement>(null);
-  const closed = useRef(false); // Cancel was pressed: the focus goes back to the Delete button
 
-  // The button that had the focus is replaced: without this, a keyboard user is sent back to the top of the page.
+  // Without this, a keyboard user has to look for the question; after a failed delete it is asked again.
   useEffect(() => {
-    if (step === "asking") cancel.current?.focus();
-    if (step === "idle" && closed.current) open.current?.focus();
-  }, [step]);
+    if (!deleting) cancel.current?.focus();
+  }, [deleting]);
+
+  function busy(now: boolean) {
+    setDeleting(now);
+    onBusy?.(now);
+  }
 
   function handleDelete() {
-    setStep("deleting");
+    busy(true);
     setError("");
     deleteAt(url)
       .then(onDeleted)
       .catch((problem: unknown) => {
         setError(messageFor(problem, `Deleting this ${what} failed. Try again.`));
-        setStep("asking");
+        busy(false);
       });
   }
 
-  if (step === "idle") {
-    return (
-      <button ref={open} type="button" className="secondary" aria-label={`Delete this ${what}`} onClick={() => setStep("asking")}>
-        Delete
-      </button>
-    );
-  }
   return (
     <div className="delete-confirm" role="group" aria-label={`Delete this ${what}?`}>
       <p>Delete this {what}? You can't undo this.</p>
@@ -50,23 +59,43 @@ export default function DeleteButton({ url, what, onDeleted }: { url: string; wh
       )}
       <div className="delete-buttons">
         {/* detail > 1: the second half of a double click on the first Delete button must not confirm. */}
-        <button type="button" className="secondary danger" disabled={step === "deleting"} onClick={(event) => event.detail <= 1 && handleDelete()}>
-          {step === "deleting" ? "Deleting…" : "Yes, delete"}
+        <button type="button" className="secondary danger" disabled={deleting} onClick={(event) => event.detail <= 1 && handleDelete()}>
+          {deleting ? "Deleting…" : "Yes, delete"}
         </button>
-        <button
-          ref={cancel}
-          type="button"
-          className="secondary"
-          disabled={step === "deleting"}
-          onClick={() => {
-            closed.current = true;
-            setError("");
-            setStep("idle");
-          }}
-        >
+        <button ref={cancel} type="button" className="secondary" disabled={deleting} onClick={onCancel}>
           Cancel
         </button>
       </div>
     </div>
+  );
+}
+
+// Delete a saved PDF or fact for good. The question takes the button's place; a note asks below its row (NoteList).
+export default function DeleteButton({ url, what, onDeleted }: { url: string; what: Exclude<What, "note">; onDeleted: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const open = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false); // the focus goes back to the Delete button
+
+  useEffect(() => {
+    if (!asking && cancelled.current) open.current?.focus();
+  }, [asking]);
+
+  if (!asking) {
+    return (
+      <button ref={open} type="button" className="secondary" aria-label={`Delete this ${what}`} onClick={() => setAsking(true)}>
+        Delete
+      </button>
+    );
+  }
+  return (
+    <DeleteQuestion
+      url={url}
+      what={what}
+      onDeleted={onDeleted}
+      onCancel={() => {
+        cancelled.current = true;
+        setAsking(false);
+      }}
+    />
   );
 }

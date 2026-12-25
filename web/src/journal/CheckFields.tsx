@@ -3,6 +3,7 @@ import { fetchNote } from "../ask-notes/api";
 import { messageFor } from "../server-message";
 import { fixFields, type NoteFields } from "./api";
 import Failed from "./Failed";
+import PainSlider from "./PainSlider";
 
 // The fields the model read from the note just saved, to confirm or fix. Each saved note gets its own form (a new `key`), so a
 // late answer about a note that was skipped or deleted can't change the next one.
@@ -51,7 +52,7 @@ export default function CheckFields({
         setFieldsLoaded(true);
       })
       .catch((failure: unknown) => {
-        if (current) setFieldsError(`The note is saved, but the fields it read couldn't be loaded. ${messageFor(failure, "")}`.trim());
+        if (current) setFieldsError(`The note is saved, but its details couldn't be loaded. ${messageFor(failure, "")}`.trim());
       });
     return () => {
       current = false;
@@ -73,14 +74,14 @@ export default function CheckFields({
         onSaved();
         if (shown.current) onFixed();
       })
-      .catch((failure: unknown) => setError(messageFor(failure, "Saving the fixes failed. Check the fields and try again.")))
+      .catch((failure: unknown) => setError(messageFor(failure, "Saving the fixes failed. Check the details and try again.")))
       .finally(() => setFixing(false));
   }
 
   return (
     <div className="confirm">
       <p>
-        {created !== undefined && `${created ? "Saved." : "This note was already saved."} ${fieldsLoaded ? "Are these fields right? " : ""}`}
+        {created !== undefined && `${created ? "Saved." : "This note was already saved."} ${fieldsLoaded ? "Are these details right? " : ""}`}
         {fieldsLoaded && "Fix any that are wrong; leave one empty if it isn't known."}
       </p>
       {fieldsError && (
@@ -92,42 +93,38 @@ export default function CheckFields({
           }}
         />
       )}
-      {!fieldsLoaded && !fieldsError && <p className="loading">Loading the fields it read…</p>}
+      {!fieldsLoaded && !fieldsError && <p className="loading">Loading the details…</p>}
       {fieldsLoaded && (
         <fieldset className="confirm-fields" disabled={fixing}>
           <div className="filters">
-            <label>
+            <label className="filter">
               Body part
               <input value={bodyPart} maxLength={100} onChange={(event) => setBodyPart(event.target.value)} />
             </label>
-            <label>
-              Severity
-              <select value={severity} onChange={(event) => setSeverity(event.target.value)}>
-                <option value="">Unknown</option>
-                {Array.from({ length: 10 }, (_, i) => String(i + 1)).map((level) => (
-                  <option key={level} value={level}>
-                    {level}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
+            <label className="filter">
               Date
               <input type="date" value={noteDate} onChange={(event) => setNoteDate(event.target.value)} />
             </label>
+            <PainSlider
+              label="Pain"
+              name="Pain level"
+              value={Number(severity || 0)}
+              words={severity ? `${severity} out of 10` : "Not known"}
+              onChange={(level) => setSeverity(level ? String(level) : "")}
+            />
           </div>
         </fieldset>
       )}
       {error && <p className="error">{error}</p>}
       <div className="confirm-buttons">
-        <button type="button" className={changed || created === undefined ? "secondary" : undefined} disabled={fixing} onClick={onSkip}>
-          {created === undefined ? "Cancel" : fieldsLoaded ? "Looks right" : "Skip"}
-        </button>
         {fieldsLoaded && (
           <button type="button" className={changed ? undefined : "secondary"} disabled={fixing || !changed} onClick={handleFix}>
             {fixing ? "Saving…" : "Save fixes"}
           </button>
         )}
+        <button type="button" className={changed || created === undefined ? "secondary" : undefined} disabled={fixing} onClick={onSkip}>
+          {created === undefined ? "Cancel" : fieldsLoaded ? "Looks right" : "Skip"}
+        </button>
       </div>
     </div>
   );

@@ -21,11 +21,11 @@ agent uses.
 ## How it works
 
 - **Filters are plain SQL**: body part matches when it contains the text, any case ("knee" also finds
-  "Right knee"); severity is a minimum (6 includes 7); From and To include both dates. No
+  "Right knee"); Lowest pain is a minimum (6 includes 7); Date is the last 30 days, 3 months or year, or your own From and To, which include both days. No
   language model guesses them, unlike the agent's searchNotes, which has no date filter and reads the
   filters from your words. A note without a date never matches a date filter. The page filters your PDFs
   itself, with the same body part and date rules.
-- **Before a search, or with no text and no filter**, the page lists your newest 50 notes and every PDF, under **Your latest entries**;
+- **Before a search, or with no text and no filter**, the page lists your newest 50 notes and every PDF, under **Latest entries**;
   **View all** on Your progress opens this list. After a search the results stay, also when you leave Search and come back.
 - **No text, with filters**: the newest notes that pass them first, notes without a date last.
 - **Text**: the same search the agent uses (`best_search`): BM25 and vector search fetch 50 chunks,
@@ -61,16 +61,21 @@ agent uses.
 - **Checks** (Zod, then Python again): body part up to 100 characters, no NUL; severity a whole number 1–10;
   a real date; all three keys sent, no others. A note that isn't yours is a 404. The fix is an `UPDATE` with
   parameters, on `id` and `user_id`, and the log keeps the note id only.
-- Below the box, **Latest notes** lists your newest notes, 5 rows at first. After saving, fixing or editing
+- Below the box, **Latest entries** lists your newest notes, 5 rows at first. After saving, fixing or editing
   a note on any page, the open lists and counts reload. The Search page's body part dropdown reloads each time you open it.
 - A draft note and half-typed PDF corrections stay when you switch pages, and the lists and counts reload on
   each visit.
 
+A pain level is coloured wherever it stands as a number of its own: green for 1-3, amber for 4-6, red for 7-10. The colour only
+groups the number you gave, and the number is always written too.
+
 ## Deleting a note
 
-- Each note in the results and in **Latest notes** has an **Edit** button, to correct its body part, severity and date at any time.
-- Each note in the results and in **Latest notes** has a **Delete** button. A second click on the page confirms it. It is final:
+- Each note in the results and in **Latest entries** has an **Edit details** button, to correct its body part, pain level and date at any time.
+- Each note in the results and in **Latest entries** has a **Delete** button. A second click on the page confirms it. It is final:
   no trash and no undo.
+- A note shows its edit fields or the delete question, never both: opening one closes the other, and unsaved changes in the fields
+  are dropped. **Cancel** closes the question and opens nothing.
 - The note's chunks go with it, so search, the chart, the body part dropdown and the doctor summary no longer show it. The same
   text can be saved again.
 - Every open chat of yours on the Ask page forgets its memory. An answer already on the page can still show a quote from the note;
@@ -79,11 +84,11 @@ agent uses.
 
 ## Injury timeline
 
-- A line chart of severity (0–10) by date for one body part; the dropdown picks it, the one with the most
-  notes first. Hover or tab to a point for its date and severity; "Show as a table" lists them.
+- A line chart of pain level (0–10) by date for one body part; the dropdown picks it, the one with the most
+  notes first. Hover or tab to a point for its date and pain level; "Show as a table" lists them.
 - One SQL query on the saved fields (`GET /journal/timeline`): no language model. It sends note ids and
   fields only, never note text. Body parts are in lower case, like the dropdown.
-- A note without a date, a severity or a body part can't be placed, so it isn't on the chart. Fixing its
+- A note without a date, a pain level or a body part can't be placed, so it isn't on the chart. Fixing its
   fields puts it there. Up to 1,000 points.
 - Drawn in plain SVG: no chart library, so no new dependency. It is on Your progress, and reloads each time you open it.
 
@@ -92,8 +97,8 @@ agent uses.
 - A sidebar page to show at a visit. You choose one or more pain areas and press "Write my summary"; the button is grey until you choose, and until then the page shows an outline of what will come.
 - The result is one sheet by topic: when it started, where it hurts, how it has gone, what you tried, what helped, what did not, tests and diagnosis, medicines, and where you are now. Topics with nothing in them are listed together at the end, under "Nothing found for".
 - Every line has a numbered source on the side. A note source opens the note under it, with the quoted words marked; a PDF source opens the PDF.
-- "At a glance" above the sheet and "Quick facts" beside it repeat saved facts, by plain code. They have no source numbers.
-- You can remove a wrong line, and its fact leaves the banner and quick facts too. Print shows only the sheet and its sources. Nothing is saved: the sheet is gone after a reload, and when the facts it used change.
+- "Quick facts" beside the sheet shows the first date, the highest and latest pain and the number of entries, by plain code. The sheet does not repeat them, and they have no source numbers.
+- You can remove a wrong line from the sheet. Print shows the quick facts, the sheet and its sources. Nothing is saved: the sheet is gone after a reload, and when the facts it used change.
 - Entries with no body part are not offered, because they can be about different injuries. The page says how many there are.
 - **Facts, by plain code** (`app/journal/summary.py`, `GET /journal/summary`, no model): first date, first cause noted, side, first, latest and highest pain, and the diagnoses, follow-ups and medications from the PDFs. They are only as right as the saved fields, which the model read and you can correct.
 - Body parts are grouped with "left", "right", "both" and "bilateral" removed. "Back" and "lower back" stay separate injuries.
@@ -130,7 +135,7 @@ agent uses.
 ## Loading and errors
 
 - On the first load, the page says so ("Searching your notes…", "Loading the timeline…", "Loading your
-  latest notes…"). A later refresh is silent: the old list or chart stays until the new one arrives. The
+  latest entries…"). A later refresh is silent: the old list or chart stays until the new one arrives. The
   button that started it is disabled, so a double click sends nothing twice.
 - A failed load says what probably went wrong and has a **Try again** button that sends the same request.
   Notes, body parts, the timeline and the counts on the right fail separately: one failing never hides the others.

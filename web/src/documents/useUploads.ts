@@ -47,7 +47,7 @@ export function useUploads() {
         change(key, { status: result.created ? "saved" : "already", message: resultMessage(result) });
       } catch (failure) {
         const unsure = failure instanceof UploadFailed && failure.uncertain;
-        change(key, { status: unsure ? "unsure" : "refused", message: failure instanceof UploadFailed ? failure.message : "Uploading failed. Are all 3 services running?" });
+        change(key, { status: unsure ? "unsure" : "refused", message: failure instanceof UploadFailed ? failure.message : "Uploading failed. Try again in a moment." });
       }
       setFinished((n) => n + 1);
     }

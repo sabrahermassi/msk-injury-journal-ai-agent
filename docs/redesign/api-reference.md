@@ -174,7 +174,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | `400` | `{"error": "Invalid note.", "issues": [...]}` | The request fails the schema. |
 | `503` | `{"error": "..."}`, Python's message | The database can't be reached, or Ollama is down or too slow. |
 | `504` | `{"error": "Saving this note took too long. It may still finish. You can try again: the same note is not saved twice."}` | It took longer than 180 s. |
-| `502` | `{"error": "Saving failed. Is the AI service running?"}` | Python failed or can't be reached. |
+| `502` | `{"error": "Saving failed. Try again in a moment."}` | Python failed or can't be reached. |
 
 ### `GET /api/notes/:id`
 

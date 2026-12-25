@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import SendButton from "../SendButton";
 import { flushSync } from "react-dom";
 import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
@@ -8,6 +9,7 @@ import {
   decideWrite,
   InvalidQuestionError,
   MAX_QUESTION_LENGTH,
+  NOT_FOUND,
   streamTrace,
   UnsureDecision,
   type CheckEvent,
@@ -189,7 +191,10 @@ const STARTERS = [
 ];
 
 // Before the first question: a centred ask box. After it: each question with its steps and answer, its sources beside them.
-export default function AgentPage({ onSearch }: { onSearch: (text: string) => void }) {
+export default function AgentPage({ askFor, onSearch }: {
+  askFor: { text: string } | null; // words from Search, put in the box but not sent
+  onSearch: (text: string) => void;
+}) {
   const [conversationId] = useState(() => crypto.randomUUID()); // memory lives on the server, per id
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -218,6 +223,15 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
     if (turns.length > 1) newest.current?.scrollIntoView({ block: "start" });
   }, [turns.length]);
 
+  const [seenAsk, setSeenAsk] = useState(askFor);
+  if (askFor !== seenAsk) {
+    setSeenAsk(askFor);
+    setQuestion(askFor?.text.slice(0, MAX_QUESTION_LENGTH) ?? "");
+  }
+  useEffect(() => {
+    if (askFor) input.current?.focus();
+  }, [askFor]);
+
   // quiet: the page opened this note by itself, so a failure says nothing until you click the source.
   async function openCitation(turn: number, citation: NoteCitation, quiet = false) {
     const thisLookup = ++lookup.current;
@@ -232,7 +246,7 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
       const message =
         failure instanceof NoteNotFound
           ? "This note was not found. It may have been deleted."
-          : messageFor(failure, "Could not load that note. Is the AI service running?");
+          : messageFor(failure, "Could not load that note. Try again in a moment.");
       if (thisLookup === lookup.current) setNoteProblem({ turn, message });
     } finally {
       if (thisLookup === lookup.current) setOpening(null);
@@ -321,6 +335,14 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
     }
   }
 
+  // Leaving the stream also stops the run on the server. Nothing is saved without a Confirm.
+  function stop() {
+    controller.current?.abort();
+    setRunning(false);
+    update(turns.length - 1, { error: "Stopped.", draft: "" });
+    input.current?.focus();
+  }
+
   async function decide(index: number, { key, tool }: { key: string; tool: string }, decision: "confirm" | "cancel") {
     const before = turns[index];
     // disabled at once: a double click sends nothing twice
@@ -344,6 +366,14 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
       }
       if (error instanceof UnsureDecision) {
         update(index, TOO_SLOW[tool] ?? { decision: error.message, outcome: "unsure" });
+        return;
+      }
+      // A TypeError is the browser's own "Failed to fetch": no answer came, so a Confirm that writes may have saved.
+      if (error instanceof TypeError) {
+        const unsure = decision === "confirm" && tool !== "askDatabase";
+        update(index, unsure
+          ? { decision: "The connection was lost, so it may have saved. Try again: it is never saved twice.", outcome: "unsure" }
+          : { decision: "The connection was lost. Try again.", outcome: "refused" });
         return;
       }
       update(index, { decision: error instanceof Error ? error.message : "Saving failed. Try again.", outcome: "refused" });
@@ -375,7 +405,7 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
       </p>
 
       {/* One tree before and after the first question, so the ask box keeps the focus. */}
-      <div className={empty ? "start" : "columns"}>
+      <div className={empty ? "start ask-start" : "columns"}>
         <div className="column">
           <header className={empty ? "page-head start-head" : "visually-hidden"}>
             <h1>
@@ -477,6 +507,11 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
                         )}
                       </p>
                     )}
+                    {turn.done.answer === NOT_FOUND && (
+                      <button type="button" className="secondary" onClick={() => onSearch(turn.question)}>
+                        Search your journal for this
+                      </button>
+                    )}
                     {turn.done.pending && (
                       <ConfirmCardView
                         card={turn.done.pending.card}
@@ -507,7 +542,7 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
             );
           })}
 
-          <form onSubmit={handleSubmit} className={empty ? "search-row ask-box" : "search-row"}>
+          <form onSubmit={handleSubmit} className={empty ? "search-row soft-box ask-box" : "search-row soft-box ask-line"}>
             <input
               ref={input}
               type="search"
@@ -516,9 +551,7 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
               maxLength={MAX_QUESTION_LENGTH}
               onChange={(event) => setQuestion(event.target.value)}
             />
-            <button type="submit" disabled={!question.trim() || running || unfinished}>
-              Ask
-            </button>
+            <SendButton label="Ask" disabled={!question.trim() || unfinished} onStop={running ? stop : undefined} />
           </form>
 
           {empty && (
@@ -548,8 +581,6 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
               <p className="quiet">Answers come from your notes and PDFs, with the quotes they came from.</p>
             </>
           )}
-
-          <Facts version={factsSaved} />
         </div>
 
         {shown && shown.done?.emergency?.level !== "crisis" && (
@@ -583,7 +614,7 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
                           rel="noopener noreferrer"
                           onClick={() => showSource(shownIndex, citationIndex, citation)}
                         >
-                          {body(`${[citation.title, `page ${citation.page}`, citation.section_title].filter(Boolean).join(" · ")} · Open the PDF`)}
+                          {body(`${[citation.title, `page ${citation.page}`, citation.section_title].filter(Boolean).join(" · ")} · Open PDF`)}
                         </a>
                       ) : (
                         <button type="button" className="cite" aria-current={on} onClick={() => showSource(shownIndex, citationIndex, citation)}>
@@ -626,6 +657,8 @@ export default function AgentPage({ onSearch }: { onSearch: (text: string) => vo
             )}
           </aside>
         )}
+
+        <Facts version={factsSaved} />
       </div>
     </main>
   );

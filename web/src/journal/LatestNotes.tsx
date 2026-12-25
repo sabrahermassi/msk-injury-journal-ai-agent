@@ -23,11 +23,11 @@ export default function LatestNotes({
   return (
     <>
       {latest.error && <Failed message={latest.error} onRetry={latest.retry} />}
-      {!notes && !latest.error && <p className="loading">Loading your latest notes…</p>}
+      {!notes && !latest.error && <p className="loading">Loading your latest entries…</p>}
       {notes && notes.length === 0 && documents.length === 0 && <p className="empty">No entries yet. Add one with New entry.</p>}
       {notes && (notes.length > 0 || documents.length > 0) && (
         <>
-          <h2 className="section-title">Your latest entries</h2>
+          <h2 className="section-title">Latest entries</h2>
           {latest.notes?.length === 50 && <p className="result-count">The newest 50 notes. Search to find older ones.</p>}
           <NoteList
             notes={notes}

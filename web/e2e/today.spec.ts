@@ -90,7 +90,7 @@ test("View all opens Search with the latest notes, and a recent row opens its ow
   await expect(row.locator(".note-text")).toHaveText("Made-up note.");
 
   await page.getByRole("button", { name: "View all" }).click();
-  await expect(page.getByRole("heading", { name: "Your latest entries" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest entries" })).toBeVisible();
 });
 
 test("half-typed PDF corrections and a draft note are still there after another page", async ({ page }) => {
@@ -104,7 +104,7 @@ test("half-typed PDF corrections and a draft note are still there after another 
   await page.getByRole("button", { name: "New entry" }).click();
   await page.getByLabel("New note").fill("Made-up draft.");
   await page.getByRole("button", { name: "Upload a PDF" }).click();
-  await page.getByRole("button", { name: "Check fields" }).click();
+  await page.getByRole("button", { name: "Edit details" }).click();
   await page.getByLabel("Doctor").fill("Dr. Made-up");
 
   await page.getByRole("button", { name: "Write a note" }).click();

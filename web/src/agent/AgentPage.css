@@ -1,8 +1,22 @@
-/* Before the first question: the box and its three starting cards, centred. */
+/* A page before you have asked for anything: Ask, and the Doctor summary. */
 .start {
   max-width: 760px;
   margin: 0 auto;
   padding-top: 54px;
+}
+
+/* Ask only: the box and its three starting cards, in the middle of the page. */
+main:has(.ask-start) {
+  max-width: none;
+}
+
+.start.ask-start {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  min-height: calc(100dvh - var(--page-top) - var(--page-bottom));
+  padding-top: 24px; /* evens out the page's deeper bottom padding */
 }
 
 /* The shared page heading, centred. */
@@ -43,14 +57,14 @@
   width: 100%;
   height: 100%;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-start;
   gap: 4px;
   padding: 18px;
   border-color: var(--border);
   border-radius: var(--radius-card);
   background: var(--card);
-  text-align: left;
+  text-align: center;
 }
 
 .starter-icon {
@@ -211,7 +225,7 @@
 /* The sources, and the note one of them came from, beside the answers. */
 .side h2 {
   margin: 0 0 12px;
-  font-size: 1.1875rem;
+  font-size: var(--text-card);
 }
 
 .side-question,
@@ -250,9 +264,8 @@
 /* The emergency check: its own box above the answer. A crisis box stands alone. */
 .emergency {
   padding: 14px 18px;
-  background: var(--card);
-  border: 1px solid var(--error);
-  border-left: 4px solid var(--error);
+  background: var(--pain-high-bg);
+  border: 2px solid var(--error);
   border-radius: var(--radius-card);
   line-height: 1.55;
 }
@@ -323,12 +336,12 @@ a.cite {
 button.cite:hover:not(:disabled),
 a.cite:hover {
   filter: none;
-  border-color: var(--input);
+  border-color: var(--focus-line);
 }
 
 button.cite[aria-current="true"],
 a.cite[aria-current="true"] {
-  border-color: var(--accent);
+  border-color: var(--focus-line);
   background: color-mix(in oklab, var(--sage) 35%, transparent);
 }
 
@@ -378,7 +391,7 @@ mark {
 .confirm-card h3 {
   margin: 0 0 10px;
   font-family: var(--serif);
-  font-size: 1.1875rem;
+  font-size: var(--text-card);
   font-weight: 500;
 }
 
@@ -553,6 +566,30 @@ mark {
   font-size: var(--text-secondary);
 }
 
+/* Beside sources it stays under the answers; in one column it comes after the sources. */
+.columns:has(> .facts) {
+  grid-template-rows: auto 1fr;
+}
+
+.columns:has(> .facts) > .side {
+  grid-area: 1 / 2 / span 2;
+}
+
+.columns > .facts {
+  grid-column: 1;
+  margin-top: 0;
+}
+
+@media (max-width: 1100px) {
+  .columns:has(> .facts) {
+    grid-template-rows: none;
+  }
+
+  .columns:has(> .facts) > .side {
+    grid-area: auto;
+  }
+}
+
 .facts summary {
   color: var(--muted);
   cursor: pointer;
@@ -590,15 +627,17 @@ mark {
 .ask-box {
   flex-direction: column;
   padding: 14px;
-  background: var(--card);
-  border: 1px solid var(--input);
-  border-radius: var(--radius-card);
 }
 
 .search-row.ask-box input {
   padding: 18px 8px 34px;
-  border-color: transparent;
-  font-size: 1.125rem;
+  font-size: var(--text-card);
+}
+
+/* After the first question the box is one line. */
+.search-row.ask-line {
+  align-items: center;
+  padding: 8px 8px 8px 8px;
 }
 
 .ask-box button {
@@ -614,7 +653,9 @@ mark {
     font-size: 1.375rem;
   }
 
-  .start {
+  .start,
+  .start.ask-start {
+    min-height: 0;
     padding-top: 0;
   }
 

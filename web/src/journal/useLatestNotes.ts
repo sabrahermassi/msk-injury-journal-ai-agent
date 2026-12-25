@@ -17,7 +17,7 @@ export function useLatestNotes(version = 0) {
         setError("");
       })
       .catch((failure: unknown) => {
-        if (current) setError(messageFor(failure, "Could not load your latest notes. Are all 3 services running?"));
+        if (current) setError(messageFor(failure, "Could not load your latest entries. Try again in a moment."));
       });
     return () => {
       current = false;

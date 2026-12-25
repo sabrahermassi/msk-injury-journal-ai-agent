@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AgentPage from "./agent/AgentPage";
 import JournalPage from "./journal/JournalPage";
 import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
@@ -22,6 +22,19 @@ const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] 
 function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: () => void; onDeleted: () => void }) {
   const [page, setPage] = useState<Page>("today");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [menuOpen]);
+
   const [journalVisit, setJournalVisit] = useState(0); // goes up each time Search is opened: it reloads
   const [summaryVisit, setSummaryVisit] = useState(0); // and for the Doctor summary
   const [newVisit, setNewVisit] = useState(0); // and for New entry
@@ -31,6 +44,8 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
 
   // For Search: a question the agent could not answer, or "" for View all. A new object each time searches again.
   const [searchFor, setSearchFor] = useState<{ text: string } | null>(null);
+
+  const [askFor, setAskFor] = useState<{ text: string } | null>(null); // a search handed to the agent
 
   const [edits, setEdits] = useState(0); // goes up with each corrected note: lists and counts reload
   const noteEdited = () => setEdits((n) => n + 1);
@@ -59,6 +74,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
     <div className="app">
       <header className="topbar">
         <button
+          ref={menuButton}
           type="button"
           className="menu-button"
           aria-label="Menu"
@@ -105,7 +121,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
           <button type="button" className="quiet" aria-current={page === "delete" ? "page" : undefined} onClick={() => go("delete")}>
             Delete my account
           </button>
-          <p>Runs locally · your notes stay on this machine</p>
+          <p>Your notes are shown only to you.</p>
         </div>
       </aside>
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
@@ -126,6 +142,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
         )}
         <div className="page" hidden={page !== "agent"}>
           <AgentPage
+            askFor={askFor}
             onSearch={(text) => {
               setSearchFor({ text });
               go("journal");
@@ -138,7 +155,10 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
           </div>
         )}
         <div className="page" hidden={page !== "journal"}>
-          <JournalPage visit={journalVisit} searchFor={searchFor} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} onEdited={noteEdited} />
+          <JournalPage visit={journalVisit} searchFor={searchFor} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} onEdited={noteEdited} onAsk={(text) => {
+            setAskFor({ text });
+            go("agent");
+          }} />
         </div>
         <div className="page" hidden={page !== "summary"}>
           <SummaryPage visit={summaryVisit} />

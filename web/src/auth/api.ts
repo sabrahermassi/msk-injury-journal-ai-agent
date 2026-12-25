@@ -31,6 +31,6 @@ export type Me = { email: string | null };
 export async function fetchMe(): Promise<Me | null> {
   const response = await callApi("/api/auth/me");
   if (response.status === 401) return null;
-  if (!response.ok) throw await failure(response, "The app could not be reached. Are all 3 services running?");
+  if (!response.ok) throw await failure(response, "The app could not be reached. Try again in a moment.");
   return response.json();
 }

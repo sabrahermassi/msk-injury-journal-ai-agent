@@ -23,7 +23,7 @@ export default function Facts({ version }: { version: number }) {
         setError("");
       })
       .catch((failure: unknown) => {
-        if (current) setError(messageFor(failure, "Could not load what the agent remembers. Are all 3 services running?"));
+        if (current) setError(messageFor(failure, "Could not load what the agent remembers. Try again in a moment."));
       });
     return () => {
       current = false;
