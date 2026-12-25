@@ -974,6 +974,7 @@ button.secondary.pane-close {
   .desk .thread,
   .paper-wrap,
   .desk .rail-work {
+    position: relative; /* or a hidden label down the list makes the whole page taller, and it jumps */
     overflow-y: auto;
   }
 

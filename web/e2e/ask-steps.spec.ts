@@ -53,6 +53,9 @@ async function ask(page: Page, question = "Made-up question?") {
   await box.press("Enter");
 }
 
+// Sends what follows the "hold".
+const finish = (page: Page) => page.evaluate(() => (window as unknown as { finish: () => void }).finish());
+
 // The steps of the open question: a list inside a step is not a step.
 const rows = (page: Page) => page.getByRole("list", { name: "What the agent did" }).locator(":scope > li");
 
@@ -178,6 +181,16 @@ test("picking a source far down the list brings its highlighted words into view"
   await expect(page.locator(".note mark")).toBeInViewport();
 });
 
+test("many questions never make the page itself scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const long = [done({ answer: "Made-up answer. ".repeat(60) })];
+  await start(page, long, long, long, long);
+  for (const question of ["First?", "Second?", "Third?", "Fourth?"]) await ask(page, question);
+  await expect(page.getByRole("heading", { name: "You: Fourth?" })).toBeInViewport();
+  const extra = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  await expect.poll(extra).toBe(0);
+});
+
 test("a follow-up question is brought into view", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 500 });
   const long = done({ answer: "Made-up answer. ".repeat(60) });
@@ -185,6 +198,55 @@ test("a follow-up question is brought into view", async ({ page }) => {
   for (const question of ["First?", "Second?", "Third?"]) await ask(page, question);
   await expect(page.getByRole("heading", { name: "You: Third?" })).toBeInViewport();
   await expect(rows(page).last()).toBeInViewport();
+});
+
+const longText = { type: "text", text: "Made-up line. ".repeat(200) };
+const scrolled = (page: Page) => page.evaluate(() => new Promise((ready) => requestAnimationFrame(() => requestAnimationFrame(ready))));
+
+for (const [where, width] of [["beside the history", 1440], ["on a phone", 390]] as const) {
+  test(`${where}, the chat follows the answer as it is written`, async ({ page }) => {
+    await start(page, [longText, { type: "hold" }, { type: "text", text: "The last words." }]);
+    await page.setViewportSize({ width, height: 600 });
+    await ask(page);
+    await expect(page.getByText("Writing… not checked yet")).toBeInViewport();
+    await finish(page);
+    await expect(page.locator(".draft")).toContainText("The last words.");
+    await expect(page.getByText("Writing… not checked yet")).toBeInViewport();
+  });
+
+  test(`${where}, scrolling back stops the chat following`, async ({ page }) => {
+    await start(page, [longText, { type: "hold" }, done({ answer: "Made-up answer. ".repeat(200) })]);
+    await page.setViewportSize({ width, height: 600 });
+    await ask(page);
+    await expect(page.getByText("Writing… not checked yet")).toBeInViewport();
+    await page.getByRole("heading", { name: "You: Made-up question?" }).evaluate((heading) => heading.scrollIntoView());
+    await scrolled(page);
+    await finish(page);
+    await expect(page.getByRole("status").first()).toHaveText("Answer ready.");
+    await expect(page.getByRole("heading", { name: "You: Made-up question?" })).toBeInViewport();
+  });
+}
+
+test("on a phone, text added while the end is still on screen does not move the page", async ({ page }) => {
+  await start(page, [longText, { type: "hold" }, { type: "text", text: "The last words." }]);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await ask(page);
+  await expect(page.getByText("Writing… not checked yet")).toBeInViewport();
+  await page.evaluate(() => window.scrollBy(0, 150));
+  await scrolled(page);
+  const at = () => page.evaluate(() => window.scrollY);
+  const before = await at();
+  await finish(page);
+  await expect(page.locator(".draft")).toContainText("The last words.");
+  expect(await at()).toBe(before);
+});
+
+test("a medical warning stays on screen while a long answer is written", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await start(page, [{ type: "emergency", level: "emergency", message: "Made-up warning." }, longText]);
+  await ask(page);
+  await expect(page.getByText("Made-up line.")).toHaveCount(1);
+  await expect(page.getByRole("alert")).toBeInViewport();
 });
 
 test("on a phone, an earlier question of the history opens its steps and its note again", async ({ page }) => {
@@ -297,7 +359,7 @@ test("a file shown during a run does not stay once it ends, after you looked at 
   await ask(page, "Second?");
   const history = page.getByRole("region", { name: "Agent history" });
   await history.getByRole("button", { name: /First\?/ }).click();
-  await page.evaluate(() => (window as unknown as { finish: () => void }).finish());
+  await finish(page);
   await expect(page.getByRole("status").first()).toHaveText("Answer ready.");
   await history.getByRole("button", { name: /Second\?/ }).click();
   await expect(page.getByRole("complementary", { name: "Sources" })).toHaveCount(0);

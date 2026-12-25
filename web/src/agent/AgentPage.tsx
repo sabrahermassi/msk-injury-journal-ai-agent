@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import SendButton from "../SendButton";
 import { fetchNote, NoteNotFound, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
@@ -312,6 +312,9 @@ function stepRows(turn: Turn): Row[] {
   return rows;
 }
 
+// Scrolled this close to the end of the newest answer still counts as reading along, in pixels.
+const FOLLOW_SLACK = 40;
+
 // reveal: you asked for this note, so the page moves to its highlight.
 type Opened = { turn: number; note: Note; citation: NoteCitation | null; reveal: boolean };
 
@@ -361,6 +364,8 @@ export default function AgentPage({ askFor, onSearch }: {
   const autoRead = useRef(false); // one found file already shows while this run works
   const highlight = useRef<HTMLElement>(null); // the quoted words in the open note
   const newest = useRef<HTMLElement>(null); // the latest question and its answer
+  const thread = useRef<HTMLDivElement>(null);
+  const follow = useRef(true); // false once you scroll away from the newest text
 
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -373,10 +378,37 @@ export default function AgentPage({ askFor, onSearch }: {
     if (shownCard) panel.current?.scrollIntoView({ block: "nearest" });
   }, [shownCard]);
 
-  // A follow-up is added below the earlier answers, often off the screen.
+  // Beside the other columns the chat scrolls by itself; in one column, or while short, the page does.
   useEffect(() => {
-    if (turns.length > 1) newest.current?.scrollIntoView({ block: "start" });
-  }, [turns.length]);
+    function onScroll() {
+      const box = thread.current;
+      const turn = newest.current;
+      if (!box || !turn) return;
+      if (box.scrollHeight > box.clientHeight) {
+        follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < FOLLOW_SLACK;
+      } else {
+        const { bottom } = turn.getBoundingClientRect();
+        follow.current = bottom >= 0 && bottom <= window.innerHeight + FOLLOW_SLACK;
+      }
+    }
+    document.addEventListener("scroll", onScroll, true); // capture: the chat's own scrolling does not bubble
+    return () => document.removeEventListener("scroll", onScroll, true);
+  }, []);
+
+  const latest = turns[turns.length - 1];
+  const warned = !!(latest?.emergency ?? latest?.done?.emergency);
+  // A medical warning is at the top of the answer: it is shown once, and the text below must not push it off the screen.
+  useLayoutEffect(() => {
+    if (warned) newest.current?.scrollIntoView({ block: "start" });
+  }, [turns.length, warned]);
+  useLayoutEffect(() => {
+    const box = thread.current;
+    const turn = newest.current;
+    if (warned || !follow.current || !box || !turn) return;
+    if (box.scrollHeight > box.clientHeight) box.scrollTop = box.scrollHeight;
+    // only ever downwards: the end still on screen may mean you are reading the steps below it
+    else if (turn.getBoundingClientRect().bottom > window.innerHeight) turn.scrollIntoView({ block: "end" });
+  }, [turns.length, latest?.draft, latest?.done, latest?.error, latest?.decision, warned]);
 
   const [seenAsk, setSeenAsk] = useState(askFor);
   if (askFor !== seenAsk) {
@@ -494,6 +526,7 @@ export default function AgentPage({ askFor, onSearch }: {
     setRunning(true);
     setSourcesOf(null);
     closeNote();
+    follow.current = true;
     picked.current = null;
     autoRead.current = false;
     setFolded(false);
@@ -714,7 +747,7 @@ export default function AgentPage({ askFor, onSearch }: {
               {empty && <p>Ask about your notes and PDFs, or tell it to save a note.</p>}
             </header>
 
-            <div className="thread">
+            <div className="thread" ref={thread}>
               {turns.map((turn, index) => {
                 const crisis = turn.done?.emergency?.level === "crisis";
                 return (
