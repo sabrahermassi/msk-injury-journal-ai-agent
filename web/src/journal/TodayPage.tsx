@@ -36,7 +36,7 @@ function greeting(hour: number) {
 }
 
 // Mounted only while shown, so every visit loads the newest notes.
-export default function TodayPage({ onViewAll }: { onViewAll: () => void }) {
+export default function TodayPage({ onNewEntry, onViewAll }: { onNewEntry: () => void; onViewAll: () => void }) {
   const latest = useLatestNotes();
   const recent = latest.notes?.slice(0, RECENT) ?? null;
   const record = useRecord(1);
@@ -61,7 +61,14 @@ export default function TodayPage({ onViewAll }: { onViewAll: () => void }) {
       </div>
       {latest.error && <Failed message={latest.error} onRetry={latest.retry} />}
       {recent === null && !latest.error && <p className="loading">Loading your latest notes…</p>}
-      {recent !== null && recent.length === 0 && <p className="empty">No notes yet. Write your first one with “New entry”.</p>}
+      {recent !== null && recent.length === 0 && (
+        <div className="first-note">
+          <p className="empty">No notes yet.</p>
+          <button type="button" onClick={onNewEntry}>
+            Write your first note
+          </button>
+        </div>
+      )}
       {recent !== null && recent.length > 0 && (
         <ul className="results recent">
           {recent.map((note) => (

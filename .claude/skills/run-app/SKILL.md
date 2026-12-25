@@ -10,7 +10,7 @@ Starts the three parts of the app on the eval database, which holds only made-up
 ## Never
 
 - Start Python with `.env`: that is the real journal. Only `.env.eval`, and only with the command below, which checks the database first.
-- Save a note, a PDF or a fact, correct a field, or press Save, Remember or Run query. It would change the results of the golden set. `screenshot.mjs` refuses those requests: don't get around it. To show a save, see "Show a save".
+- Save a note, a PDF or a fact, correct a field, or press Save, Remember or Look it up. It would change the results of the golden set. `screenshot.mjs` refuses those requests: don't get around it. To show a save, see "Show a save".
 - Stop a program you did not start.
 
 ## 1. Check

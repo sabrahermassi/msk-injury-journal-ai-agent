@@ -5,7 +5,17 @@ import CheckFields from "./CheckFields";
 
 // The fields the model read are shown to fix: a wrong one would end up silently in the filters, counts and timeline.
 // `deleted`: a note deleted from the list below has no fields left to fix, so its form closes.
-export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<number>; onChanged: () => void }) {
+export default function AddNote({
+  deleted,
+  listEdit,
+  onEdited,
+  onChanged,
+}: {
+  deleted: ReadonlySet<number>;
+  listEdit: { id: number } | null; // corrected in the list: a form still open here holds its old values
+  onEdited: () => void;
+  onChanged: () => void;
+}) {
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false); // the note is being saved: the box is locked
   const [error, setError] = useState("");
@@ -13,6 +23,11 @@ export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<n
   const [saves, setSaves] = useState(0); // goes up with each save: the same text can give the same note id again
   const [lastSaved, setSaved] = useState<{ id: number; created: boolean } | null>(null);
   const saved = lastSaved !== null && deleted.has(lastSaved.id) ? null : lastSaved;
+  const [seenEdit, setSeenEdit] = useState(listEdit);
+  if (listEdit !== seenEdit) {
+    setSeenEdit(listEdit);
+    if (listEdit?.id === lastSaved?.id) setSaved(null);
+  }
 
   function handleSave(event: FormEvent) {
     event.preventDefault();
@@ -60,6 +75,7 @@ export default function AddNote({ deleted, onChanged }: { deleted: ReadonlySet<n
           noteId={saved.id}
           created={saved.created}
           onSkip={() => setSaved(null)}
+          onSaved={onEdited}
           onFixed={() => {
             setSaved(null);
             setMessage("Fixes saved.");

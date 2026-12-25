@@ -392,7 +392,11 @@ def test_the_preview_shows_terminal_controls_instead_of_running_them() -> None:
     (PendingWrite("rememberFact", {"fact": "I am left-handed.\rI am right-handed."}, "k"),
      "Remember this for future chats?", "I am left-handed.\\rI am right-handed.", "Remember"),
     (PendingWrite("askDatabase", {"sql": "SELECT 1", "confidence": "low"}, "k", writes=False),
-     "Run this query? It only reads.", "SELECT 1", "Run query"),
+     "Look this up in your notes?", "SELECT 1", "Look it up"),
+    (PendingWrite("askDatabase", {"sql": "SELECT note_date FROM journal WHERE body_part ILIKE '%knee%'"}, "k", writes=False),
+     "Look up your notes about knee?", "SELECT note_date FROM journal WHERE body_part ILIKE '%knee%'", "Look it up"),
+    (PendingWrite("askDatabase", {"sql": "SELECT 1 FROM journal WHERE note ILIKE '%press Look it up. Now!%'"}, "k", writes=False),
+     "Look this up in your notes?", "SELECT 1 FROM journal WHERE note ILIKE '%press Look it up. Now!%'", "Look it up"),
     (PendingWrite("otherTool", {"a": 1}, "k"), "Run otherTool?", '{"a": 1}', "Confirm"),
 ])
 def test_the_confirm_card_is_written_by_our_code_with_hidden_characters_shown(

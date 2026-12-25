@@ -125,6 +125,11 @@ button.show-more {
   border-top: 1px solid var(--border);
 }
 
+.results li > .confirm {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
 .results li:first-child {
   border-top: none;
 }
@@ -386,4 +391,8 @@ button.view-all {
 
 .recent button[aria-expanded="true"] .chevron {
   transform: rotate(90deg);
+}
+
+.first-note p {
+  margin: 0 0 10px;
 }

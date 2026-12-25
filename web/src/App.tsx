@@ -29,6 +29,12 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
   // Notes deleted on New entry or in Search. Kept here because Search keeps its results while it is hidden.
   const [deletedNotes, setDeletedNotes] = useState<ReadonlySet<number>>(new Set());
 
+  // For Search: a question the agent could not answer, or "" for View all. A new object each time searches again.
+  const [searchFor, setSearchFor] = useState<{ text: string } | null>(null);
+
+  const [edits, setEdits] = useState(0); // goes up with each corrected note: lists and counts reload
+  const noteEdited = () => setEdits((n) => n + 1);
+
   const uploads = useUploads();
   const [entryKind, setEntryKind] = useState<EntryKind>("note");
 
@@ -109,19 +115,30 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
       <div className="content">
         {page === "today" && (
           <div className="page">
-            <TodayPage onViewAll={() => newEntry("note")} />
+            <TodayPage
+              onNewEntry={() => newEntry("note")}
+              onViewAll={() => {
+                setSearchFor({ text: "" });
+                go("journal");
+              }}
+            />
           </div>
         )}
         <div className="page" hidden={page !== "agent"}>
-          <AgentPage />
+          <AgentPage
+            onSearch={(text) => {
+              setSearchFor({ text });
+              go("journal");
+            }}
+          />
         </div>
         {newVisit > 0 && (
           <div className="page" hidden={page !== "new"}>
-            <NewEntryPage visit={newVisit} kind={entryKind} onKind={setEntryKind} uploads={uploads} deleted={deletedNotes} onDeleted={noteDeleted} />
+            <NewEntryPage visit={newVisit} kind={entryKind} onKind={setEntryKind} uploads={uploads} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} onEdited={noteEdited} />
           </div>
         )}
         <div className="page" hidden={page !== "journal"}>
-          <JournalPage visit={journalVisit} deleted={deletedNotes} onDeleted={noteDeleted} />
+          <JournalPage visit={journalVisit} searchFor={searchFor} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} onEdited={noteEdited} />
         </div>
         <div className="page" hidden={page !== "summary"}>
           <SummaryPage visit={summaryVisit} />

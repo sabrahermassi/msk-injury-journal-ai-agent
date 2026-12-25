@@ -208,6 +208,7 @@ holds the user's earlier questions, so a name from one of those passes.
   remembered when you decide, and the text on the page stays until you reload it.
   Known limits: an answer still being written during the delete can stay in that chat's memory, and the terminal chat is
   another process, so its memory lasts until you quit it.
+- **A query's card** asks in plain words ("Look up your notes about knee?") and folds the SQL under "Show the query".
 - **The confirm card** is written by code (`confirm_card`): its title, the exact text, hidden characters
   shown as codes, and the button label. Confirm sends only the key, is disabled after one click, and the
   server saves exactly what it showed. A failed save keeps the key, so Confirm again retries it. After

@@ -66,6 +66,7 @@ from typing import Any, Literal, Protocol
 from ollama import Message  # noqa: TID251 - only the type of a message
 from pydantic import BaseModel, ValidationError
 
+from app.agent.database import searched_for
 from app.ask_notes.agrees import CURLY, numbers, unsupported
 from app.ask_notes.answer import Citation, content_stems
 from app.ask_notes.input_check import (
@@ -689,8 +690,11 @@ def confirm_card(pending: PendingWrite) -> dict[str, str]:
         return {"title": "Remember this for future chats?", "text": shown(pending.arguments["fact"]),
                 "action": "Remember"}
     if pending.tool == "askDatabase":
-        return {"title": "Run this query? It only reads.", "text": shown(pending.arguments["sql"]),
-                "action": "Run query"}
+        topic = searched_for(pending.arguments["sql"])
+        # the model wrote these words and the query is folded, so only a few plain ones become part of the question
+        plain = re.fullmatch(r"[\w' -]{1,40}", topic) and len(topic.split()) <= 5
+        title = f"Look up your notes about {topic}?" if plain else "Look this up in your notes?"
+        return {"title": title, "text": shown(pending.arguments["sql"]), "action": "Look it up"}
     return {"title": f"Run {pending.tool}?", "text": shown(json.dumps(pending.arguments)), "action": "Confirm"}
 
 

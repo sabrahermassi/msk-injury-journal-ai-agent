@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import PageLayout from "../PageLayout";
 import BodyPartsCard from "./BodyPartsCard";
 import Failed from "./Failed";
+import LatestNotes from "./LatestNotes";
 import NoteList from "./NoteList";
 import RecordCard from "./RecordCard";
 import { sentenceCase } from "./words";
@@ -15,12 +16,18 @@ import "./JournalPage.css";
 // leaves them out. The page stays mounted while hidden, so the old results show until the next search.
 export default function JournalPage({
   visit,
+  searchFor,
   deleted,
   onDeleted,
+  edits,
+  onEdited,
 }: {
+  searchFor: { text: string } | null; // words from Ask, searched at once with no filters; "" shows the latest notes
   visit: number; // goes up each time the page is shown (0 = not shown yet): the counts and the dropdown reload
   deleted: ReadonlySet<number>; // deleted on any page: a search that started before a delete can still return one
   onDeleted: (noteId: number) => void;
+  edits: number; // notes corrected on any page
+  onEdited: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [bodyParts, setBodyParts] = useState<string[]>([]);
@@ -41,24 +48,23 @@ export default function JournalPage({
   // Two separate errors: a failed dropdown load must not hide or replace the notes.
   const [bodyPartsError, setBodyPartsError] = useState("");
   const [notesError, setNotesError] = useState("");
-  const [needsInput, setNeedsInput] = useState(false); // Search pressed with no text and no filter
   const latest = useRef(0); // number of the latest request: an older answer arriving late is ignored
   const latestBodyParts = useRef(0); // the same for the body part list
   const latestDocuments = useRef(0); // the same for the document list
   const loadedBodyParts = useRef(false); // a list loaded once stays shown if a later refresh fails
-  const dataVersion = visit === 0 ? 0 : visit + deleted.size; // the counts reload when it changes
+  const dataVersion = visit === 0 ? 0 : visit + deleted.size + edits; // the counts reload when it changes
   const record = useRecord(dataVersion);
-  // The search last submitted: "Try again" repeats it.
-  const lastSearch = useRef<{ text: string; filters: JournalFilters }>({ text: "", filters: {} });
+  // The search shown, or null while the latest entries are: "Try again" and an edit run it again.
+  const lastSearch = useRef<{ text: string; filters: JournalFilters } | null>(null);
 
   // Ask for the notes; only the latest request may change the page.
-  function load(text: string, filters: JournalFilters): Promise<void> {
+  function load({ text, filters }: { text: string; filters: JournalFilters }, keepRows = false): Promise<void> {
     const thisRequest = ++latest.current;
     return fetchNotes(text, filters)
       .then((answer) => {
         if (thisRequest !== latest.current) return;
         setFound(answer);
-        setSearches((n) => n + 1);
+        if (!keepRows) setSearches((n) => n + 1);
       })
       .catch((failure: unknown) => {
         if (thisRequest === latest.current) setNotesError(messageFor(failure, "Loading the notes failed. Are all 3 services running?"));
@@ -108,6 +114,38 @@ export default function JournalPage({
     }
   }, [visit]);
 
+  const [seen, setSeen] = useState(searchFor);
+  if (searchFor !== seen) {
+    setSeen(searchFor);
+    setQuery(searchFor?.text.slice(0, 1000) ?? "");
+    setBodyPart("");
+    setMinSeverity(0);
+    setDateFrom("");
+    setDateTo("");
+    setTypedSearch(Boolean(searchFor?.text));
+    setDocumentFilters(null);
+    setFound(null);
+    setLoading(Boolean(searchFor?.text));
+    setNotesError("");
+  }
+  useEffect(() => {
+    if (searchFor === null) return;
+    if (!searchFor.text) {
+      latest.current++; // a search still on its way must not come back
+      lastSearch.current = null;
+      return;
+    }
+    lastSearch.current = { text: searchFor.text.slice(0, 1000), filters: {} };
+    void load(lastSearch.current);
+  }, [searchFor]);
+
+  // A corrected note may no longer match: run the search shown again, keeping the rows already opened.
+  useEffect(() => {
+    if (edits === 0) return;
+    loadBodyParts();
+    if (lastSearch.current) void load(lastSearch.current, true);
+  }, [edits]);
+
   // A deleted note leaves the results and the dropdown.
   function handleDeleted(noteId: number) {
     onDeleted(noteId);
@@ -146,9 +184,17 @@ export default function JournalPage({
     if (dateFrom) filters.date_from = dateFrom;
     if (dateTo) filters.date_to = dateTo;
     const text = query.trim();
-    // Listing every note is the New entry page's job (Latest notes): ask for something to search by.
-    setNeedsInput(!text && Object.keys(filters).length === 0);
-    if (!text && Object.keys(filters).length === 0) return;
+    if (!text && Object.keys(filters).length === 0) {
+      // nothing to search by: back to the latest notes
+      latest.current++;
+      lastSearch.current = null;
+      setFound(null);
+      setDocumentFilters(null);
+      setTypedSearch(false);
+      setLoading(false);
+      setNotesError("");
+      return;
+    }
     lastSearch.current = { text, filters };
     // Documents pass the body part and the dates; one with no date never passes a date filter. Typed text and a minimum
     // severity leave them out (a PDF has no severity, and its text is searched through Ask).
@@ -162,7 +208,7 @@ export default function JournalPage({
   function repeatSearch() {
     setLoading(true);
     setNotesError("");
-    void load(lastSearch.current.text, lastSearch.current.filters);
+    if (lastSearch.current) void load(lastSearch.current);
   }
 
   function handleSubmit(event: FormEvent) {
@@ -173,7 +219,7 @@ export default function JournalPage({
   return (
     <PageLayout
       title="Search your journal"
-      intro="Words search your notes. A body part or dates alone also show PDFs. Body part also finds longer names, so knee finds right knee."
+      intro="Find a note or PDF by words, body part, pain level or date."
       rail={
         <>
           <RecordCard {...record} />
@@ -236,11 +282,14 @@ export default function JournalPage({
       </form>
 
       {bodyPartsError && <Failed message={bodyPartsError} onRetry={loadBodyParts} />}
-      {needsInput && <p className="empty">Type something to search for, or pick a filter.</p>}
+      {chosenBodyPart && <p className="result-count">Body part also finds longer names, so knee finds right knee.</p>}
       {notesError && <Failed message={notesError} onRetry={repeatSearch} />}
       {documentsError && <Failed message={documentsError} onRetry={loadDocuments} />}
 
       {loading && notes === null && <p className="loading">Searching your notes…</p>}
+      {visit > 0 && notes === null && !loading && !notesError && (
+        <LatestNotes version={visit + edits} documents={documents} deleted={deleted} onDeleted={handleDeleted} onEdited={onEdited} />
+      )}
       {notes !== null && notes.length === 0 && shownDocuments.length === 0 && !notesError && (
         <p className="empty">No notes or documents match this search.</p>
       )}
@@ -251,8 +300,11 @@ export default function JournalPage({
             {found?.length === 50 ? " (the first 50)" : ""}
             {shownDocuments.length > 0 && `, ${shownDocuments.length} ${shownDocuments.length === 1 ? "document" : "documents"}`}
           </p>
-          <NoteList key={searches} notes={notes} documents={shownDocuments} step={10} onDeleted={handleDeleted} />
+          <NoteList key={searches} notes={notes} documents={shownDocuments} step={10} onDeleted={handleDeleted} onEdited={onEdited} />
         </>
+      )}
+      {notes !== null && !typedSearch && documentFilters === null && documents.length > 0 && (
+        <p className="empty">PDFs have no pain level, so they aren't included.</p>
       )}
       {notes !== null && typedSearch && documents.length > 0 && (
         <p className="empty">Documents aren't searched by text here. Ask about them on the "Ask your journal" page.</p>

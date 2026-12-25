@@ -160,6 +160,7 @@ test("a late answer about a deleted note does not change the form of the next on
   await page.getByRole("button", { name: "New entry" }).click();
   await page.getByLabel("New note").fill("Made-up note 1.");
   await page.getByRole("button", { name: "Save note" }).click();
+  await page.locator(".confirm-fields").getByLabel("Body part").fill("hip");
   await page.getByRole("button", { name: "Save fixes" }).click(); // its answer waits
   await page.getByRole("button", { name: "Delete this note" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
@@ -168,7 +169,7 @@ test("a late answer about a deleted note does not change the form of the next on
   await page.getByRole("button", { name: "Save note" }).click();
   const fields = page.locator(".confirm-fields");
   await expect(fields.getByLabel("Body part")).toHaveValue("ankle");
-  await expect(page.getByRole("button", { name: "Save fixes" })).toBeEnabled(); // not locked by the first note's fix
+  await expect(fields.getByLabel("Body part")).toBeEnabled(); // not locked by the first note's fix
   const answered = page.waitForResponse("**/api/notes/1/fields");
   answerLate();
   await answered;

@@ -189,7 +189,7 @@ const STARTERS = [
 ];
 
 // Before the first question: a centred ask box. After it: each question with its steps and answer, its sources beside them.
-export default function AgentPage() {
+export default function AgentPage({ onSearch }: { onSearch: (text: string) => void }) {
   const [conversationId] = useState(() => crypto.randomUUID()); // memory lives on the server, per id
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -463,7 +463,13 @@ export default function AgentPage() {
                     {!turn.done.pending && <p>{turn.done.answer}</p>}
                     {turn.done.stop_reason !== "answered" && turn.done.stop_reason !== "needs_confirmation" && (
                       <p className="stopped">
-                        {STOP_LABELS[turn.done.stop_reason]}
+                        {/* A failed check is already said in the answer above. */}
+                        {turn.done.stop_reason !== "failed_check" && STOP_LABELS[turn.done.stop_reason]}
+                        {turn.done.stop_reason === "failed_check" && (
+                          <button type="button" className="secondary retry" onClick={() => onSearch(turn.question)}>
+                            Search your journal for this
+                          </button>
+                        )}
                         {RETRYABLE.includes(turn.done.stop_reason) && (
                           <button type="button" className="secondary retry" disabled={running} onClick={() => void ask(turn.question)}>
                             Ask again
@@ -505,7 +511,7 @@ export default function AgentPage() {
             <input
               ref={input}
               type="search"
-              placeholder="Ask about your injuries, search your records, or log a new note…"
+              placeholder="Ask about your injuries…"
               value={question}
               maxLength={MAX_QUESTION_LENGTH}
               onChange={(event) => setQuestion(event.target.value)}
@@ -644,9 +650,21 @@ function ConfirmCardView({ card, turn, onDecide }: { card: ConfirmCard; turn: Tu
     <section className={`confirm-card${result ? ` tone-${result.tone}` : ""}`} aria-label={card.title}>
       <span className="pill state">{result ? result.label : "Needs your OK"}</span>
       <h3>{card.title}</h3>
-      <p className="confirm-text">{card.text}</p>
-      {/* The AI wrote the note, fact or SQL. The app shows it exactly as it will be used. */}
-      <p className="confirm-note">Shown exactly as it will be used. Nothing changes until you press {card.action}.</p>
+      {/* The AI wrote the note, fact or SQL. The app shows it exactly as it will be used; a query is folded away. */}
+      {turn.done?.pending?.tool === "askDatabase" ? (
+        <>
+          <p className="confirm-note">It only reads your journal. Nothing changes.</p>
+          <details className="steps">
+            <summary>Show the query</summary>
+            <p className="confirm-text">{card.text}</p>
+          </details>
+        </>
+      ) : (
+        <>
+          <p className="confirm-text">{card.text}</p>
+          <p className="confirm-note">Shown exactly as it will be used. Nothing changes until you press {card.action}.</p>
+        </>
+      )}
       {!turn.decided && (
         <div className="confirm-row">
           <button type="button" disabled={turn.deciding} onClick={() => onDecide("confirm")}>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import DeleteButton from "../DeleteButton";
 import { documentFileUrl, shortDate, type SavedDocument } from "../documents/api";
 import type { JournalNote } from "./api";
+import CheckFields from "./CheckFields";
 import { sentenceCase } from "./words";
 
 type Entry = { kind: "note"; note: JournalNote } | { kind: "document"; document: SavedDocument };
@@ -25,13 +26,22 @@ export default function NoteList({
   documents = [],
   step,
   onDeleted,
+  onEdited,
 }: {
   notes: JournalNote[];
   documents?: SavedDocument[];
   step: number;
   onDeleted: (noteId: number) => void;
+  onEdited: (noteId: number) => void;
 }) {
   const [shown, setShown] = useState(step);
+  const [editing, setEditing] = useState<ReadonlySet<number>>(new Set()); // more than one, so none drops another's changes
+  const toggle = (noteId: number) =>
+    setEditing((all) => {
+      const next = new Set(all);
+      if (!next.delete(noteId)) next.add(noteId);
+      return next;
+    });
   const entries: Entry[] = [
     ...notes.map((note): Entry => ({ kind: "note", note })),
     ...documents.map((document): Entry => ({ kind: "document", document })),
@@ -51,8 +61,19 @@ export default function NoteList({
               </div>
               <div className="tags">
                 <span className="pill">{entry.note.severity === null ? "severity ?" : `${entry.note.severity} / 10`}</span>
+                <button type="button" className="secondary" aria-expanded={editing.has(entry.note.id)} onClick={() => toggle(entry.note.id)}>
+                  Edit
+                </button>
                 <DeleteButton url={`/api/notes/${entry.note.id}`} what="note" onDeleted={() => onDeleted(entry.note.id)} />
               </div>
+              {editing.has(entry.note.id) && (
+                <CheckFields
+                  noteId={entry.note.id}
+                  onSkip={() => toggle(entry.note.id)}
+                  onSaved={() => onEdited(entry.note.id)}
+                  onFixed={() => toggle(entry.note.id)}
+                />
+              )}
             </li>
           ) : (
             <li key={`document-${entry.document.id}`}>

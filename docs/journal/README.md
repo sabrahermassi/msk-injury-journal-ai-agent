@@ -15,7 +15,7 @@ agent uses.
 | `app/journal/notes.py`          | The queries: notes (newest first, or matching the text), body parts, timeline |
 | `app/journal/router.py`         | `POST /journal`, `GET /journal/body-parts`, `GET /journal/timeline`, `GET /journal/summary`, `POST /journal/summary/highlights` |
 | `api/src/journal/`              | TS API: the same five under `/api/journal`, Zod schemas                     |
-| `web/src/journal/`              | `TodayPage.tsx` (the first page); `NewEntryPage.tsx` with `AddNote.tsx` (write a note) and `CheckFields.tsx` (fix its fields); `JournalPage.tsx` (the search); `Timeline.tsx` (the chart on Your progress); `SummaryPage.tsx` (the doctor summary); `NoteList.tsx` lists notes a few rows at a time |
+| `web/src/journal/`              | `TodayPage.tsx` (the first page); `NewEntryPage.tsx` with `AddNote.tsx` (write a note) and `CheckFields.tsx` (fix its fields); `JournalPage.tsx` (the search); `LatestNotes.tsx` (what Search shows before a search); `Timeline.tsx` (the chart on Your progress); `SummaryPage.tsx` (the doctor summary); `NoteList.tsx` lists notes a few rows at a time |
 | `tests/journal/`                | Its tests (`test_notes.py` needs Postgres running)                          |
 
 ## How it works
@@ -25,10 +25,8 @@ agent uses.
   language model guesses them, unlike the agent's searchNotes, which has no date filter and reads the
   filters from your words. A note without a date never matches a date filter. The page filters your PDFs
   itself, with the same body part and date rules.
-- **No notes show until your first search.** The page first opens with the filters; press
-  Search. The results then stay, also when you leave Search and come back, until your next search.
-- **No text and no filter**: nothing is sent; the page says "Type something to search for, or pick a
-  filter." Your newest notes are on the New entry page.
+- **Before a search, or with no text and no filter**, the page lists your newest 50 notes and every PDF, under **Your latest entries**;
+  **View all** on Your progress opens this list. After a search the results stay, also when you leave Search and come back.
 - **No text, with filters**: the newest notes that pass them first, notes without a date last.
 - **Text**: the same search the agent uses (`best_search`): BM25 and vector search fetch 50 chunks,
   fused 0.3 / 0.7, then the MiniLM cross-encoder scores each chunk against your text. Filters apply first.
@@ -57,19 +55,20 @@ agent uses.
 - **Save**: the box on the New entry page sends the text to `POST /api/notes` → Python `POST /notes`, the same ingest as
   before. The language model reads the body part, severity and date. Saving the same text twice keeps one
   note, and the page says "already saved".
-- **Confirm or fix**: the page then shows the fields it read. "Looks right" closes them; "Save fixes" sends
-  all three to `PUT /api/notes/:id/fields` → Python `PUT /notes/{id}/fields`. An empty field means unknown
+- **Confirm or fix**: the page then shows the fields it read. **Looks right**, the main button, closes them.
+  **Save fixes** turns on only after a change, and sends all three to `PUT /api/notes/:id/fields` → Python `PUT /notes/{id}/fields`. An empty field means unknown
   (null). A wrong field would otherwise end up silently in the filters, counts and timeline.
 - **Checks** (Zod, then Python again): body part up to 100 characters, no NUL; severity a whole number 1–10;
   a real date; all three keys sent, no others. A note that isn't yours is a 404. The fix is an `UPDATE` with
   parameters, on `id` and `user_id`, and the log keeps the note id only.
-- Below the box, **Latest notes** lists your newest notes, 5 rows at first. After saving or fixing, it
-  reloads. The Search page's body part dropdown reloads each time you open it.
+- Below the box, **Latest notes** lists your newest notes, 5 rows at first. After saving, fixing or editing
+  a note on any page, the open lists and counts reload. The Search page's body part dropdown reloads each time you open it.
 - A draft note and half-typed PDF corrections stay when you switch pages, and the lists and counts reload on
   each visit.
 
 ## Deleting a note
 
+- Each note in the results and in **Latest notes** has an **Edit** button, to correct its body part, severity and date at any time.
 - Each note in the results and in **Latest notes** has a **Delete** button. A second click on the page confirms it. It is final:
   no trash and no undo.
 - The note's chunks go with it, so search, the chart, the body part dropdown and the doctor summary no longer show it. The same
@@ -135,8 +134,8 @@ agent uses.
   button that started it is disabled, so a double click sends nothing twice.
 - A failed load says what probably went wrong and has a **Try again** button that sends the same request.
   Notes, body parts, the timeline and the counts on the right fail separately: one failing never hides the others.
-- Empty is not an error: "No notes or documents match this search." on the Search page, and "No notes yet. Write your
-  first one above." on New entry.
+- Empty is not an error: "No notes or documents match this search." or "No entries yet. Add one with New entry." on the Search page,
+  "No notes yet. Write your first one above." on New entry, and a **Write your first note** button on Your progress.
 - If the body part list fails to refresh after it loaded once, the old list stays and the page says it may
   be out of date; only a failed first load leaves the dropdown with just "Any".
 

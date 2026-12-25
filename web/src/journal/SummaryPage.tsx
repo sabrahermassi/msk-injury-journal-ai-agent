@@ -71,25 +71,28 @@ function AreaPicker({ areas, chosen, onToggle }: { areas: Area[]; chosen: string
   );
 }
 
+const HINTS: Record<SectionId, string> = {
+  started: "The date, and what you were doing",
+  where: "In your own words",
+  gone: "How the pain changed",
+  tried: "Treatments and exercises",
+  helped: "With the note each line came from",
+  not_helped: "With the note each line came from",
+  tests: "From your PDFs",
+  medicines: "From your PDFs",
+  now: "Latest pain and what you can't do yet",
+};
+
 // Before there is a summary: what it will hold.
 function Outline() {
-  const parts: [string, string, number][] = [
-    ["When it started", "The date, and what you were doing", 2],
-    ["Where it hurts", "In your own words", 1],
-    ["What I tried", "Treatments, medicines, exercises", 2],
-    ["What helped, and what did not", "With the note each line came from", 2],
-    ["Where I am now", "Latest pain and what you can't do yet", 1],
-  ];
   return (
     <section className="card sum-outline">
       <p>What your summary will look like</p>
-      {parts.map(([heading, hint, bars]) => (
-        <div key={heading}>
+      {SECTIONS.map(([id, heading]) => (
+        <div key={id}>
           <h2>{heading}</h2>
-          <p>{hint}</p>
-          {Array.from({ length: bars }, (_, i) => (
-            <span key={i} aria-hidden="true" />
-          ))}
+          <p>{HINTS[id]}</p>
+          <span aria-hidden="true" />
         </div>
       ))}
     </section>

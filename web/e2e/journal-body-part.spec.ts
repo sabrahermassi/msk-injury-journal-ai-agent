@@ -37,13 +37,15 @@ test("the body part filter finds PDFs with a longer name, as it does for notes",
   await expect(page.locator(".recent li")).toHaveCount(1);
   searched.length = 0; // Your progress, the first page, lists the notes too
   await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
-  await expect(page.getByText("Body part also finds longer names, so knee finds right knee.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your latest entries" })).toBeVisible();
+  searched.length = 0; // so does Search, before any search
 
   const parts = page.locator(".results .part");
   const search = page.locator(".search").getByRole("button", { name: "Search" });
   const bodyPart = page.locator(".filters select");
 
   await bodyPart.selectOption("knee");
+  await expect(page.getByText("Body part also finds longer names, so knee finds right knee.")).toBeVisible();
   await search.click();
   await expect(parts).toHaveText(["Right knee", "Knee", "Right knee"]); // the note, then the 2 PDFs
 
