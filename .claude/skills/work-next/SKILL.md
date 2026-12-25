@@ -50,6 +50,7 @@ The early check and step 1 (Read) both use this list. Grep each doc for what the
 
 - `git status --porcelain` must be empty and Docker's Postgres must be running. If not, stop and tell me.
 - `git switch main`, then `git pull --ff-only`.
+- Reopen what a merge closed too early, since I may merge without `/work-next merged`: `gh pr list --state merged --limit 200 --search '"Left to do" in:body' --json number,body,mergedAt,closingIssuesReferences`. For each PR whose body has a `Left to do:` line, take each issue it closed. If `gh api repos/<owner>/<repo>/issues/<n>/events` shows no `reopened` event after `mergedAt` and the issue is closed, run `gh issue reopen <n>` and tell me what is left.
 - List every open issue: `gh issue list --state open --limit 1000 --json number,title,body,labels`. Keep the whole stack, also the issues without `code-ready`: its issues have the label `stack:<name>`, for example `stack:SLOP`. The title starts with the stack name and the issue's place, for example `[A2]`, `[SLOP10]` or `[SLOP6a]`. Work in that order, at most 5 open PRs in one stack: at 5, go to "End", and tell me which issues are left. Sort by the number, then by the letter after it: SLOP2, SLOP6a, SLOP6b, SLOP10.
 - Build only the issues labelled `code-ready`. If one depends on something that is not done, don't build it: tell me what it waits for.
 - **What "depends on" means in this file:** every issue or stack named in the issue's "Depends on" line, whatever its stack.
