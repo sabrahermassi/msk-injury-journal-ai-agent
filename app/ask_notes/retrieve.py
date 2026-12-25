@@ -36,6 +36,7 @@ class RetrievedChunk(BaseModel):
     page: int | None = None  # PDF chunks only
     section_title: str | None = None
     title: str | None = None  # the document's title (the name it was uploaded with)
+    doctor: str | None = None  # the doctor saved with the document
 
     @model_validator(mode="after")
     def one_owner(self) -> "RetrievedChunk":
@@ -60,7 +61,8 @@ def doctor_pattern(last_name: str) -> str:
 SQL = """
 WITH eligible AS MATERIALIZED (
     SELECT c.id, c.note_id, NULL::bigint AS document_id, c.position, c.start_offset, c.end_offset, c.text, c.embedding,
-           n.body_part, n.severity, n.note_date, NULL::int AS page, NULL::text AS section_title, NULL::text AS title
+           n.body_part, n.severity, n.note_date, NULL::int AS page, NULL::text AS section_title, NULL::text AS title,
+           NULL::text AS doctor
     FROM chunks c
     JOIN notes n ON n.id = c.note_id
     WHERE n.user_id = %(user_id)s
@@ -71,7 +73,7 @@ WITH eligible AS MATERIALIZED (
       AND (%(date_to)s::date IS NULL OR n.note_date <= %(date_to)s)
     UNION ALL
     SELECT c.id, NULL::bigint, c.document_id, c.position, NULL::int, NULL::int, c.text, c.embedding,
-           d.body_part, NULL::int, d.doc_date, c.page, c.section_title, d.original_name
+           d.body_part, NULL::int, d.doc_date, c.page, c.section_title, d.original_name, d.doctor
     FROM chunks c
     JOIN documents d ON d.id = c.document_id
     WHERE %(documents)s
@@ -87,7 +89,7 @@ WITH eligible AS MATERIALIZED (
 )
 SELECT id, note_id, document_id, position, start_offset, end_offset, text,
        1 - (embedding <=> %(question)s::vector) AS score,
-       body_part, severity, note_date, page, section_title, title
+       body_part, severity, note_date, page, section_title, title, doctor
 FROM eligible
 ORDER BY embedding <=> %(question)s::vector
 LIMIT %(top_k)s
@@ -134,7 +136,7 @@ def retrieve(
         RetrievedChunk(
             chunk_id=row[0], note_id=row[1], document_id=row[2], position=row[3], start=row[4], end=row[5], text=row[6],
             score=float(row[7]), body_part=row[8], severity=row[9], note_date=row[10],
-            page=row[11], section_title=row[12], title=row[13],
+            page=row[11], section_title=row[12], title=row[13], doctor=row[14],
         )
         for row in rows
     ]

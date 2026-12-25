@@ -31,7 +31,8 @@ resumes that same run (run_agent(reply, resume=paused)) as the askUser tool's re
 is lost. At most MAX_CLARIFICATIONS questions per run; another one goes back to the model as an error.
 
 Validator and repair loop: plain code checks every final answer (check_answer). Every number
-must come from the user's messages, the memory or a tool result; the answer must not claim a save
+must come from the user's messages, the memory or a tool result, and every date, side ("left knee") and doctor
+from the memory or a tool result; the answer must not claim a save
 (nothing is saved without Confirm); it must not be a raw tool call; it must not give medical advice of
 its own (one rewrite, then ADVICE_IN_ANSWER). If a check fails, the model gets the
 problems and writes the answer again, at most MAX_REPAIRS times. Then the loop stops with stop_reason
@@ -65,6 +66,7 @@ from typing import Any, Literal, Protocol
 from ollama import Message  # noqa: TID251 - only the type of a message
 from pydantic import ValidationError
 
+from app.ask_notes.agrees import CURLY, numbers, unsupported
 from app.ask_notes.answer import Citation, content_stems
 from app.ask_notes.input_check import (
     ADVICE,
@@ -79,7 +81,7 @@ from app.ask_notes.input_check import (
     list_level,
     medical_warning_shown,
     refused_as_advice,
-    sends_to_help,
+    without_help_lines,
     undoes_warning,
 )
 from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED
@@ -202,12 +204,6 @@ StopReason = Literal["answered", "max_steps", "time_budget", "empty_reply", "nee
 # The validator. Plain code checks the final answer; the model repairs what failed.
 # Its own limit, not part of MAX_STEPS: a question that needs 5 tool calls would stop at max_steps after one repair.
 MAX_REPAIRS = 2  # repair rounds per run: after that the user gets FAILED_CHECK, not the unchecked answer
-# One number, read whole: a sign (not the "-" inside 2025-03-05), thousands ("1,000", but "101, 102" stays two ids),
-# decimals and an exponent ("1e-07").
-NUMBER = re.compile(
-    r"(?:(?<![\w.\-])-)?(?<![\d.])(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?"
-)
-LIST_MARKER = re.compile(r"^\s*\d+[.)]\s", re.MULTILINE)  # "1. " in a numbered list is not a claim
 CLAIMS_SAVED = re.compile(
     r"\b(?:i(?:'ve| have)?\s+(?:saved|added|logged|recorded|stored|remembered)"
     r"|(?:has|have) been\s+(?:saved|added|logged|recorded|stored))\b"
@@ -328,7 +324,6 @@ NO_TOOL_SQL = ("No tool was called, but the question counts or ranks the user's 
 SHOWS_SQL = re.compile(r"\bSELECT\b[\s\S]*?\bFROM\b")
 MADE_UP_SQL = ("The answer shows SQL and rows, but askDatabase did not run in this turn: they are made up. "
                "Call askDatabase, or answer without SQL.")
-CURLY = str.maketrans({"\u2019": "'", "\u2018": "'", "\u2212": "-"})  # I\u2019ve -> I've, \u22128 -> -8
 RAW_CALL = re.compile(r'^\s*(?:```(?:json)?\s*)?\{\s*"(?:name|function|tool)"\s*:|<tool_call>', re.IGNORECASE)
 REPAIR = (
     "Your answer failed these checks:\n{problems}\n"
@@ -348,20 +343,71 @@ KEEPS_WARNING = (
 )
 
 
-def numbers(text: str) -> set[float]:
-    """The numbers in a text, as values: "8", "8.0", "08" are the same number, so are "1,000" and "1000",
-    and "1e-07" and "0.0000001". "-8" and "8" are different numbers."""
-    plain = LIST_MARKER.sub("", text.translate(CURLY))
-    return {float(n.replace(",", "")) for n in NUMBER.findall(plain)}
+# Also at "but", "so", ";" and "and": "No notes were found, but your left knee was injured" claims something after all
+CLAUSE_END = re.compile(
+    r"(?<![Dd]r\.)(?<=[.!?;])\s+|\n|(?<=\S)\s+(?:but|however|although|because|so(?!\s+far\b))\s+|,\s+(?=not\b)"
+    r"|(?<=\S)\s+and\s+(?=(?:[\w'.]+\s+){1,5}?(?:is|are|was|were|has|had|hurts?|said|saw|told|"
+    r"(?!recorded|mentioned|logged|saved|listed|described)\w+ed)\b(?!\s+(?:left|right)\b))"
+    r"|(?<=\S)\s+and\s+(?=(?:dr\.?|doctor)\s+(?:[\w'.]+\s+){1,3}?\w+ed\s+(?:left|right)\b)"
+    # "Dr. Smith said it is torn, do you want more?": only the last part is a question
+    r"|,\s+(?=(?:do|did|does|is|are|was|were|would|could|can|should|shall|which|what|when|where|who|how)\b[^,.?!\n]{0,200}\?)",
+    re.IGNORECASE,
+)
+RECORD = r"(?:notes?|mentions?|records?|entries|entry|information|documents?|results?)"
+NOTHING_WRITTEN = r"(?:don't|do not|doesn't|does not|didn't|did not)"
+# These may repeat the question, as they say what the search found: "I found no notes about your left knee".
+# What someone else found is a claim: "Dr. Smith found nothing wrong with your left knee".
+CLAIMS_NOTHING = re.compile(
+    r"^(?:and |or |so )?(?:do|did|does|is|are|was|were|would|could|can|should|shall|which|what|when|where|who|how|your|the)\b.*\?\s*$"
+    r"|^(?:for|about|regarding) (?:your|the) [\w ]{1,30}$|^not (?:the|your)\b"
+    r"|\b(?:i|we) (?:couldn't|could not|can't|cannot|can not|didn't|did not|don't|do not) (?:find|see|have)\b"
+    rf"|^(?:couldn't|could not) find (?:any|a) (?:\w+ )?{RECORD}\b"
+    r"|\bi(?:'ve| have)? found (?:no|nothing)\b"
+    rf"|(?<!found )(?<!find )(?<!saw )\b(?:no|0|zero|any) (?:\w+ )?{RECORD}\b"
+    r"|(?:^|\bthere(?:'s| is| was) |\bnotes? (?:say|have|contain|hold|mention) |\bi (?:see|have) )nothing\b"
+    rf"|\b(?:notes?|records?|documents?|pdfs?|journal|entries|entry|tools?|results?) (?:(?:about|on|from|for) [^,;]{{1,40}}? )?(?:only |also |currently )?"
+    rf"{NOTHING_WRITTEN} (?:say|mention|contain|include|have|describe|name|specify|record|give)\b"
+    r"|\byou (?:haven't|have not|didn't|did not) (?:written?|mention(?:ed)?|record(?:ed)?|log(?:ged)?|saved?)\b"
+    r"|\b(?:isn't|aren't|wasn't|weren't|(?:is|are|was|were) not) (?:mentioned|recorded|listed|in (?:your|the|any) (?:notes?|documents?|journal))\b",
+    re.IGNORECASE,
+)
+ONE_YEAR = re.compile(r">=\s*'(\d{4})-01-01'.{0,80}?<\s*'(\d{4})-01-01'|>=\s*'(\d{4})-01-01'.{0,80}?<=\s*'(\d{4})-12-31'"
+                      r"|extract\(year from \w+\)\s*=\s*(\d{4})", re.IGNORECASE)
+
+
+def months_counted(results: str) -> str:
+    """The rows of "SELECT extract(month ...) AS month" as "2025-06": the row holds only 6, and the year is in the SQL."""
+    months: list[str] = []
+    for block in re.split(r"^SQL: ", results, flags=re.MULTILINE)[1:]:
+        lines = [[cell.strip().lower() for cell in line.split(" | ")] for line in block.split("\n")]
+        header = next((n for n, cells in enumerate(lines) if n and "month" in cells), None)
+        year = ONE_YEAR.search(block)
+        if header is None or not year or (year[1] and int(year[2]) != int(year[1]) + 1) or (year[3] and year[3] != year[4]):
+            continue
+        column = lines[header].index("month")
+        months += [f"{year[1] or year[3] or year[5]}-{int(cells[column]):02}" for cells in lines[header + 1:]
+                   if len(cells) > column and re.fullmatch(r"\d{1,2}", cells[column])]
+    return "\n".join(months)
+
+
+def unproven(answer: str, proof: str, user_text: str) -> list[str]:
+    """The dates, sides and doctors the answer names and nothing the agent read does. Numbers have their own check."""
+    claims, rest = list[str](), list[str]()
+    for clause in CLAUSE_END.split(answer.translate(CURLY)):
+        (rest if CLAIMS_NOTHING.search(clause) else claims).append(clause)
+    # joined, so a long answer reads the sources twice, not once per line
+    return list(dict.fromkeys([*unsupported(" ;\n".join(claims), proof, check_numbers=False),
+                               *unsupported(" ;\n".join(rest), f"{proof}\n{user_text}", check_numbers=False)]))
 
 
 def check_answer(answer: str, grounding: str, user_text: str = "", sources: str = "",
-                 warned: bool = False) -> list[str]:
+                 warned: bool = False, *, proof: str) -> list[str]:
     """The validator: what is wrong with this final answer, or [] if it passes.
     grounding: the user's messages, the memory and the results of the tools that ran.
     user_text: only what the user typed in this run. Links count only if they are in it.
     sources: the tool results alone. Repeating their sentences is not advice; repeating the user's own message can be.
-    warned: a medical warning is shown, so "call 112" is not advice."""
+    warned: a medical warning is shown, so "call 112" is not advice.
+    proof: the tool results and the memory, for dates, sides and doctors: the question proves none."""
     if RAW_CALL.search(answer):
         return ["The answer is a raw tool call, not text. Make a real tool call or answer in plain words."]
     problems = []
@@ -377,12 +423,15 @@ def check_answer(answer: str, grounding: str, user_text: str = "", sources: str 
     if gives_advice(answer, sources, warned):
         problems.append(NO_ADVICE)
     # under the warning "call 112" needs no source; the same number anywhere else still does
-    counted = "\n".join(s for s in re.split(r"(?<=[.!?])\s+|\n", answer) if not sends_to_help(s)) if warned else answer
+    counted = without_help_lines(answer) if warned else answer
     missing = sorted(numbers(counted) - numbers(grounding))
     if missing:
         shown_numbers = ", ".join(f"{n:g}" for n in missing)
         problems.append(f"These numbers are not in the user's messages or any tool result: {shown_numbers}. "
                         "Remove them, or use a number from the tool results.")
+    if wrong := unproven(answer, proof, user_text):
+        problems.append(f"No tool result or earlier message says {', '.join(wrong)}. Use the date, side or doctor "
+                        "they give, or leave it out.")
     return problems
 Event = dict[str, Any]
 EventFn = Callable[[Event], None]
@@ -422,6 +471,7 @@ class PausedRun:
     at: float = field(default_factory=time.monotonic)  # when the question was asked, for PAUSE_SECONDS
     by_code: bool = False  # our code asked (a refused made-up note), not the model's askUser call
     ran: str = ""  # results of the tools that ran before the pause, so a note can still use them
+    replies: str = ""  # the user's answers to the clarifying questions before this one
     history: str = ""  # the memory the run started with: numbers from it are not made up
     medical: bool = False  # the run started under a medical warning: the reply ("Today") keeps it
     notes_failed: bool = False  # a notes tool failed before the pause
@@ -783,10 +833,11 @@ def run_agent(
         said = f"{resume.question}\n{question}" if is_answer(question) else question
         asked = resume.asked
         remembered = resume.history
+        replies = f"{resume.replies}\n{question}"
     else:
         messages = [{"role": "system", "content": SYSTEM_PROMPT}, *[dict(m) for m in history],
                     {"role": "user", "content": question}]
-        said, asked = question, 0
+        said, asked, replies = question, 0, ""
         remembered = "\n".join(str(m.get("content") or "") for m in history)
     result = AgentResult(answer=GAVE_UP, stop_reason="max_steps", model_calls=0, messages=messages)
     notes_failed = notes_failed or (resume is not None and resume.notes_failed)
@@ -850,7 +901,7 @@ def run_agent(
 
     def pause(by_code: bool = False) -> PausedRun:
         tried = [s for s in result.steps if s.tool in NOTES_TOOLS]
-        return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), history=remembered,
+        return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), replies=replies, history=remembered,
                          medical=under_warning, notes_failed=broke(), notes_ran=notes_ran or any(s.status == "ran" for s in tried),
                          notes_refused=notes_refused or any(s.refused for s in tried))
 
@@ -962,9 +1013,11 @@ def run_agent(
                 result.answer = refusal
                 result.stop_reason = "answered"
                 return result
+            # a reply to our clarifying question tells which injury is meant ("the left one"); a question tells nothing
+            proof = "\n".join([remembered, ran_so_far(), months_counted(ran_so_far()), replies])
             # not our own REPAIR or nudge messages: a number we quote back must not count as grounded
             problems = check_answer(draft, "\n".join([said, remembered, ran_so_far(), filters_chosen()]),
-                                    user_text=said, sources=ran_so_far(), warned=warned)
+                                    user_text=said, sources=ran_so_far(), warned=warned, proof=proof)
             if under_warning and undoes_warning(draft):  # the medical warning above it stays true
                 problems.insert(0, KEEPS_WARNING)
             if SHOWS_SQL.search(draft) and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps):

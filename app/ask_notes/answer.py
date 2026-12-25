@@ -16,6 +16,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.ask_notes.agrees import unsupported
 from app.ask_notes.best_search import RERANK_CUTOFF, best_search
 from app.ask_notes.exact_path import with_exact_filters
 from app.ask_notes.input_check import (
@@ -28,6 +29,7 @@ from app.ask_notes.input_check import (
     logged_scope,
     medical_warning_shown,
     scope_message,
+    without_help_lines,
 )
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
 from app.core import query_log
@@ -229,6 +231,19 @@ def mixed_in_words(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk
     return mixed if len(mixed) >= MIN_MIXED_WORDS else []
 
 
+def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
+    """What the answer's facts must come from: the quoted passages, each with its date, title, section and saved doctor.
+    Not the question: "What did Dr. Smith say?" doesn't make Dr. Smith the one who said it."""
+    used = [chunks[n - 1] for n in sorted({q.chunk_id for q in quotes})]
+    return "\n".join(part for c in used for part in (dated(c.note_date), c.title, c.section_title, c.doctor, c.text) if part)
+
+
+def without_pages(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
+    """The answer without "page 8" when a quoted passage is on page 8. In the proof, that 8 would also prove "8 days"."""
+    pages = {chunks[q.chunk_id - 1].page for q in quotes}
+    return re.sub(r"\bpage\s+(\d{1,4})\b", lambda m: "" if int(m[1]) in pages else m[0], answer, flags=re.IGNORECASE)
+
+
 def passage_label(chunk: RetrievedChunk) -> str:
     """What comes before a passage: a note's date, or for a PDF its title, date, page and section (the spec's fixed form)."""
     if chunk.document_id is None:
@@ -382,7 +397,8 @@ def generate(messages: list[dict[str, str]], stream: AnswerStream | None, model:
 def answer_from_chunks(
     question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None, model: str | None = None
 ) -> AskResult:
-    """Ask the model to answer from these chunks, check every quote, and that the answer gives no medical advice of its own.
+    """Ask the model to answer from these chunks, check every quote, that the answer's numbers, dates, sides and doctors are in the
+    quoted passages, and that it gives no medical advice of its own.
     Retry once, then refuse.
 
     Its own function so Project 3 can answer from the chunks of any search mode and judge the answers.
@@ -407,10 +423,13 @@ def answer_from_chunks(
             result.quotes = place_quotes(result.quotes, chunks, fix_wrong_number=True)
             bad = find_bad_quotes(result.quotes, chunks)
             extra = [] if bad else mixed_in_words(result.answer, result.quotes, chunks, question)
+            warned = medical_warning_shown(question)
+            stated = without_help_lines(result.answer) if warned else result.answer
+            wrong = [] if bad else unsupported(without_pages(stated, result.quotes, chunks), proof(result.quotes, chunks))
             # a note or PDF can plant a link for the answer to pass on
             links = passed_on_links(result.answer, question)
-            advises = gives_advice(result.answer, "\n".join(chunk.text for chunk in chunks), medical_warning_shown(question))
-            if not bad and not extra and not links and not advises:
+            advises = gives_advice(result.answer, "\n".join(chunk.text for chunk in chunks), warned)
+            if not bad and not extra and not wrong and not links and not advises:
                 citations = make_citations(result.quotes, chunks)
                 answered = AskResult(answer=result.answer, citations=citations, refused=False)
                 return log_result(answered, "passed" if attempt == 1 else "retried")
@@ -423,9 +442,12 @@ def answer_from_chunks(
                 problem = "These quotes are not word for word in their passage: " + "; ".join(
                     f'[{q.chunk_id}] "{q.text}"' for q in bad
                 )
-            else:
+            elif extra:
                 problem = (f"The answer uses facts from a passage you didn't quote ({', '.join(extra)}). Quote the "
                            "sentence from that passage too, or leave those facts out.")
+            else:
+                problem = (f"The answer says {', '.join(wrong)}, but the passages you quoted don't. Use the number, date, side or "
+                           "doctor your quotes give, quote the passage that says it, or leave it out.")
         if sent and stream is not None:
             stream.reset()  # the text that was shown is not the answer
         logger.warning("answer attempt %s rejected", attempt)  # never log the question or note text

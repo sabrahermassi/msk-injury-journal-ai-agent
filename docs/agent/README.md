@@ -148,6 +148,7 @@ The model writes the answer; plain code checks it (`check_answer` in `agent.py`)
 | Check | Fails when |
 |---|---|
 | Numbers | A number isn't in your messages, the memory or a tool result of this run. "8", "8.0" and "08" count as the same; "-8" and "8" don't |
+| Dates, sides, doctors | A date, a side ("left knee") or a doctor ("Dr. Marlow") isn't in the memory or a tool result of this run. The question doesn't count (see below) |
 | Save claims | "I saved", "I've added", "has been logged" and similar: nothing is saved before Confirm |
 | Raw tool call | The answer is `{"name": …}` or holds `<tool_call>` |
 | Links | A link, image or email address you didn't type this run |
@@ -163,6 +164,11 @@ repair message doesn't count as grounding. Still failing: the fixed answer "I co
 that passed my checks, so I won't guess." Medical advice gets one rewrite, then "I couldn't answer that without giving
 medical advice, so I stopped.", logged as refused. Limits: only digits are checked ("three notes" isn't), and a
 number found anywhere in the grounding passes, even when attached to the wrong thing.
+
+Dates, sides ("left knee") and doctors ("Dr. Marlow") have a stricter rule: they must be in a tool result or the chat's memory,
+because the question proves nothing ("Did Dr. Smith see my left knee?" is not proof that Dr. Smith did). A reply to the agent's own
+clarifying question does count. A sentence or a part of one that asks, or says the notes hold nothing, may repeat the question's words. Limit: memory also
+holds the user's earlier questions, so a name from one of those passes.
 
 ## Clarifying questions in detail
 
@@ -219,7 +225,7 @@ Every layer that depends on the model obeying has a code layer behind it.
 | A save you didn't want                 | Writes run only if your newest message asks for one, and only after Confirm; one idempotency key = one save | [web page](#the-web-page)                             |
 | An instruction hidden in a note        | Note text is labeled as data, followed by a reminder of your question; writes are blocked in code, and links in the model's answers | [prompt-injection](prompt-injection.md)               |
 | SQL that changes or leaks data         | One SELECT only, Postgres checks the plan, a read-only user, only the `journal` view, 100 rows max          | [text-to-sql](text-to-sql.md)                         |
-| A made-up number or a false "saved"    | The answer check, then a repair round, then a fixed answer                                                  | [answer check](#the-answer-check-in-detail)           |
+| A made-up number, date, side or doctor, or a false "saved" | The answer check, then a repair round, then a fixed answer                                                  | [answer check](#the-answer-check-in-detail)           |
 | A guess when the question is unclear   | askUser, at most 2 questions per run                                                                        | [clarifying](#clarifying-questions-in-detail)         |
 | A run that never ends                  | 6 model calls, 90 s, 30 s per tool                                                                          | this page                                             |
 | Another app reading your notes via MCP | Read tools only, local stdio only, logs hold the tool name, status and time, never note text                | [mcp-server](mcp-server.md)                           |
@@ -339,7 +345,7 @@ answer or saved anything; each one fails safely:
 | Writes stop the loop and need Confirm           | Let the agent write                    | A planted instruction can at most propose a write you see; one more click per save                          |
 | The confirm text written by code                | The model describes the write          | You see the real arguments, not the model's summary of them                                                 |
 | Text-to-SQL on one view, as a read-only user    | A fixed set of count queries           | Any counting question works; the model can still write a wrong query, and it's checked, not trusted         |
-| An answer check in plain code                   | An LLM judge                           | Fast, free, runs on every answer the model writes (not on direct routes); checks fixed rules only (numbers, links, save claims, raw tool calls, made-up SQL, the medical warning), not whether each sentence is supported |
+| An answer check in plain code                   | An LLM judge                           | Fast, free, runs on every answer the model writes (not on direct routes); checks fixed rules only (numbers, dates, sides, doctors, links, save claims, raw tool calls, made-up SQL, the medical warning), not whether each sentence is supported |
 | Memory as quoted data, never the system message | Put the summary in the system prompt   | A note quoted in an earlier answer can't become a rule                                                      |
 | Hybrid router before the agent                  | The agent for every question           | 30% faster with the same tool-choice score; direct routes skip the answer check; needs examples and thresholds, set by calibration |
 | Router thresholds 0.65 / 0.03                   | 0.60 / 0.00 (13 of 16 direct)          | 0 wrong at every setting; the margin sends near-ties to the agent                                           |

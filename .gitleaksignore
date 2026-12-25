@@ -19,3 +19,10 @@ f92c7771119bf0703e428ca7c3dd7d5146eae531:eval/redesign/results/pdf-golden-2-befo
 13774d49df688922af75d7bad47c95395119d28f:eval/redesign/results/pdf-golden-2-after-216.json:generic-api-key:79
 13774d49df688922af75d7bad47c95395119d28f:eval/redesign/results/pdf-golden-after-216.json:generic-api-key:84
 092c09662e646fa5fdf4e3b6fd5a38348bae03f4:eval/redesign/results/pdf-golden-after-216-run1.json:generic-api-key:84
+# The same made-up PDF's SHA-256, in the before and after result files of the answer agreement check.
+aa7fc43b672567f7e513465e7dd4a975c826fa4d:eval/redesign/results/pdf-golden-2-after-274.json:generic-api-key:79
+aa7fc43b672567f7e513465e7dd4a975c826fa4d:eval/redesign/results/pdf-golden-2-before-274.json:generic-api-key:79
+aa7fc43b672567f7e513465e7dd4a975c826fa4d:eval/redesign/results/pdf-golden-after-274.json:generic-api-key:84
+aa7fc43b672567f7e513465e7dd4a975c826fa4d:eval/redesign/results/pdf-golden-before-274.json:generic-api-key:84
+7effa10008d9f20f9526c091a1e44130f0026cca:eval/redesign/results/pdf-golden-2-20261225-0406.json:generic-api-key:79
+7effa10008d9f20f9526c091a1e44130f0026cca:eval/redesign/results/pdf-golden-20261225-0359.json:generic-api-key:84

@@ -105,6 +105,13 @@ def test_with_documents_the_pdf_chunks_are_ranked_with_the_notes_and_carry_their
     assert [c.score for c in chunks] == sorted((c.score for c in chunks), reverse=True)
 
 
+def test_both_searches_return_the_doctor_saved_with_a_pdf_and_none_for_a_note(saved: Saved) -> None:
+    vector_search = retrieve("knee", MODEL, None, 10, user_id=saved.user, documents=True)
+    keyword_search = BM25Retriever(MODEL, saved.user, documents=True).search("knee strain running", 10)
+    for chunks in (vector_search, keyword_search):
+        assert {(c.document_id is None, c.doctor) for c in chunks if c.body_part != "wrist"} == {(True, None), (False, "Dr. Nora Halloway")}
+
+
 def test_another_users_pdf_is_never_returned_by_the_vector_search(saved: Saved) -> None:
     chunks = retrieve("knee", MODEL, None, 10, user_id=saved.user, documents=True)
     assert not any("Another person" in c.text for c in chunks)
