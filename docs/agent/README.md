@@ -166,7 +166,7 @@ number found anywhere in the grounding passes, even when attached to the wrong t
 
 Dates, sides ("left knee") and doctors ("Dr. Marlow") have a stricter rule: they must be in a tool result or the chat's memory,
 because the question proves nothing ("Did Dr. Smith see my left knee?" is not proof that Dr. Smith did). A reply to the agent's own
-clarifying question does count. A sentence that asks, or says nothing was found, may repeat the question's words. Limit: memory also
+clarifying question does count. A sentence or a part of one that asks, or says the notes hold nothing, may repeat the question's words. Limit: memory also
 holds the user's earlier questions, so a name from one of those passes.
 
 ## Clarifying questions in detail

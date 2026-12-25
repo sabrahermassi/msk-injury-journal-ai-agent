@@ -565,7 +565,7 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 | Injection eval, askNotes | Ignored and answered, refused | 9/12, 3/12 | 9/12, 3/12 |
 
 - **What the runs don't show:** no answer changed because of the check, so they prove it refuses nothing extra, not that it catches anything.
-- **What it catches:** a one-off script (not kept) put one mistake at a time into the real PDF answers and checked each against the passage with the expected quote. It caught 47 of 52: doctors 9/9, dates 8/8, numbers 21/24, sides 9/11. The 5 it missed are the known limit: the wrong value was also somewhere in that passage.
+- **What it catches:** a one-off script (not kept) put one mistake at a time into the real PDF answers and checked each against the passage with the expected quote. It caught 49 of 52: doctors 9/9, dates 8/8, numbers 21/24, sides 11/11. The 3 it missed are a known limit: the wrong number was also somewhere in that passage. The other limits are in the [Ask Notes README](../ask-notes/README.md).
 - **Not fixed by this:** `lookup-5` and `multi-2` make up a claim with no number, date, side or doctor.
 
 ### Fix: a slow note id pattern could freeze the answer (2026-12-23)

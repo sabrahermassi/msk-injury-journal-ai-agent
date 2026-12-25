@@ -55,6 +55,30 @@ def test_a_side_written_away_from_its_body_part_counts(source: str) -> None:
     assert unsupported("Your left knee is sore.", source) == []
 
 
+def test_both_counts_only_for_its_own_body_part() -> None:
+    assert unsupported("Your left knee hurts.", "Both ankles are sore, and the right knee.") == ["left knee"]
+    assert unsupported("Your left ankle hurts.", "Both of my ankles are sore, and the right knee.") == []
+
+
+@pytest.mark.parametrize(("answer", "source", "missing"), [
+    ("You had left-sided pain.", "Right-sided pain.", ["left-sided"]),
+    ("Your left calves hurt.", "The right calf hurts.", ["left calves"]),
+    ("Your left foot hurts.", "Pain in the left feet.", []),
+    ("Your right shoulder hurts.", "Rt shoulder pain", []),
+    ("Your left shoulder hurts.", "Rt. shoulder pain", ["left shoulder"]),
+])
+def test_other_ways_to_write_a_side(answer: str, source: str, missing: list[str]) -> None:
+    assert unsupported(answer, source) == missing
+
+
+@pytest.mark.parametrize(("answer", "missing"), [
+    ("dr. smith said to rest.", ["Dr. Smith"]), ("DR. SMITH said to rest.", ["Dr. Smith"]), ("dr. lambert said to rest.", []),
+    ("The dr. said to rest.", []), ("The dr. looked at it.", []),
+])
+def test_a_doctor_without_capitals_is_checked_too(answer: str, missing: list[str]) -> None:
+    assert unsupported(answer, SOURCE) == missing
+
+
 def test_right_as_a_plain_word_does_not_prove_a_side() -> None:
     assert unsupported("Your right knee is sore.", "My knee is sore right now.") == ["right knee"]
 
@@ -69,13 +93,19 @@ def test_right_as_a_plain_word_does_not_prove_a_side() -> None:
     ("In November 2023.", "The MRI was on 3 November 2023.", []),
     ("In November of 2023.", "The MRI was on 3 November 2023.", []),
     ("In May of 2023.", "The MRI was on 3 November 2023.", ["May 2023"]),
+    ("On 2 April.", "Rest on 2-5 April 2024.", []),  # both ends of a range
+    ("From April 2 to 5, 2024.", "Rest on 2-5 April 2024.", []),
+    ("On April 2, 2024.", "Rest on April 2\u20135, 2024.", []),
+    ("On 1 April.", "Rest on 2-5 April 2024.", ["1 April"]),
+    ("In the 2nd week.", "In the second week.", []),
+    ("In the 3rd week.", "In the second week.", ["3"]),
     ("On November 4, 2023.", "The MRI was in November 2023.", ["November 4, 2023"]),
 ])
 def test_other_ways_to_write_numbers_and_dates(answer: str, source: str, missing: list[str]) -> None:
     assert unsupported(answer, source) == missing
 
 
-@pytest.mark.parametrize("text", ["\n" * 20_000, "left" + " " * 20_000, "Dr. " + "Aa " * 7_000, "6" + " " * 20_000, "1,111" * 4_000])
+@pytest.mark.parametrize("text", ["\n" * 20_000, "left" + " " * 20_000, "Dr. " + "Aa " * 7_000, "6" + " " * 20_000, "6 to " * 4_000, "1,111" * 4_000])
 def test_a_long_odd_text_does_not_freeze_the_check(text: str) -> None:
     started = time.perf_counter()
     unsupported(text, text)

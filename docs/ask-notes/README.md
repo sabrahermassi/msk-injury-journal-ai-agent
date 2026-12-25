@@ -65,8 +65,11 @@ flowchart LR
   two to twelve), date, side ("left knee") and doctor ("Dr. Marlow") in the answer must be in a quoted passage, or in that
   passage's date, title, section title or saved doctor. The question proves nothing. The same fact written another way agrees:
   "6/10" and "six out of ten", "19 June 2024" and "June 19", "November 2023" and 3 November 2023. A failed check gets the same
-  one retry, then the refusal. Under the medical warning, "call 112" needs no source. Limits: it can't see a negation ("did
-  not hurt"), and a wrong value that is also somewhere in the quoted passage passes.
+  one retry, then the refusal. Under the medical warning, "call 112" needs no source. What it can't see:
+  - a negation ("did not hurt"), or a wrong value that is also somewhere in the quoted passage;
+  - a unit: "7 weeks" passes when the passage says "7 days";
+  - a month on its own ("in June"), the words "one" and thirteen or more, and a name after another title ("physio Smith").
+  - It also refuses a count the passage doesn't write: "two exercises" when the passage only lists them.
 - **Dates**: each passage starts with its note's date, and the prompt says the newest date wins when notes
   disagree.
 - **Documents**: saved medical PDFs are searched with the notes (`documents=True`). Each passage is labelled with its

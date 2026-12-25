@@ -3,10 +3,10 @@ text it was written from.
 
 - Numbers: digits, and the words two to twelve. "6/10" agrees with "six out of ten".
 - Dates: compared as dates, so "19 June 2024", "June 19" and "2024-06-19" agree. A month and a year agree with any day in it.
-- Sides: "left" or "right" before a body part.
+- Sides: "left" or "right" before a body part, and "left-sided".
 - Doctors: the last name after "Dr." or "Doctor".
 
-Limits: it can't see a negation ("did not hurt"), and a wrong value that is also somewhere in the source passes.
+What it can't see is listed in docs/ask-notes/README.md.
 """
 
 import re
@@ -37,6 +37,9 @@ UNITS = {word: value for value, word in enumerate(
     "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
     "nineteen".split(), start=1)}
 TENS = {word: value * 10 for value, word in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), start=2)}
+ORDER_WORDS = {word: value for value, word in enumerate(
+    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split(), start=1)}
+ORDER_WORD = re.compile(rf"\b(?:{'|'.join(ORDER_WORDS)})\b", re.IGNORECASE)
 SPELLED = UNITS | TENS | {"twice": 2}
 SPELLED_NUMBER = re.compile(
     rf"\b(?:({'|'.join(TENS)})[-\s]({'|'.join(list(UNITS)[:9])})|({'|'.join(SPELLED)}))\b", re.IGNORECASE
@@ -65,8 +68,16 @@ FULL_DATE = re.compile(
 )
 ORDINAL = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\b")
 ISO_MONTH = re.compile(r"\b(\d{4})-(\d{2})\b(?!-)")
-OF_YEAR = re.compile(r"\s+of\s+(?=\d{4}\b)")  # "June of 2024"
+OF_YEAR = re.compile(r"(?<=\S)\s+of\s+(?=\d{4}\b)")  # "June of 2024"
 DAY_MONTH = re.compile(rf"\b{DAY}\s+(?:of\s+)?([A-Za-z]{{3,9}})\b")
+# "2-5 April 2024" and "April 2-5, 2024" name two days. "and" only in the first form: "April 2 and 5 pills"
+DAYS_MONTH = re.compile(
+    r"(?<![\d-])\b(\d{1,2})(?:st|nd|rd|th)?(\s{0,3}(?:[-\u2013]|\bto\b|\band\b|\bthrough\b)\s{0,3})"
+    rf"(?={DAY}\s+(?:of\s+)?([A-Za-z]{{3,9}})\b((?:\.?,?\s+\d{{4}}\b)?))"
+)
+MONTH_DAYS = re.compile(
+    rf"\b([A-Za-z]{{3,9}})\.?\s+{DAY}(\s{{0,3}}(?:[-\u2013]|\bto\b|\bthrough\b)\s{{0,3}})(\d{{1,2}})(?:st|nd|rd|th)?\b(?![/.:-]\d)((?:,?\s+\d{{4}}\b)?)"
+)
 MONTH_DAY = re.compile(rf"\b([A-Za-z]{{3,9}})\.?\s+{DAY}\b(?![/.]\d)")
 
 
@@ -75,13 +86,19 @@ def month_named(word: str) -> int | None:
     return None if word in ("may", "march", "mar") else month_number(word)
 
 
+def both_days(text: str) -> str:
+    """"2-5 April 2024" becomes "2 April 2024-5 April 2024", so the first day of a range is read too."""
+    text = DAYS_MONTH.sub(lambda m: f"{m[1]} {m[4]}{m[5]}{m[2]}" if month_named(m[4]) else m[0], text)
+    return MONTH_DAYS.sub(lambda m: f"{m[1]} {m[2]}{m[5]}{m[3]}{m[1]} {m[4]}{m[5]}" if month_named(m[1]) else m[0], text)
+
+
 ReadDate = Callable[[re.Match[str]], set[DateMention]]
 
 
 def date_mentions(text: str) -> tuple[list[tuple[str, set[DateMention]]], str]:
     """Each date in the text, as written, with every way to read it ("3/4/22" has two), and the text without its dates."""
     found: list[tuple[str, set[DateMention]]] = []
-    text = OF_YEAR.sub(" ", text)
+    text = both_days(OF_YEAR.sub(" ", text))
 
     def take(pattern: re.Pattern[str], read: ReadDate) -> None:
         nonlocal text
@@ -116,12 +133,25 @@ def date_supported(claimed: DateMention, known: set[DateMention], source_numbers
     )
 
 
-PLACE = rf"{PART}|arm|forearm|leg|feet|chest|rib|jaw|eye|ear|side|buttock|collarbone"
+PLACE = rf"{PART}|arm|forearm|leg|feet|chest|rib|jaw|eye|ear|side|buttock|collarbone|calves"
+ONE_NAME = {"calves": "calf", "feet": "foot"}
 SIDE_WORDS = r"(?:-sided)?\s+(?:(?:lower|upper|inner|outer|front|medial|lateral)\s+)?"
 CLAIMED_SIDE = re.compile(rf"\b(left|right){SIDE_WORDS}({PLACE})(?:s|es)?\b", re.IGNORECASE)
-SHORT_SIDE = re.compile(rf"\b([LR])(?=\s+(?:{PLACE})(?:s|es)?\b)")  # "L knee" in a quick note
+SIDED = re.compile(r"\b(left|right)[-\s]sided\b", re.IGNORECASE)
+SHORT_SIDE = re.compile(rf"\b([LR])(?:t\b\.?)?(?=\s+(?:{PLACE})(?:s|es)?\b)")  # "L knee", "Rt shoulder" in a quick note
 WHOLE_SIDE = {"L": "left", "R": "right"}
+BOTH = re.compile(rf"\b(?:both|bilateral)\s+(?:of\s+)?(?:(?:my|your|the)\s+)?({PLACE})(?:s|es)?\b", re.IGNORECASE)
 SIDE_IN_SOURCE = re.compile(r"\b(left|right|both|bilateral)\b(?!\s+(?:now|away|after|before|the|it|at)\b)", re.IGNORECASE)
+
+
+def sides_named(text: str) -> list[tuple[str, str, str]]:
+    """Each "left knee" in the text, as (what it says, side, body part)."""
+    found = []
+    for m in CLAIMED_SIDE.finditer(text):
+        place = m[2].lower()
+        if place != "back" or "lower" in m[0].lower():  # not "went right back to running"
+            found.append((m[0], m[1].lower(), ONE_NAME.get(place, place)))
+    return found
 
 
 def sides_missing(answer: str, source: str) -> Iterator[str]:
@@ -129,28 +159,41 @@ def sides_missing(answer: str, source: str) -> Iterator[str]:
     source = SHORT_SIDE.sub(lambda m: WHOLE_SIDE[m[1]], source)
     written = {m[1].lower() for m in SIDE_IN_SOURCE.finditer(source)}
     if written & {"both", "bilateral"}:
-        return
-    pairs = {(m[1].lower(), m[2].lower()) for m in CLAIMED_SIDE.finditer(source)}
-    for m in CLAIMED_SIDE.finditer(answer):
-        side, place = m[1].lower(), m[2].lower()
-        if place == "back" and "lower" not in m[0].lower():
-            continue  # "went right back to running"
+        written |= {"left", "right"}
+    both = {ONE_NAME.get(m[1].lower(), m[1].lower()) for m in BOTH.finditer(source)}
+    pairs = {(side, place) for _, side, place in sides_named(source)} | {(side, place) for side in ("left", "right") for place in both}
+    for said, side, place in sides_named(answer):
         other = "right" if side == "left" else "left"
         if side not in written or ((other, place) in pairs and (side, place) not in pairs):
-            yield m[0]
+            yield said
+    yield from (m[0] for m in SIDED.finditer(answer) if m[1].lower() not in written)
 
 
 NAME = r"[A-Z][A-Za-z'\-]*[a-z]"
 DOCTOR = re.compile(rf"\b(?:[Dd]r\b\.?|[Dd]octor)\s+({NAME}(?:\s+(?:[A-Z]\.\s+)?{NAME})*)")
 
 
-def doctors_missing(answer: str, source: str) -> Iterator[str]:
-    for m in DOCTOR.finditer(answer):
+# "dr. smith" or "DR. SMITH", but not "the dr. said"
+UNCAPPED_DOCTOR = re.compile(r"(?:\b(the|a|my|your|his|her|this|that)\s+)?\bdr\b\.?\s+([a-z][a-z'\-]+)", re.IGNORECASE)
+NOT_A_DOCTOR = frozenset(
+    "said says told tells asked gave advised recommended suggested thinks thought noted wrote mentioned prescribed ordered saw "
+    "did was is has had wants wanted and or who visit visits appointment".split())
+
+
+def doctors_named(text: str) -> Iterator[str]:
+    """The last name of each doctor the text names."""
+    for m in DOCTOR.finditer(text):
         names = [name.removesuffix("'s") for name in m[1].split()]
         while len(names) > 1 and names[-1].lower() in NOT_NAMES:  # "saw Dr. Lambert Monday"
             names.pop()
-        if not re.search(rf"\b{re.escape(names[-1])}\b", source, re.IGNORECASE):
-            yield f"Dr. {names[-1]}"
+        yield names[-1]
+    for m in UNCAPPED_DOCTOR.finditer(text):
+        if not m[1] and (m[2].islower() or m[2].isupper()) and m[2].lower() not in NOT_A_DOCTOR:
+            yield m[2].lower().removesuffix("'s").capitalize()
+
+
+def doctors_missing(answer: str, source: str) -> Iterator[str]:
+    return (f"Dr. {name}" for name in doctors_named(answer) if not re.search(rf"\b{re.escape(name)}\b", source, re.IGNORECASE))
 
 
 def unsupported(answer: str, source: str, check_numbers: bool = True) -> list[str]:
@@ -163,8 +206,8 @@ def unsupported(answer: str, source: str, check_numbers: bool = True) -> list[st
     source_numbers = numbers(source_rest) | spelled_numbers(source_rest) | {float(d.year) for d in known if d.year}
     missing = [text for text, readings in claimed if not any(date_supported(r, known, source_numbers) for r in readings)]
     if check_numbers:
-        days = {d.day for d in known}
-        rest = ORDINAL.sub(lambda m: "" if int(m[1]) in days else m[0], rest)  # "on the 14th"
+        ordered = {d.day for d in known} | {ORDER_WORDS[m[0].lower()] for m in ORDER_WORD.finditer(source_rest)}
+        rest = ORDINAL.sub(lambda m: "" if int(m[1]) in ordered else m[0], rest)  # "on the 14th", "the 2nd week"
         missing += [f"{n:g}" for n in sorted(numbers(rest) - source_numbers)]
         missing += [m[0] for m in CLAIMED_WORD.finditer(rest) if UNITS[m[0].lower()] not in source_numbers]
     return list(dict.fromkeys([*missing, *sides_missing(answer, source), *doctors_missing(answer, source)]))

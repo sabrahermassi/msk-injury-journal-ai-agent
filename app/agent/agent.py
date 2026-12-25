@@ -342,21 +342,25 @@ KEEPS_WARNING = (
 )
 
 
-SENTENCE_END = re.compile(r"(?<![Dd]r\.)(?<=[.!?])\s+|\n")
+# also at "but" and ", not": "No notes were found, but your left knee was injured" makes a claim after it says nothing was found
+CLAUSE_END = re.compile(r"(?<![Dd]r\.)(?<=[.!?])\s+|\n|(?<=\S)\s+(?:but|however|although)\s+|,\s+(?=not\b)", re.IGNORECASE)
 # "I found no notes about your left knee" and "Do you mean your left knee?" may repeat the question: neither says it is so
 CLAIMS_NOTHING = re.compile(
     r"\?\s*$|\b(?:couldn't|could not|can't|cannot|can not|didn't|did not) find\b|\bfound (?:no|nothing)\b"
-    r"|\bno (?:matching )?notes?\b|\bnotes? (?:don't|do not|doesn't|does not) (?:say|mention)\b",
+    r"|\b(?:no|0|zero|any) (?:matching )?(?:notes?|mentions?|records?|information)\b|\bnothing (?:in|about|on|mentions)\b"
+    r"|\b(?:don't|do not|doesn't|does not|didn't|did not) (?:say|mention|see (?:any|anything))\b|^not (?:the|your)\b",
     re.IGNORECASE,
 )
 
 
 def unproven(answer: str, proof: str, user_text: str) -> list[str]:
     """The dates, sides and doctors the answer names and nothing the agent read does. Numbers have their own check."""
-    found = [item for sentence in SENTENCE_END.split(answer.translate(CURLY))
-             for item in unsupported(sentence, f"{proof}\n{user_text}" if CLAIMS_NOTHING.search(sentence) else proof,
-                                     check_numbers=False)]
-    return list(dict.fromkeys(found))
+    claims, rest = [], []
+    for clause in CLAUSE_END.split(answer.translate(CURLY)):
+        (rest if CLAIMS_NOTHING.search(clause) else claims).append(clause)
+    # joined, so a long answer reads the sources twice, not once per line
+    return list(dict.fromkeys([*unsupported(" ;\n".join(claims), proof, check_numbers=False),
+                               *unsupported(" ;\n".join(rest), f"{proof}\n{user_text}", check_numbers=False)]))
 
 
 def check_answer(answer: str, grounding: str, user_text: str = "", sources: str = "",

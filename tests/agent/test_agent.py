@@ -709,6 +709,10 @@ def test_a_side_doctor_or_date_only_the_question_names_is_not_proven(answer: str
 @pytest.mark.parametrize("answer", [
     "Dr. Lambert looked at your right knee on March 5, 2025.",
     "I couldn't find any notes about your left knee or Dr. Smith.",  # says nothing about them
+    "There is no mention of Dr. Smith.",
+    "You don't have any notes about your left knee.",
+    "I don't see anything about your left knee.",
+    "Your notes only mention the right knee, not the left knee.",
     "Do you mean your left knee?",
     "That's right.",
 ])
@@ -724,6 +728,41 @@ def test_a_calculator_number_is_still_accepted() -> None:
     model = FakeModel(tool_call("calculator", a=7, op="-", b=5), text("It is 2 points above."))
     result = run_agent("How many points above 5 is a pain of 7?", TOOLS, chat=model)
     assert result.stop_reason == "answered" and result.answer == "It is 2 points above."
+
+
+@pytest.mark.parametrize("answer", [
+    "No notes were found, but your left knee was injured.",  # a claim after the "nothing found" part
+    "You don't have pain in your left knee.",  # says something about the knee, not about the notes
+])
+def test_a_claim_beside_a_negative_is_still_checked(answer: str) -> None:
+    from app.agent.agent import check_answer
+
+    assert any("left knee" in problem for problem in check_answer(answer, "", user_text="And my left knee?", proof=""))
+
+
+@pytest.mark.parametrize("answer", ["\n" * 20_000, "left knee. " * 2_000, "a" + " " * 20_000 + "b"])
+def test_a_long_odd_answer_does_not_freeze_the_check(answer: str) -> None:
+    from app.agent.agent import unproven
+
+    started = time.perf_counter()
+    unproven(answer, answer, answer)
+    assert time.perf_counter() - started < 2
+
+
+@pytest.mark.parametrize(("question", "claim"), [
+    ("What do my notes say about my left knee?", "Your left knee is sore."),
+    ("What did Dr. Smith say about my knee?", "Dr. Smith looked at the knee."),
+    ("What did my knee do on 2025-03-06?", "Your knee was sore on 2025-03-06."),
+])
+def test_a_run_never_takes_its_proof_from_the_question(question: str, claim: str) -> None:
+    from app.agent.agent import FAILED_CHECK, MAX_REPAIRS
+
+    result = "Found 1 notes, best first:\n1. note 12, date 2025-03-05, body part right knee, severity 5: Dr. Lambert, sore"
+    registry = ToolRegistry("test-user")
+    registry.register(Tool(name="searchNotes", description="", args_model=SEARCH_NOTES.args_model, run=lambda args: result))
+    model = FakeModel(tool_call("searchNotes", query="knee"), *[text(claim) for _ in range(MAX_REPAIRS + 1)])
+    ran = run_agent(question, registry, chat=model)
+    assert (ran.stop_reason, ran.answer) == ("failed_check", FAILED_CHECK)
 
 
 def test_a_wrong_side_is_sent_back_and_then_fixed() -> None:
