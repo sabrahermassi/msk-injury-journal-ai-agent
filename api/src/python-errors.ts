@@ -4,7 +4,7 @@ import { refusedNoSession } from "./python.js";
 
 // How a failed call to Python reaches the page, for every project's client and routes.
 
-// Python's error body, like {"detail": "No pending save with this key. Ask again."}
+// Python's error body, like {"detail": "This card has expired or was already handled. Ask again."}
 export const PythonError = z.object({ detail: z.string() });
 
 // Python answered 503: the database or a model is down. `message` is Python's text for the user, and it is safe to show.

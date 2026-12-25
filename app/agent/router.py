@@ -12,9 +12,9 @@ DELETE /facts/{id}   delete one for good.
 Each question gets one query log row (feature "agent", ids and numbers only). Its id goes back in the
 X-Request-ID header, so a bad answer can be traced to its row.
 
-The proposed write stays on the server (conversations.py). Confirm sends only the key, so what gets
-saved is exactly what the page showed. A double click or a retry sends the same key: confirm_write
-runs it once. Tool results can hold note text: they go to the user's own page, never to logs.
+The proposed write stays on the server, in the database (proposals.py), so it survives a restart.
+Confirm sends only the key, so what gets saved is exactly what the page showed. A double click or a
+retry sends the same key: confirm_write runs it once. Tool results can hold note text: they go to the user's own page, never to logs.
 """
 
 import asyncio
@@ -38,15 +38,18 @@ from app.agent.agent import (
     NOT_UNDERSTOOD,
     AgentResult,
     Event,
+    PendingWrite,
     confirm_card,
     crisis_result,
+    is_write,
     run_agent,
     same_text,
     still_waiting,
     without_ids,
 )
 from app.agent.chat import LEFT_PENDING, NOT_RUN, NOT_SAVED, recall
-from app.agent.conversations import Conversation, Conversations, Proposal
+from app.agent import proposals
+from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.hybrid import run_hybrid
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
@@ -89,6 +92,7 @@ def drop_chats(user_id: str) -> None:
 
 MAX_TRACE_CHARS = 2000  # a tool result longer than this is cut in the trace (the model still gets all of it)
 FAILED = "The agent failed. Try again."
+CARD_GONE = "This card has expired or was already handled. Ask again."
 
 # How a run ended, for the query log. Waiting for the user has its own outcome: an empty one would look like a crash.
 # If askNotes runs twice in one question, the row keeps the last call's scope, chunks and quote check.
@@ -158,7 +162,7 @@ def use_hybrid() -> bool:
     return (value or "agent").lower() == "hybrid"
 
 
-def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -> AgentResult:
+def answer(question: str, conversation: Conversation, emit: Any, user_id: str, conversation_id: str) -> AgentResult:
     """Run the agent for this user, with this conversation's memory. A proposed write is kept until the user decides.
     If the agent asked a clarifying question last time and this message answers it, that run goes on.
     A new request (ends with "?", "never mind", ...) or a late reply drops the question and starts fresh.
@@ -178,6 +182,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
         paused = still_waiting(waiting, question)
         conversation.memory.warned |= level == "medical"
         warned = conversation.memory.warned
+        memory = conversation.memory  # a delete during this run gives the chat a new one
         history = [] if paused else conversation.memory.context(recall(question, user_id))
     if paused is not None and paused.medical:  # "Today" answers a question asked under the warning
         level = "medical"
@@ -213,7 +218,13 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
         with conversation.lock:
             conversation.memory.add(question, remembered)
     elif result.pending is not None:
-        conversation.proposals[result.pending.key] = Proposal(result.pending, question)
+        try:
+            proposals.save(user_id, conversation_id, result.pending.key, result.pending.tool, result.pending.arguments,
+                           question if conversation.memory is memory else None)
+        except Exception:
+            if paused is not None:  # no card was shown: a retry still answers the waiting question
+                conversation.keep_question(paused, turn)
+            raise
     else:
         with conversation.lock:
             conversation.memory.add(question, remembered)
@@ -329,7 +340,8 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
     async def work() -> None:
         started = time.monotonic()
         try:
-            result = await run_in_threadpool(answer, request.question, conversation, emit, user.id)
+            result = await run_in_threadpool(answer, request.question, conversation, emit, user.id,
+                                             str(request.conversation_id))
             log_outcome(trace, result)
             last = done_event(result, time.monotonic() - started)
         except ModelUnavailableError as error:
@@ -364,38 +376,50 @@ router.add_api_route("/agent/stream", agent_stream, methods=["POST"], route_clas
 @router.post("/agent/confirm", response_model_exclude_none=True)  # details only for a query
 def confirm_endpoint(request: ConfirmRequest, user: CurrentUser) -> ConfirmResult:
     """Confirm or Cancel one proposed write. Runs in a worker thread (a plain def), like the save itself."""
-    key = str(request.key)
-    conversation = conversations.find(user.id, str(request.conversation_id))
-    proposal = conversation.proposals.get(key) if conversation else None
-    if conversation is None or proposal is None:
-        raise HTTPException(status_code=404, detail="No pending save with this key. Ask again.")
+    key, chat_id = str(request.key), str(request.conversation_id)
+    gone = HTTPException(status_code=404, detail=CARD_GONE)
     if request.decision == "cancel":
-        outcome: Literal["cancelled", "left_pending"] = "left_pending" if proposal.waiting else "cancelled"
-        message = LEFT_PENDING if proposal.waiting else NOT_SAVED if proposal.pending.writes else NOT_RUN
-        return finish(conversation, key, proposal, message, outcome)
+        card = proposals.remove(user.id, chat_id, key)
+        if card is None:
+            raise gone
+        writes = is_write(default_registry(user.id), card.tool)
+        outcome: Literal["cancelled", "left_pending"] = "left_pending" if card.running and writes else "cancelled"
+        message = LEFT_PENDING if outcome == "left_pending" else NOT_SAVED if writes else NOT_RUN
+        remember(user.id, chat_id, card.question, CANCELLED if outcome == "cancelled" else message)
+        return ConfirmResult(message=message, outcome=outcome)
+    card = proposals.start(user.id, chat_id, key)
+    if card is None:
+        raise gone
+    registry = default_registry(user.id)
+    pending = PendingWrite(card.tool, card.arguments, key, is_write(registry, card.tool))
     try:
-        result = confirm_write(proposal.pending, default_registry(user.id))
+        result = confirm_write(pending, registry)
     except Exception as error:  # nothing was saved and the key was released: Confirm again retries it
-        logger.warning("confirmed write %s failed (%s)", proposal.pending.tool, type(error).__name__)
+        if not card.running:  # only the call that marked the card unmarks it: another may still be saving
+            proposals.stop(user.id, key)
+        logger.warning("confirmed write %s failed (%s)", card.tool, type(error).__name__)
         raise HTTPException(status_code=503, detail=f"Saving failed ({type(error).__name__}). Try again: "
                                                     "it can't save twice.") from error
-    if result.outcome == "still_running":  # keep the proposal and its key: Confirm again checks on it
-        proposal.waiting = True
+    if result.outcome == "still_running":  # keep the card and its key: Confirm again checks on it
         return ConfirmResult(message=result.message, outcome="still_running")
-    return finish(conversation, key, proposal, result.message, result.outcome, result.details)
+    try:
+        removed = proposals.remove(user.id, chat_id, key)
+    except psycopg.Error as error:  # the write already happened, so the user must not see an error. The row expires.
+        logger.warning("write %s done, but its card was not removed (%s)", card.tool, type(error).__name__)
+        removed = None
+    if removed is not None:  # read now, not at the start: a delete may have cleared the question since
+        # memory keeps the SQL and the columns too: "3 · 8" alone loses which average is which
+        kept = f"{result.message}\n{result.details}" if result.details else result.message
+        remember(user.id, chat_id, removed.question, kept)
+    return ConfirmResult(message=result.message, outcome=result.outcome, details=result.details)
 
 
-def finish(conversation: Conversation, key: str, proposal: Proposal, message: str,
-           outcome: Literal["ran", "replayed", "cancelled", "left_pending", "refused"],
-           details: str | None = None) -> ConfirmResult:
-    """The user decided: forget the proposal and remember the real outcome, like the terminal chat."""
-    # a double click only remembers it once
-    if conversation.proposals.pop(key, None) is not None and proposal.question is not None:
+def remember(user_id: str, conversation_id: str, question: str | None, outcome: str) -> None:
+    """The real outcome goes into the chat's memory, like the terminal chat. After a restart there is no chat to tell."""
+    conversation = conversations.find(user_id, conversation_id)
+    if conversation is not None and question is not None:
         with conversation.lock:
-            # memory keeps the SQL and the columns too: "3 · 8" alone loses which average is which
-            kept = CANCELLED if outcome == "cancelled" else f"{message}\n{details}" if details else message
-            conversation.memory.add(proposal.question, kept)
-    return ConfirmResult(message=message, outcome=outcome, details=details)
+            conversation.memory.add(question, outcome)
 
 
 @router.get("/facts")

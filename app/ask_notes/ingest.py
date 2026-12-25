@@ -7,6 +7,7 @@ from datetime import date
 from pydantic import BaseModel, ValidationError
 
 from app.ask_notes.chunker import chunk_note
+from app.core.cards import forget_card_questions
 from app.core.db import connect
 from app.core.embed import embed_documents
 from app.semantic_search.extraction.check import check_fields
@@ -114,6 +115,8 @@ def delete_note(note_id: int, user_id: str) -> bool:
     """Delete one of this user's notes for good; its chunks go with it (ON DELETE CASCADE). False if it isn't theirs."""
     with connect() as conn:
         deleted = conn.execute("DELETE FROM notes WHERE id = %s AND user_id = %s", (note_id, user_id)).rowcount
+        if deleted:
+            forget_card_questions(conn, user_id)
     if deleted:
         logger.info("note %s deleted", note_id)
     return deleted == 1

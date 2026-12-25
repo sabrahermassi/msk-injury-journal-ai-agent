@@ -66,7 +66,7 @@ def test_the_hybrid_router_refuses_advice_before_routing() -> None:
 
 
 def test_the_web_page_refuses_advice(web: Conversation) -> None:
-    assert_refused(router.answer(ADVICE_QUESTION, web, lambda event: None, "test-user"))
+    assert_refused(router.answer(ADVICE_QUESTION, web, lambda event: None, "test-user", "chat"))
 
 
 def test_an_emergency_keeps_its_answer() -> None:
@@ -108,8 +108,8 @@ def test_a_follow_up_after_a_medical_warning_is_not_refused(web: Conversation, m
         return Message(role="assistant", content="Your notes say nothing about it.")
 
     monkeypatch.setattr(llm, "chat_with_tools_stream", stream)
-    router.answer("I have chest pain", web, lambda event: None, "test-user")
-    result = router.answer("Should I go to the ER?", web, lambda event: None, "test-user")
+    router.answer("I have chest pain", web, lambda event: None, "test-user", "chat")
+    result = router.answer("Should I go to the ER?", web, lambda event: None, "test-user", "chat")
     assert result.answer != ADVICE and result.model_calls > 0
 
 
