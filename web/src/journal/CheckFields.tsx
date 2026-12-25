@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchNote } from "../ask-notes/api";
 import { messageFor } from "../server-message";
-import { fixFields, type JournalNote, type NoteFields } from "./api";
+import { fixFields, type JournalNote } from "./api";
 import Failed from "./Failed";
 import PainSlider from "./PainSlider";
 
@@ -21,6 +21,7 @@ export default function CheckFields({
   onSkip,
   onSaved,
   onFixed,
+  onLost,
 }: {
   noteId: number;
   initial?: Pick<JournalNote, "body_part" | "severity" | "note_date">; // already at hand: the form opens filled in
@@ -28,6 +29,7 @@ export default function CheckFields({
   onSkip: () => void;
   onSaved: () => void; // the note changed, even if this form has closed meanwhile
   onFixed: () => void;
+  onLost?: (message: string) => void; // the save failed after this form had closed
 }) {
   const [fixing, setFixing] = useState(false); // the fixes are being saved: the fields are locked
   const [error, setError] = useState("");
@@ -41,7 +43,8 @@ export default function CheckFields({
   const [severity, setSeverity] = useState(start?.[1] ?? "");
   const [noteDate, setNoteDate] = useState(start?.[2] ?? "");
   const [loaded, setLoaded] = useState(start ? JSON.stringify(start) : ""); // the fields as read, to tell whether one was changed
-  const shown = useRef(false); // false once this form is closed
+  const shown = useRef(false); // false once this form is gone
+  const form = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     shown.current = true;
@@ -73,25 +76,36 @@ export default function CheckFields({
 
   const changed = fieldsLoaded && JSON.stringify([bodyPart, severity, noteDate]) !== loaded;
 
+  // A closing form is still on screen for its slide, but nobody reads it any more.
+  const open = () => shown.current && !form.current?.closest("[inert]");
+
   function handleFix() {
-    const fields: NoteFields = {
-      body_part: bodyPart.trim() || null,
-      severity: severity ? Number(severity) : null,
-      note_date: noteDate || null,
-    };
+    const [partWas, severityWas, dateWas] = JSON.parse(loaded) as string[];
     setFixing(true);
     setError("");
-    fixFields(noteId, fields)
+    // All three fields are replaced, so an untouched one is read again: it may have been corrected on another page meanwhile.
+    fetchNote(noteId)
+      .then((now) =>
+        fixFields(noteId, {
+          body_part: bodyPart === partWas ? now.body_part : bodyPart.trim() || null,
+          severity: severity === severityWas ? now.severity : severity ? Number(severity) : null,
+          note_date: noteDate === dateWas ? now.note_date : noteDate || null,
+        }),
+      )
       .then(() => {
         onSaved();
-        if (shown.current) onFixed();
+        if (open()) onFixed();
       })
-      .catch((failure: unknown) => setError(messageFor(failure, "Saving the fixes failed. Check the details and try again.")))
+      .catch((failure: unknown) => {
+        const message = messageFor(failure, "Saving the fixes failed. Check the details and try again.");
+        if (open()) setError(message);
+        else onLost?.(message);
+      })
       .finally(() => setFixing(false));
   }
 
   return (
-    <div className="confirm">
+    <div className="confirm" ref={form}>
       <p>
         {created !== undefined && `${created ? "Saved." : "This note was already saved."} ${fieldsLoaded ? "Are these details right? " : ""}`}
         {fieldsLoaded && "Fix any that are wrong; leave one empty if it isn't known."}

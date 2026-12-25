@@ -268,13 +268,13 @@ test("a very long word does not push a page sideways", async ({ page }) => {
   const extra = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await page.goto("/");
   await expect(page.locator(".results:visible")).toBeVisible();
-  expect(await extra()).toBe(0);
+  expect(await extra()).toBeLessThanOrEqual(0); // below 0: the room kept for a scrollbar, on systems that show one
   await page.setViewportSize({ width: 320, height: 700 });
-  expect(await extra()).toBe(0);
+  expect(await extra()).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole("button", { name: "Search your journal" }).click();
   await expect(page.locator(".results:visible")).toBeVisible();
-  expect(await extra()).toBe(0);
+  expect(await extra()).toBeLessThanOrEqual(0);
 });
 
 test("a lost connection shows the page's own words on the summary", async ({ page }) => {
@@ -554,4 +554,38 @@ test("a drop-down opens the app's own list, and the keyboard still chooses from 
   await page.keyboard.press("Enter");
   await expect(knee).toBeHidden();
   await expect(part).toHaveValue("knee");
+});
+
+test("saving one field keeps what was corrected elsewhere meanwhile", async ({ page }) => {
+  await fakes(page);
+  const sent: unknown[] = [];
+  await page.route("**/api/notes/7/fields", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: {} });
+  });
+  await openSearch(page);
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await expect(page.getByRole("slider", { name: "Pain level", exact: true })).toBeVisible();
+  await page.route("**/api/notes/7", (route) => route.fulfill({ json: { ...NOTE, severity: 8 } })); // another page's correction
+  await page.getByRole("textbox", { name: "Body part" }).fill("ankle");
+  await page.getByRole("button", { name: "Save fixes" }).click();
+  await expect.poll(() => sent).toEqual([{ body_part: "ankle", severity: 8, note_date: "2024-03-05" }]);
+});
+
+test("a save that fails after its form is closed still says so", async ({ page }) => {
+  await fakes(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/notes/7/fields", async (route) => {
+    await held;
+    return route.fulfill({ status: 503, json: { error: "Made-up outage." } });
+  });
+  await openSearch(page);
+  const edit = page.getByRole("button", { name: "Edit details" });
+  await edit.click();
+  await page.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
+  await page.getByRole("button", { name: "Save fixes" }).click();
+  await edit.click();
+  release();
+  await expect(page.getByRole("alert").filter({ visible: true })).toHaveText("Your changes were not saved. Made-up outage.");
 });

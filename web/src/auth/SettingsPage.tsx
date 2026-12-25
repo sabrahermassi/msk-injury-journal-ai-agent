@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { messageFor } from "../server-message";
-import { logOut, logOutAll } from "./api";
+import { logOut, logOutAll, Refused } from "./api";
 import "./SettingsPage.css";
 
 export default function SettingsPage({ email, onLogOut, onDelete }: { email: string | null; onLogOut: () => void; onDelete: () => void }) {
@@ -14,9 +14,13 @@ export default function SettingsPage({ email, onLogOut, onDelete }: { email: str
       await (everywhere ? logOutAll() : logOut());
       onLogOut();
     } catch (problem) {
-      // A TypeError is no answer at all: the server may have logged you out before the connection went.
-      const unsure = problem instanceof TypeError;
-      const fallback = unsure ? "The connection was lost, so you may still be logged in. Try again." : "You are still logged in. Try again.";
+      // Only a refusal is certain. With no answer, or a server error, you may have been logged out before it failed.
+      const fallback =
+        problem instanceof Refused
+          ? "You are still logged in. Try again."
+          : problem instanceof TypeError
+            ? "The connection was lost, so you may still be logged in. Try again."
+            : "Logging out could not be confirmed, so you may still be logged in. Try again.";
       setFailed({ everywhere, message: messageFor(problem, fallback) });
       setBusy(false);
     }

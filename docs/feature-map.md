@@ -4,7 +4,7 @@ What the app does, in the user's words, and where each part lives. Every web rou
 
 | Name | What you can do | Where on the page | Web code | Main route |
 | --- | --- | --- | --- | --- |
-| **Log in** | Log in with your email and password. An invite link opens Create your account, and a reset link opens Choose a new password. | The first page when you are not logged in | `web/src/auth/` | `POST /api/auth/login`, `/api/auth/invite`, `/api/auth/reset` |
+| **Log in** | Log in with your email and password. An invite link opens Create your account, and a reset link opens Choose a new password. On a wide screen, what the app does is shown beside each form. | The first page when you are not logged in | `web/src/auth/` | `POST /api/auth/login`, `/api/auth/invite`, `/api/auth/reset` |
 | **Settings** | See your email, log out here or on every device, or go to Delete my account. | The bottom of the sidebar | `web/src/auth/SettingsPage.tsx` | `POST /api/auth/logout`, `/api/auth/logout-all` |
 | **Delete my account** | Delete your account and everything you saved, after your password. | A button in Settings | `web/src/auth/DeletePage.tsx` | `POST /api/account/delete` |
 | **Your progress** | See your pain chart and your five latest notes; a note opens to its full text, and View all opens Search. Each page but Ask has small cards on its right; on a narrow window they sit below. | "Your progress" (the first page after log in) | `web/src/journal/TodayPage.tsx` | `GET /api/journal/timeline`, `GET /api/journal/summary`, `POST /api/journal` |

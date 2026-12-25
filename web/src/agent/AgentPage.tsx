@@ -482,8 +482,10 @@ export default function AgentPage({ visible, askFor, onSearch }: {
     if (index === shownIndex) return setFolded(!folded);
     setFolded(false);
     setSourcesOf(index);
-    const citation = turns[index].done?.citations[turns[index].shownQuote];
-    if (citation) readSource(index, turns[index].shownQuote, citation);
+    const { file, done, shownQuote } = turns[index];
+    const citation = done?.citations[shownQuote];
+    if (file?.kind === "note") void openNote(index, file.note_id, null); // a found file picked over the quotes
+    else if (!file && citation) readSource(index, shownQuote, citation);
     else closeNote();
   }
 

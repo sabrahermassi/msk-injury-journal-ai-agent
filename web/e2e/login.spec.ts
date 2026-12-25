@@ -56,13 +56,13 @@ test("a wrong password says so, the right one opens the app, and log out closes 
   expect(state.sent.map((call) => call.path)).toEqual(["login", "login", "logout"]);
 });
 
-test("log out that fails says you are still logged in", async ({ page }) => {
+test("log out with a server error does not claim you are still logged in", async ({ page }) => {
   await api(page, true);
   await page.route("**/api/auth/logout", (route) => route.fulfill({ status: 502, json: { error: "x" } }));
   await page.goto("/");
   await settings(page).click();
   await page.getByRole("button", { name: "Log out", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText("You are still logged in. Try again.");
+  await expect(page.getByRole("alert")).toHaveText("Logging out could not be confirmed, so you may still be logged in. Try again.");
   await expect(settingsPage(page)).toBeVisible();
 });
 
@@ -75,13 +75,13 @@ test("log out everywhere ends every session", async ({ page }) => {
   expect(state.sent.map((call) => call.path)).toEqual(["logout-all"]);
 });
 
-test("log out everywhere that fails says you are still logged in", async ({ page }) => {
+test("log out everywhere with a server error does not claim you are still logged in", async ({ page }) => {
   await api(page, true);
   await page.route("**/api/auth/logout-all", (route) => route.fulfill({ status: 502, json: { error: "x" } }));
   await page.goto("/");
   await settings(page).click();
   await page.getByRole("button", { name: "Log out everywhere" }).click();
-  await expect(page.getByRole("alert")).toHaveText("You are still logged in. Try again.");
+  await expect(page.getByRole("alert")).toHaveText("Logging out could not be confirmed, so you may still be logged in. Try again.");
   await expect(settingsPage(page)).toBeVisible();
 });
 
@@ -388,4 +388,22 @@ test("deleting the account asks for the password, then leaves the app", async ({
   await expect(logInPage(page)).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Your account is deleted.");
   expect(sent).toEqual([{ password: "wrong" }, { password: PASSWORD }]);
+});
+
+test("a wide screen says what the app does beside the form, and a phone shows only the form", async ({ page }) => {
+  await api(page, false);
+  await page.goto("/");
+  const headline = page.getByText("Your injuries, remembered.");
+  const lastPoint = page.getByRole("listitem").filter({ hasText: "You stay in charge" });
+  await expect(headline).toBeVisible();
+  await expect(lastPoint).toHaveCSS("animation-delay", "0.9s"); // the pieces arrive one after another
+  await expect(page.locator(".account main")).toHaveCSS("animation-delay", "0s"); // the form does not wait
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(lastPoint).toHaveCSS("animation-name", "none");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(headline).toBeHidden();
+  await expect(page.getByText("MSK Injury Journal").filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByLabel("Email")).toBeVisible();
 });

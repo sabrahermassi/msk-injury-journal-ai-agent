@@ -12,7 +12,7 @@ export default function Fold({ open, reveal = false, children }: { open: boolean
   useEffect(() => {
     const moving = box.current?.getAnimations() ?? []; // none with reduced motion
     let current = true; // false once it is opened or closed again
-    Promise.allSettled(moving.map((one) => one.finished)).then(() => {
+    void Promise.allSettled(moving.map((one) => one.finished)).then(() => {
       if (!current) return;
       if (!open) return setKept(null);
       setMoves(false); // or it would slide in again each time its page is shown
