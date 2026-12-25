@@ -75,6 +75,7 @@ def setup_writer(conn: psycopg.Connection) -> str | None:
     tables = sql.SQL(", ").join(sql.Identifier(table) for table in WRITER_TABLES)
     conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(tables, name))
     conn.execute(sql.SQL("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO {}").format(name))
+    conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(sql.SQL(UPLOAD_LOCK), name))
     check_writer_limited(conn, user)
     return user
 
@@ -177,26 +178,27 @@ def check_reader_isolated(conn: psycopg.Connection, user: str) -> None:
 
 
 # askDatabase runs SQL the model wrote, for every user as the same database user. With set_config that SQL could name another
-# user in app.user_id and read their notes; with the other two it could stop another user's query.
-ADMIN_ONLY_FUNCTIONS = ("set_config(text, text, boolean)", "pg_terminate_backend(integer, bigint)", "pg_cancel_backend(integer)")
+# user in app.user_id and read their notes; with the others it could stop their queries, or fill the lock table all share.
+ADMIN_ONLY_FUNCTIONS = r"^(set_config|pg_terminate_backend|pg_cancel_backend|pg_(try_)?advisory_(xact_)?lock(_shared)?)$"
+UPLOAD_LOCK = "pg_catalog.pg_advisory_xact_lock(bigint)"  # a PDF upload holds it, so the writer may run it too
 
 
 def check_admin_only_functions(conn: psycopg.Connection) -> None:
     """The migrations take these functions from everyone but the admin. Checked on every run: a later GRANT can give one back."""
-    problems, fixes = [], []
-    for function in ADMIN_ONLY_FUNCTIONS:
-        allowed = conn.execute(
-            "SELECT rolname FROM pg_roles WHERE NOT rolsuper AND rolname <> current_user"
-            " AND has_function_privilege(oid, %s, 'EXECUTE') ORDER BY 1",
-            (f"pg_catalog.{function}",),
-        ).fetchall()
-        if allowed:
-            problems.append(f"{', '.join(row[0] for row in allowed)} can run {function.partition('(')[0]}")
-            fixes.append(f"REVOKE EXECUTE ON FUNCTION pg_catalog.{function} FROM PUBLIC;")
-    if problems:
+    reader = user_of("READER_DATABASE_URL")
+    allowed = conn.execute(
+        "SELECT r.rolname, p.oid::regprocedure::text FROM pg_roles r CROSS JOIN pg_proc p"
+        " WHERE p.pronamespace = 'pg_catalog'::regnamespace AND p.proname ~ %(functions)s"
+        " AND NOT r.rolsuper AND r.rolname <> current_user AND has_function_privilege(r.oid, p.oid, 'EXECUTE')"
+        " AND (p.oid <> %(upload_lock)s::regprocedure OR r.rolname = %(reader)s) ORDER BY 2, 1",
+        {"functions": ADMIN_ONLY_FUNCTIONS, "upload_lock": UPLOAD_LOCK, "reader": reader[0] if reader else ""},
+    ).fetchall()
+    if allowed:
+        found = ", ".join(f"{role} can run {function}" for role, function in allowed)
+        fixes = " ".join(f"REVOKE EXECUTE ON FUNCTION {name} FROM PUBLIC;" for name in sorted({row[1] for row in allowed}))
         raise ValueError(
-            f"{'; '.join(problems)}, so askDatabase could reach another user's notes or queries. As the admin, run "
-            f"{' '.join(fixes)} Remove any other grant of it, then run setup_db again."
+            f"{found}, so askDatabase could reach another user's notes or queries, or block the database. As the admin, "
+            f"run {fixes} Remove any other grant of it, then run setup_db again."
         )
 
 

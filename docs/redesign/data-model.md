@@ -130,6 +130,7 @@ FROM notes WHERE user_id = current_setting('app.user_id', true);
 - **Who sets the user:** `read_as` in `app/agent/database.py`, with `SET LOCAL app.user_id`, which ends with the transaction. The model never sees or picks it.
 - **The model's SQL can't change it:** `SET` can't run inside a `SELECT`, and only the admin may run `set_config`. Migration 003 takes that right from `PUBLIC`, and `setup_db` stops if anyone else has it.
 - **It can't stop another user's query either:** migration 004 does the same for `pg_terminate_backend` and `pg_cancel_backend`.
+- **Or lock everyone out:** all connections share one lock table, and one query could fill it with advisory locks. Migration 005 takes those functions from `PUBLIC`.
 - `security_barrier` stops a function in the reader's `WHERE` from seeing rows the view hides.
 
 ### `user_id` on every row
@@ -284,13 +285,14 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 - `REVOKE ALL` on every table in `public`, then `GRANT SELECT ON journal`.
 - `setup_db` then checks what the role can really reach, through role membership or `PUBLIC` too, and stops with an error if it can reach anything but the view.
 - It cannot be the same user as `DATABASE_URL`, and it cannot be a superuser.
-- It cannot run `set_config`, `pg_terminate_backend` or `pg_cancel_backend`. `setup_db` stops if any user but the admin can (`ADMIN_ONLY_FUNCTIONS`), and prints the command that fixes it.
+- It cannot run `set_config`, `pg_terminate_backend`, `pg_cancel_backend` or any function that takes an advisory lock. `setup_db` stops if any user but the admin can (`ADMIN_ONLY_FUNCTIONS`), and prints the command that fixes it.
 
 **`injury_writer` in detail** (built in `setup_writer`, `app/ask_notes/setup_db.py`)
 
 - Two connection URLs. `ADMIN_DATABASE_URL` is the database owner (`injury`): only `setup_db` and the benchmark's role setup use it (`connect(admin=True)`). `DATABASE_URL` is the writer: the service uses it for everything else.
 - Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions` and `login_links` (the `WRITER_TABLES` list), and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
 - It has no right on `schema_migrations`.
+- It may run one advisory lock function, `pg_advisory_xact_lock(bigint)`: a PDF upload or delete holds it, so two of them never touch the same file at once.
 - `setup_db` then checks what the role can really do, through role membership or `PUBLIC` too, and stops with an error if it owns a table, can truncate, can create a schema or an object anywhere, or belongs to any other role. A role it can `SET ROLE` to counts, even with `INHERIT FALSE`, because it lends that role's rights (owning a table, making roles).
 - It cannot be the admin, the reader or a superuser, and `DATABASE_URL` must name the same database as `ADMIN_DATABASE_URL`.
 - **Why:** a bug or an injection in the service can then change rows but never the schema or the roles.

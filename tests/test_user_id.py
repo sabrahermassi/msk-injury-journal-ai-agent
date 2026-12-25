@@ -286,6 +286,21 @@ def test_a_query_of_another_user_can_not_be_stopped(attack: str, two_users: tupl
         assert running.execute("SELECT 1").fetchone() == (1,)
 
 
+@needs_db
+@needs_reader
+def test_a_query_can_not_take_locks_that_all_users_share(two_users: tuple[str, str]) -> None:
+    """About 13,000 of them fill Postgres's lock table, and then nobody can connect."""
+    with connect(with_vectors=False, admin=True) as conn:
+        locks = [row[0] for row in conn.execute("SELECT oid::regprocedure::text FROM pg_proc WHERE proname ~ 'advisory.*lock'"
+                                                " AND proname !~ 'unlock' ORDER BY 1")]
+    assert len(locks) == 16
+    for lock in locks:
+        call = lock.replace("bigint", "1").replace("integer,integer", "1, 1")
+        for attack in (f"SELECT {call}::text AS x", f"SELECT query_to_xml('SELECT {call}', true, false, '') AS x"):
+            with pytest.raises(UnsafeQueryError, match="not allowed"):
+                run_query(attack, two_users[1])
+
+
 # ---------- two logged-in users, through the routes ----------
 
 @pytest.fixture

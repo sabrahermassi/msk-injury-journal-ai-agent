@@ -12,7 +12,7 @@ import pytest
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
-from app.ask_notes.setup_db import ADMIN_ONLY_FUNCTIONS, check_admin_only_functions, setup_db, setup_reader
+from app.ask_notes.setup_db import check_admin_only_functions, setup_db, setup_reader
 from app.agent import database
 from app.agent.database import (
     QueryResult,
@@ -264,7 +264,10 @@ def test_a_topic_is_named_only_when_the_query_just_looks_for_it(sql: str, rows: 
 
 
 @needs_db
-@pytest.mark.parametrize("function", ADMIN_ONLY_FUNCTIONS)
+@pytest.mark.parametrize("function", [
+    "set_config(text, text, boolean)", "pg_terminate_backend(integer, bigint)", "pg_cancel_backend(integer)",
+    "pg_try_advisory_lock(bigint)", "pg_advisory_lock_shared(integer, integer)", "pg_advisory_xact_lock(bigint)",
+])
 @pytest.mark.parametrize("to_everyone", [True, False])
 def test_setup_refuses_anyone_but_the_admin_who_can_run_an_admin_function(notes_count: int, function: str, to_everyone: bool) -> None:
     """In one transaction that is rolled back, so the database is left as it was."""
@@ -274,7 +277,7 @@ def test_setup_refuses_anyone_but_the_admin_who_can_run_an_admin_function(notes_
         try:
             check_admin_only_functions(conn)
             conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION pg_catalog.{} TO {}").format(sql.SQL(function), who))
-            with pytest.raises(ValueError, match=f"{reader}.* can run {function.partition('(')[0]}, so"):
+            with pytest.raises(ValueError, match=f"{reader}.* can run {function.partition('(')[0]}"):
                 check_admin_only_functions(conn)
         finally:
             conn.rollback()
