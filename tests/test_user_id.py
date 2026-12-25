@@ -272,6 +272,20 @@ def test_a_query_of_another_user_can_not_be_read_while_it_runs(spy: str, two_use
         assert "private word" not in f"{run_query(spy, ben).rows}"
 
 
+@needs_db
+@needs_reader
+@pytest.mark.parametrize("attack", [
+    "SELECT pg_terminate_backend({pid}) AS x",
+    "SELECT pg_cancel_backend({pid}) AS x",
+    "SELECT query_to_xml('SELECT pg_terminate_backend({pid})', true, false, '') AS x",
+])
+def test_a_query_of_another_user_can_not_be_stopped(attack: str, two_users: tuple[str, str]) -> None:
+    with connect_reader() as running:  # Ann's query
+        with pytest.raises(UnsafeQueryError, match="not allowed"):
+            run_query(attack.format(pid=running.info.backend_pid), two_users[1])
+        assert running.execute("SELECT 1").fetchone() == (1,)
+
+
 # ---------- two logged-in users, through the routes ----------
 
 @pytest.fixture

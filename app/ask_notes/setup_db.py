@@ -20,7 +20,7 @@ def setup_db() -> None:
         with conn.transaction():
             setup_writer(conn)  # first: it refuses a writer that is also the reader, before the reader is touched
             setup_reader(conn)
-            check_user_setting_protected(conn)
+            check_admin_only_functions(conn)
 
 
 # The tables the service reads and writes. A new table is added here, then setup_db is run again.
@@ -176,19 +176,27 @@ def check_reader_isolated(conn: psycopg.Connection, user: str) -> None:
         )
 
 
-def check_user_setting_protected(conn: psycopg.Connection) -> None:
-    """The journal view shows the notes of the user in app.user_id. SQL that may run set_config could name another
-    user, so only the admin may. Checked on every run: a later GRANT can give it back."""
-    can_change = conn.execute(
-        "SELECT rolname FROM pg_roles WHERE NOT rolsuper AND rolname <> current_user"
-        " AND has_function_privilege(oid, 'pg_catalog.set_config(text, text, boolean)', 'EXECUTE') ORDER BY 1"
-    ).fetchall()
-    if can_change:
-        names = ", ".join(row[0] for row in can_change)
+# askDatabase runs SQL the model wrote, for every user as the same database user. With set_config that SQL could name another
+# user in app.user_id and read their notes; with the other two it could stop another user's query.
+ADMIN_ONLY_FUNCTIONS = ("set_config(text, text, boolean)", "pg_terminate_backend(integer, bigint)", "pg_cancel_backend(integer)")
+
+
+def check_admin_only_functions(conn: psycopg.Connection) -> None:
+    """The migrations take these functions from everyone but the admin. Checked on every run: a later GRANT can give one back."""
+    problems, fixes = [], []
+    for function in ADMIN_ONLY_FUNCTIONS:
+        allowed = conn.execute(
+            "SELECT rolname FROM pg_roles WHERE NOT rolsuper AND rolname <> current_user"
+            " AND has_function_privilege(oid, %s, 'EXECUTE') ORDER BY 1",
+            (f"pg_catalog.{function}",),
+        ).fetchall()
+        if allowed:
+            problems.append(f"{', '.join(row[0] for row in allowed)} can run {function.partition('(')[0]}")
+            fixes.append(f"REVOKE EXECUTE ON FUNCTION pg_catalog.{function} FROM PUBLIC;")
+    if problems:
         raise ValueError(
-            f"{names} can run set_config, so askDatabase could read another user's notes. As the admin, run "
-            "REVOKE EXECUTE ON FUNCTION pg_catalog.set_config(text, text, boolean) FROM PUBLIC; "
-            "remove any other grant of it, then run setup_db again."
+            f"{'; '.join(problems)}, so askDatabase could reach another user's notes or queries. As the admin, run "
+            f"{' '.join(fixes)} Remove any other grant of it, then run setup_db again."
         )
 
 

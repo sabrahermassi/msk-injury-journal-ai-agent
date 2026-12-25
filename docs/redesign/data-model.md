@@ -129,6 +129,7 @@ FROM notes WHERE user_id = current_setting('app.user_id', true);
 - Only the notes of the user set for the query. With no user set: no rows. No chunks, no vectors, no other table.
 - **Who sets the user:** `read_as` in `app/agent/database.py`, with `SET LOCAL app.user_id`, which ends with the transaction. The model never sees or picks it.
 - **The model's SQL can't change it:** `SET` can't run inside a `SELECT`, and only the admin may run `set_config`. Migration 003 takes that right from `PUBLIC`, and `setup_db` stops if anyone else has it.
+- **It can't stop another user's query either:** migration 004 does the same for `pg_terminate_backend` and `pg_cancel_backend`.
 - `security_barrier` stops a function in the reader's `WHERE` from seeing rows the view hides.
 
 ### `user_id` on every row
@@ -283,7 +284,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 - `REVOKE ALL` on every table in `public`, then `GRANT SELECT ON journal`.
 - `setup_db` then checks what the role can really reach, through role membership or `PUBLIC` too, and stops with an error if it can reach anything but the view.
 - It cannot be the same user as `DATABASE_URL`, and it cannot be a superuser.
-- It cannot run `set_config`. `setup_db` stops if any user but the admin can, and prints the command that fixes it.
+- It cannot run `set_config`, `pg_terminate_backend` or `pg_cancel_backend`. `setup_db` stops if any user but the admin can (`ADMIN_ONLY_FUNCTIONS`), and prints the command that fixes it.
 
 **`injury_writer` in detail** (built in `setup_writer`, `app/ask_notes/setup_db.py`)
 
