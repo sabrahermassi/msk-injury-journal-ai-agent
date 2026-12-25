@@ -353,7 +353,7 @@ export default function AgentPage({ askFor, onSearch }: {
   const controller = useRef<AbortController | null>(null);
   const lookup = useRef(0); // number of the latest citation click: older lookups are ignored
   const [sourcesOf, setSourcesOf] = useState<number | null>(null); // the turn whose sources show; null: the newest
-  const picked = useRef<number | null>(null); // the question you chose a source of: its choice stays
+  const picked = useRef(new Set<number>()); // the questions you chose a source of: each choice stays
   const viewed = useRef(0); // the question you are looking at: another one's answer must not take over
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null); // the middle column: what is being read
@@ -455,7 +455,7 @@ export default function AgentPage({ askFor, onSearch }: {
   }
 
   function readSource(index: number, shownQuote: number, citation: Citation) {
-    picked.current = index;
+    picked.current.add(index);
     update(index, { shownQuote, file: null });
     if (isDocumentCitation(citation)) {
       closeNote();
@@ -469,7 +469,7 @@ export default function AgentPage({ askFor, onSearch }: {
     const quote = citations.findIndex((cited) => citedKey(cited) === foundKey(item));
     if (quote >= 0) return showSource(index, quote, citations[quote]);
     setClosed(false);
-    picked.current = index;
+    picked.current.add(index);
     update(index, { file: item });
     if (item.kind === "note") void openNote(index, item.note_id, null);
     else {
@@ -487,7 +487,7 @@ export default function AgentPage({ askFor, onSearch }: {
     const { file, done, shownQuote } = turns[index];
     const citation = done?.citations[shownQuote];
     // A file of a finished question is one you picked; the running question's file may be its own.
-    if (file && !(running && index === turns.length - 1)) picked.current = index;
+    if (file && !(running && index === turns.length - 1)) picked.current.add(index);
     if (file?.kind === "note") void openNote(index, file.note_id, null); // a found file picked over the quotes
     else if (!file && citation) readSource(index, shownQuote, citation);
     else closeNote();
@@ -502,7 +502,7 @@ export default function AgentPage({ askFor, onSearch }: {
   function handleEvent(index: number, event: TraceEvent) {
     if (event.type === "model_call" || event.type === "tool" || event.type === "check" || event.type === "route" || event.type === "found") update(index, (turn) => ({ steps: [...turn.steps, event] }));
     // While the agent works, the middle column shows one of the files it found.
-    if (event.type === "found" && picked.current === null && !autoRead.current && event.items.length) {
+    if (event.type === "found" && picked.current.size === 0 && !autoRead.current && event.items.length) {
       const [first] = event.items;
       autoRead.current = true;
       update(index, { file: first });
@@ -514,7 +514,7 @@ export default function AgentPage({ askFor, onSearch }: {
     if (event.type === "done") {
       update(index, { done: event, draft: "" });
       const first = event.citations[0];
-      if (picked.current !== index && viewed.current === index && first && !isDocumentCitation(first)) {
+      if (!picked.current.has(index) && viewed.current === index && first && !isDocumentCitation(first)) {
         update(index, { file: null }); // the file shown while it ran
         void openNote(index, first.note_id, first, true);
       } else dropAutoRead(index);
@@ -527,7 +527,7 @@ export default function AgentPage({ askFor, onSearch }: {
 
   // The file a run opened by itself goes when it ends. One you picked in this question stays.
   function dropAutoRead(index: number) {
-    if (picked.current === index) return;
+    if (picked.current.has(index)) return;
     update(index, { file: null });
     if (viewed.current === index) closeNote();
     else setOpened((current) => (current?.turn === index ? null : current)); // what you read elsewhere stays open
@@ -546,7 +546,7 @@ export default function AgentPage({ askFor, onSearch }: {
     setSourcesOf(null);
     closeNote();
     follow.current = true;
-    picked.current = null;
+    picked.current.clear();
     viewed.current = index;
     autoRead.current = false;
     setFolded(false);

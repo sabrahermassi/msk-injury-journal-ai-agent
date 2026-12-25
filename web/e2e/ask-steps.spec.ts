@@ -184,12 +184,30 @@ test("an answer you went back to wait for opens its quote, after a pick elsewher
   await ask(page, "First?");
   await page.getByRole("button", { name: /left calf/i }).first().click();
   await ask(page, "Second?");
-  await page.getByRole("button", { name: /First\\?/ }).click();
+  await page.getByRole("button", { name: /First\?/ }).click();
   await page.getByRole("button", { name: /left calf/i }).first().click();
-  await page.getByRole("button", { name: /Second\\?/ }).click();
+  await page.getByRole("button", { name: /Second\?/ }).click();
   await finish(page);
   await expect(page.locator(".note mark")).toHaveText(QUOTE);
 });
+
+for (const [ending, last] of [["stopped", null], ["finished", done({ citations: [cite] })]] as const) {
+  test(`each question keeps its own pick: the running one ${ending}`, async ({ page }) => {
+    const found = { type: "found", items: [{ kind: "note", note_id: 7, note_date: "2024-03-11", body_part: "left calf" }] };
+    await start(page, [done({ citations: [cite] })], last ? [found, { type: "hold" }, last] : [found]);
+    await ask(page, "First?");
+    await ask(page, "Second?");
+    await page.getByRole("button", { name: /left calf/i }).first().click();
+    await page.getByRole("button", { name: /First\?/ }).click();
+    if (last) await page.getByRole("button", { name: /Second\?/ }).click();
+    if (last) await finish(page);
+    else await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+    if (!last) await page.getByRole("button", { name: /Second\?/ }).click();
+    await expect(page.locator(".note")).toContainText(QUOTE);
+    await expect(page.locator(".note mark")).toHaveCount(0);
+  });
+}
 
 test("a PDF source shows its quote and links to its page", async ({ page }) => {
   const pdf = { document_id: 3, chunk_id: 9, page: 2, section_title: "Plan", title: "Made-up report", doc_date: null, quote: QUOTE };

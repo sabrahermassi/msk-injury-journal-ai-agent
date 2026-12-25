@@ -20,6 +20,7 @@ export default function AddNote({
   const [saving, setSaving] = useState(false); // the note is being saved: the box is locked
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [lost, setLost] = useState<{ id: number; message: string } | null>(null); // a save that failed after its form closed
   const [saves, setSaves] = useState(0); // goes up with each save: the same text can give the same note id again
   const [lastSaved, setSaved] = useState<{ id: number; created: boolean } | null>(null);
   const saved = lastSaved !== null && deleted.has(lastSaved.id) ? null : lastSaved;
@@ -35,6 +36,7 @@ export default function AddNote({
     setSaving(true);
     setError("");
     setMessage("");
+    setLost(null);
     saveNote(text)
       .then((result) => {
         setText(""); // the box was locked while saving, so this is exactly the text that was saved
@@ -68,6 +70,11 @@ export default function AddNote({
 
       {error && <p className="error">{error}</p>}
       {message && <p className="saved-message">{message}</p>}
+      {lost && !deleted.has(lost.id) && (
+        <p className="error" role="alert">
+          Your changes were not saved. {lost.message}
+        </p>
+      )}
 
       {saved !== null && (
         <CheckFields
@@ -76,6 +83,7 @@ export default function AddNote({
           created={saved.created}
           onSkip={() => setSaved(null)}
           onSaved={onEdited}
+          onLost={(message) => setLost({ id: saved.id, message })}
           onFixed={() => {
             setSaved(null);
             setMessage("Fixes saved.");

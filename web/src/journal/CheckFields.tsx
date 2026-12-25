@@ -20,7 +20,7 @@ export default function CheckFields({
   onSkip: () => void;
   onSaved: () => void; // the note changed, even if this form has closed meanwhile
   onFixed: () => void;
-  onLost?: (message: string) => void; // the save failed after this form had closed
+  onLost: (message: string) => void; // the save failed after this form had closed
 }) {
   const [fixing, setFixing] = useState(false); // the fixes are being saved: the fields are locked
   const [error, setError] = useState("");
@@ -83,7 +83,7 @@ export default function CheckFields({
       .catch((failure: unknown) => {
         const message = messageFor(failure, "Saving the fixes failed. Check the details and try again.");
         if (shown.current) setError(message);
-        else onLost?.(message);
+        else onLost(message);
       })
       .finally(() => setFixing(false));
   }

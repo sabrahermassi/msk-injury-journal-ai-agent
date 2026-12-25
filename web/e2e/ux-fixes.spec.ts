@@ -498,3 +498,30 @@ test("a long list of remembered facts scrolls and leaves the conversation in vie
   await expect(page.getByText("Made-up fact 1.", { exact: true })).toBeVisible();
   expect((await page.locator(".thread").boundingBox())!.height).toBeGreaterThan(150);
 });
+
+test("a new note's save that fails after the list closed its form still says so", async ({ page }) => {
+  await fakes(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let saves = 0;
+  await page.route("**/api/notes", (route) => route.fulfill({ json: { note_id: 7, created: true } }));
+  await page.route("**/api/notes/7/fields", async (route) => {
+    if (++saves > 1) return route.fulfill({ json: {} });
+    await held;
+    return route.fulfill({ status: 503, json: { error: "Made-up outage." } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("textbox", { name: "New note" }).fill("Made-up note.");
+  await page.getByRole("button", { name: "Save note" }).click();
+  const added = page.locator(".add-note");
+  await added.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
+  await added.getByRole("button", { name: "Save fixes" }).click();
+  await page.locator(".results").getByRole("button", { name: "Edit details" }).click();
+  const row = page.locator(".results .confirm");
+  await row.getByRole("slider", { name: "Pain level", exact: true }).fill("5");
+  await row.getByRole("button", { name: "Save fixes" }).click();
+  await expect(added.locator(".confirm")).toHaveCount(0);
+  release();
+  await expect(added.getByRole("alert")).toHaveText("Your changes were not saved. Made-up outage.");
+});
