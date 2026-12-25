@@ -13,6 +13,7 @@ import hashlib
 import logging
 from dataclasses import dataclass
 
+from app.core import audit
 from app.core.cards import forget_card_questions
 from app.core.db import connect
 from app.core.embed import embed_documents, embed_query
@@ -50,6 +51,8 @@ def save_fact(text: str, embed_model: str, user_id: str) -> tuple[int, bool]:
             (user_id, text, fact_hash(text), str(vector), embed_model),
         ).fetchone()
         if row is not None:
+            if row[1]:
+                audit.record(conn, "fact_saved", user_id, row[0])
             return int(row[0]), bool(row[1])
         existing = conn.execute(
             "SELECT id FROM memory_facts WHERE user_id = %s AND content_hash = %s", (user_id, fact_hash(text))
@@ -84,9 +87,11 @@ def list_facts(user_id: str) -> list[Fact]:
 def forget_fact(fact_id: int, user_id: str) -> bool:
     """Delete one of this user's facts. False if there is no such fact for this user."""
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         deleted = conn.execute("DELETE FROM memory_facts WHERE id = %s AND user_id = %s", (fact_id, user_id)).rowcount
         if deleted:
             forget_card_questions(conn, user_id)
+            audit.record(conn, "fact_deleted", user_id, fact_id)
     if deleted:
         logger.info("fact %s deleted", fact_id)
     return deleted == 1

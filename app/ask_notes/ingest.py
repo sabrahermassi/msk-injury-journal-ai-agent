@@ -7,6 +7,7 @@ from datetime import date
 from pydantic import BaseModel, ValidationError
 
 from app.ask_notes.chunker import chunk_note
+from app.core import audit
 from app.core.cards import forget_card_questions
 from app.core.db import connect
 from app.core.embed import embed_documents
@@ -71,12 +72,14 @@ def ingest_note(text: str, embed_model: str, user_id: str) -> IngestResult:
             "INSERT INTO notes (user_id, content_hash, text, injury, body_part, severity, cause, note_date)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
             " ON CONFLICT (user_id, content_hash) DO UPDATE SET content_hash = EXCLUDED.content_hash"
-            " RETURNING id",
+            " RETURNING id, (xmax = 0)",  # xmax = 0: inserted by us, not there already
             (user_id, note_hash, text, fields.injury, fields.body_part, fields.severity, fields.cause,
              parse_date(fields.date)),
         ).fetchone()
         assert note_row is not None
         note_id = int(note_row[0])
+        if note_row[1]:
+            audit.record(conn, "note_saved", user_id, note_id)
         with conn.cursor() as cur:
             cur.executemany(
                 "INSERT INTO chunks (note_id, position, start_offset, end_offset, text, embedding, embed_model)"
@@ -114,9 +117,11 @@ def get_note(note_id: int, user_id: str) -> Note | None:
 def delete_note(note_id: int, user_id: str) -> bool:
     """Delete one of this user's notes for good; its chunks go with it (ON DELETE CASCADE). False if it isn't theirs."""
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         deleted = conn.execute("DELETE FROM notes WHERE id = %s AND user_id = %s", (note_id, user_id)).rowcount
         if deleted:
             forget_card_questions(conn, user_id)
+            audit.record(conn, "note_deleted", user_id, note_id)
     if deleted:
         logger.info("note %s deleted", note_id)
     return deleted == 1
@@ -138,11 +143,14 @@ def fix_fields(note_id: int, fields: NoteFields, user_id: str) -> Note | None:
     Saving the same text again later keeps the corrections (the upsert only touches content_hash).
     """
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         row = conn.execute(
             "UPDATE notes SET body_part = %s, severity = %s, note_date = %s WHERE id = %s AND user_id = %s"
             " RETURNING id, text, body_part, severity, note_date",
             (fields.body_part, fields.severity, fields.note_date, note_id, user_id),
         ).fetchone()
+        if row is not None:
+            audit.record(conn, "fields_corrected", user_id, note_id)
     if row is None:
         return None
     logger.info("note %s fields corrected", note_id)  # the id only: fields can be health data too

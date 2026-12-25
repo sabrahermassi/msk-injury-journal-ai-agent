@@ -382,6 +382,7 @@ The document routes are designed here from the [PDF ingestion spec](pdf-ingestio
 - **Request:** `id` in the path, a whole number of at least 1.
 - **Success:** `200`, the file bytes, `Content-Type: application/pdf`, `Content-Disposition: inline; filename="document-<id>.pdf"` (never the original file name), and `X-Content-Type-Options: nosniff`. The file is only ever served as `application/pdf`, to be opened by the browser's own PDF viewer, which runs a PDF's scripts in its own sandbox. A `Content-Security-Policy: sandbox` header is not set, because it is known to stop Chrome's own PDF viewer. Tested in Chrome: a citation opens the PDF at its page without the header (D32 in the [threat model](threat-model.md)).
 - **Errors:** `400` `{"error": "Invalid document id."}`. `404` `{"error": "Document not found."}` when there is no such document for this user, and `{"error": "The file is missing. Upload it again."}` when the row exists but the file does not (the next upload of the same file writes it again). `503` and `502` as above.
+- **Each opening is recorded** in the audit log, by the document's id. If that row can't be saved, the PDF is not sent (`503` when the database can't be reached).
 - **The path never comes from the request:** the file is found from the `documents` row, never from a name or path the client sends.
 
 ### `DELETE /api/documents/:id` and `DELETE /documents/{document_id}`

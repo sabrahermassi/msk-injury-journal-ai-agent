@@ -76,7 +76,9 @@ def setup_writer(conn: psycopg.Connection) -> str | None:
     tables = sql.SQL(", ").join(sql.Identifier(table) for table in WRITER_TABLES)
     conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(tables, name))
     conn.execute(sql.SQL("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO {}").format(name))
+    conn.execute(sql.SQL("GRANT SELECT, INSERT ON audit_log TO {}").format(name))  # append-only: not in WRITER_TABLES
     conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(sql.SQL(UPLOAD_LOCK), name))
+    conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION public.delete_audit_of(text), public.delete_old_audit() TO {}").format(name))
     check_writer_limited(conn, user)
     return user
 

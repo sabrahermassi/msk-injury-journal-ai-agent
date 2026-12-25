@@ -324,7 +324,7 @@ def save_rows(conn: psycopg.Connection, user: str, text_hash: str) -> None:
 def counts(user: str) -> dict[str, int]:
     found = {}
     with connect(with_vectors=False) as conn:
-        for table in accounts.tables_with_a_user(conn):
+        for table in set(accounts.tables_with_a_user(conn)) - {accounts.AUDIT_TABLE}:  # its rows never move
             row = conn.execute(sql.SQL("SELECT count(*) FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (user,)).fetchone()
             assert row is not None
             found[table] = int(row[0])
@@ -339,7 +339,7 @@ def old_and_new(email: str) -> Iterator[tuple[str, str]]:
     old = f"test-{uuid.uuid4()}"
     yield old, new
     with connect(with_vectors=False) as conn:
-        for table in set(accounts.tables_with_a_user(conn)) - set(accounts.LOGIN_TABLES):
+        for table in set(accounts.tables_with_a_user(conn)) - {*accounts.LOGIN_TABLES, accounts.AUDIT_TABLE}:
             conn.execute(sql.SQL("DELETE FROM {} WHERE user_id = ANY(%s)").format(sql.Identifier(table)), ([old, new],))
 
 

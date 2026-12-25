@@ -10,6 +10,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from app.ask_notes.ingest_document import lock_file
 from app.ask_notes.setup_db import setup_db, setup_writer
+from app.core import audit
 from app.core.db import connect
 
 # These tests need a real Postgres (docker compose up -d). Without DATABASE_URL they are skipped.
@@ -86,6 +87,37 @@ def test_the_writer_can_change_documents_and_their_chunks(two_users: str) -> Non
         conn.execute("DELETE FROM documents WHERE id = %s", (row[0],))  # its chunk goes with it
         assert conn.execute("SELECT count(*) FROM chunks WHERE document_id = %s", (row[0],)).fetchone() == (0,)
         conn.commit()
+
+
+@needs_db
+def test_the_writer_can_only_add_and_read_audit_rows(two_users: str) -> None:
+    user = f"test-{uuid.uuid4()}"
+    with connect() as conn:  # DATABASE_URL, now the writer
+        audit.record(conn, "note_saved", user, 1)
+        conn.execute("INSERT INTO audit_log (at, user_id, action, result, request_id)"
+                     " VALUES (now() - interval '366 days', %s, 'note_saved', 'ok', gen_random_uuid())", (user,))
+    for change in ("UPDATE audit_log SET result = 'x'", "DELETE FROM audit_log", "TRUNCATE audit_log"):
+        with connect() as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute(change)
+    count = "SELECT count(*) FROM audit_log WHERE user_id = %s"
+    audit.delete_old()
+    with connect() as conn:
+        assert conn.execute(count, (user,)).fetchone() == (1,)  # the old one is gone
+        conn.execute("INSERT INTO users (id) VALUES (%s)", (user,))
+    with connect() as conn, pytest.raises(psycopg.errors.RaiseException, match="still exists"):
+        conn.execute("SELECT delete_audit_of(%s)", (user,))
+    with connect() as conn:
+        conn.execute("DELETE FROM users WHERE id = %s", (user,))
+        conn.execute("SELECT delete_audit_of(%s)", (user,))
+        assert conn.execute(count, (user,)).fetchone() == (0,)
+
+
+@needs_db
+def test_only_the_writer_may_run_the_audit_deletes(two_users: str) -> None:
+    with psycopg.connect(admin_url()) as conn:  # noqa: TID251 - the admin reads the rights
+        public = conn.execute("SELECT count(*) FROM pg_proc p, aclexplode(p.proacl) a WHERE a.grantee = 0"
+                              " AND p.proname IN ('delete_audit_of', 'delete_old_audit')").fetchone()
+    assert public == (0,)
 
 
 @needs_db

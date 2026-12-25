@@ -4,7 +4,7 @@ import json
 import threading
 import uuid
 from dataclasses import replace
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
@@ -103,8 +103,11 @@ class FakeProposals:
             if (found[0], found[2]) == (user_id, key):
                 self.cards[found] = replace(card, running=False)
 
-    def remove(self, user_id: str, conversation_id: str, key: str) -> Card | None:
+    def remove(self, user_id: str, conversation_id: str, key: str, outcome: str | Callable[[Card], str]) -> Card | None:
         return self.cards.pop((user_id, conversation_id, key), None)
+
+    def record_confirmed(self, user_id: str, key: str, outcome: str) -> None:
+        pass
 
     def forget_questions(self, user_id: str) -> None:
         for found, card in self.cards.items():
@@ -117,8 +120,8 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> FakeProposals:
     store = FakeProposals()
     monkeypatch.setattr(agent_router, "proposals", store)
     monkeypatch.setattr(agent_router, "conversations", Conversations())
-    return store
     monkeypatch.setattr(agent_router, "recall", lambda question, user_id: [])
+    return store
 
 
 def use(monkeypatch: pytest.MonkeyPatch, agent: FakeAgent, confirm: FakeConfirm | None = None) -> None:

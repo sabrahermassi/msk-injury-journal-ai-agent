@@ -43,6 +43,7 @@ def fake_ollama(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(llm, "Client", FakeOllama)
     monkeypatch.setattr(embed, "Client", FakeOllama)
     monkeypatch.setattr(model_call, "pause", lambda seconds: None)
+    monkeypatch.setattr(api, "remove_old_rows", lambda: None)
     monkeypatch.setenv("OLLAMA_URL", "http://ollama.test")
     monkeypatch.setenv("LLM_MODEL", "qwen2.5:3b")
     monkeypatch.setenv("EMBED_MODEL", "nomic-embed-text")

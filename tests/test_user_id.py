@@ -381,5 +381,5 @@ def test_another_users_chat_id_is_an_unknown_one(two_logins: tuple[TestClient, T
     (fact,) = ben.get("/facts").json()["facts"]
     assert ben.delete(f"/facts/{fact['id']}").status_code == 204  # Ben's delete forgets Ben's chats and questions only
     assert chat.memory.summary == "About a knee." and chat.paused is question
-    card = proposals.remove(two_users[0], chat_id, key)
+    card = proposals.remove(two_users[0], chat_id, key, "ran")
     assert card is not None and card.question == "Save it"

@@ -242,7 +242,7 @@ true until the named issue is built.
 | Secrets leak | A file only the service reads, different per environment, never in git or an image | #238 |
 | Vulnerable image or package | Image scan, secret and package scans | #238 |
 | Health text of a save that was never confirmed stays in the database | The row goes on Confirm or Cancel, or after 24 hours; a delete clears its question; an account delete removes it | #221 |
-| Cannot tell what happened | Append-only audit log | #221 |
+| Cannot tell what happened | Append-only audit log, built: ids only, one transaction with the change, read by the owner with a command. The service can't change or delete a row, but only when it runs as the writer (`ADMIN_DATABASE_URL` set). Known limit: the writer may delete an account, and can then delete that account's rows with `delete_audit_of` | #221 |
 | Breach | A written plan, 72 hours to tell the authority | #239 |
 | A crisis missed on the server | `GUARD_MODEL` on; if it does not fit in memory, stop and decide | #238 |
 | Remote MCP token misuse | Off unless turned on; OAuth with PKCE, read-only, 1-hour tokens | #243 |
