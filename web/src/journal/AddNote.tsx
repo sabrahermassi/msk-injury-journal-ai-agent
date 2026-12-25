@@ -3,6 +3,9 @@ import { saveNote } from "./api";
 import { messageFor } from "../server-message";
 import CheckFields from "./CheckFields";
 
+const NAMED_CHARS = 40; // enough of a note to tell which one it is
+const shortened = (text: string) => (text.length > NAMED_CHARS ? `${text.slice(0, NAMED_CHARS).trimEnd()}…` : text);
+
 // The fields the model read are shown to fix: a wrong one would end up silently in the filters, counts and timeline.
 // `deleted`: a note deleted from the list below has no fields left to fix, so its form closes.
 export default function AddNote({
@@ -20,9 +23,9 @@ export default function AddNote({
   const [saving, setSaving] = useState(false); // the note is being saved: the box is locked
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [lost, setLost] = useState<{ id: number; message: string } | null>(null); // a save that failed after its form closed
+  const [lost, setLost] = useState<{ id: number; text: string; message: string } | null>(null); // failed after its form closed
   const [saves, setSaves] = useState(0); // goes up with each save: the same text can give the same note id again
-  const [lastSaved, setSaved] = useState<{ id: number; created: boolean } | null>(null);
+  const [lastSaved, setSaved] = useState<{ id: number; created: boolean; text: string } | null>(null);
   const saved = lastSaved !== null && deleted.has(lastSaved.id) ? null : lastSaved;
   const [seenEdit, setSeenEdit] = useState(listEdit);
   if (listEdit !== seenEdit) {
@@ -41,7 +44,7 @@ export default function AddNote({
       .then((result) => {
         setText(""); // the box was locked while saving, so this is exactly the text that was saved
         setSaves((n) => n + 1);
-        setSaved({ id: result.note_id, created: result.created });
+        setSaved({ id: result.note_id, created: result.created, text });
         onChanged(); // the note exists now: refresh the list and the timeline
       })
       .catch((failure: unknown) => setError(messageFor(failure, "Saving the note failed. Try again in a moment.")))
@@ -72,7 +75,7 @@ export default function AddNote({
       {message && <p className="saved-message">{message}</p>}
       {lost && !deleted.has(lost.id) && (
         <p className="error" role="alert">
-          Your changes were not saved. {lost.message}
+          Your changes to “{shortened(lost.text)}” were not saved. {lost.message}
         </p>
       )}
 
@@ -83,7 +86,7 @@ export default function AddNote({
           created={saved.created}
           onSkip={() => setSaved(null)}
           onSaved={onEdited}
-          onLost={(message) => setLost({ id: saved.id, message })}
+          onLost={(message) => setLost({ id: saved.id, text: saved.text, message })}
           onFixed={() => {
             setSaved(null);
             setMessage("Fixes saved.");

@@ -523,5 +523,5 @@ test("a new note's save that fails after the list closed its form still says so"
   await row.getByRole("button", { name: "Save fixes" }).click();
   await expect(added.locator(".confirm")).toHaveCount(0);
   release();
-  await expect(added.getByRole("alert")).toHaveText("Your changes were not saved. Made-up outage.");
+  await expect(added.getByRole("alert")).toHaveText("Your changes to “Made-up note.” were not saved. Made-up outage.");
 });

@@ -183,8 +183,8 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     with conversation.lock:
         waiting, turn = conversation.next_turn()  # a newer message in this conversation makes this one stale
         paused = still_waiting(waiting, question)
-        if paused is not None and stopped is not None:
-            conversation.reply_started(paused, turn, stopped)
+        if paused is not None:
+            conversation.reply_started(paused, turn)
         conversation.memory.warned |= level == "medical"
         warned = conversation.memory.warned
         memory = conversation.memory  # a delete during this run gives the chat a new one

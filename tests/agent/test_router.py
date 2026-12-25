@@ -1063,36 +1063,28 @@ def test_a_stopped_reply_to_a_question_leaves_the_question_waiting(monkeypatch: 
     assert conversation.paused is question
 
 
-@pytest.mark.parametrize("left", [False, True])
-def test_a_retry_before_the_stopped_run_ends_still_answers_the_question(left: bool) -> None:
+def test_a_retry_that_beats_the_stop_still_answers_the_question() -> None:
     conversation = Conversation()
     question = PausedRun("How bad was it?", [], 1)
     conversation.paused = question
-    stopped = threading.Event()
     taken, turn = conversation.next_turn()
     assert taken is question
-    conversation.reply_started(question, turn, stopped)
-    if left:
-        stopped.set()
-    assert conversation.next_turn()[0] is (question if left else None)
+    conversation.reply_started(question, turn)
+    assert conversation.next_turn()[0] is question  # the server has not seen the page leave yet
 
 
 def test_a_reply_that_arrived_is_not_answered_again() -> None:
     conversation = Conversation()
-    stopped = threading.Event()
     _, turn = conversation.next_turn()
-    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn, stopped)
+    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn)
     conversation.reply_finished(turn)
-    stopped.set()  # the stream sets it after a whole reply too
     assert conversation.next_turn()[0] is None
 
 
-def test_a_delete_drops_the_question_a_stopped_run_was_answering() -> None:
+def test_a_delete_drops_the_question_a_run_was_answering() -> None:
     conversation = Conversation()
-    stopped = threading.Event()
     _, turn = conversation.next_turn()
-    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn, stopped)
-    stopped.set()
+    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn)
     conversation.forget()
     assert conversation.next_turn()[0] is None
 

@@ -23,8 +23,8 @@ class Conversation:
     memory: Memory = field(default_factory=Memory)
     paused: PausedRun | None = None  # the agent asked a question: the next message answers it
     turn: int = 0  # counts messages: only the newest one may store or restore a paused run
-    # The question a run is answering now, and the event that says its page left.
-    replying: tuple[PausedRun, threading.Event] | None = None
+    # The question whose reply has not arrived yet: a retry after Stop can get here before the server sees the Stop.
+    replying: PausedRun | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)  # Memory is not thread-safe
     # For paused and turn. Never held during a model call, unlike `lock`, so a delete can take it at once.
     state_lock: threading.Lock = field(default_factory=threading.Lock)
@@ -34,16 +34,14 @@ class Conversation:
         between the two would let this run put the question back."""
         with self.state_lock:
             paused, self.paused = self.paused, None
-            if paused is None and self.replying is not None and self.replying[1].is_set():
-                paused = self.replying[0]  # stopped and asked again before that run finished
-            self.replying = None
+            paused, self.replying = paused or self.replying, None
             self.turn += 1
             return paused, self.turn
 
-    def reply_started(self, paused: PausedRun, turn: int, stopped: threading.Event) -> None:
+    def reply_started(self, paused: PausedRun, turn: int) -> None:
         with self.state_lock:
             if self.turn == turn:
-                self.replying = (paused, stopped)
+                self.replying = paused
 
     def reply_finished(self, turn: int) -> None:
         """The reply reached the page, so the question it answered is done with."""
