@@ -106,6 +106,9 @@ class FakeProposals:
     def remove(self, user_id: str, conversation_id: str, key: str, outcome: str | Callable[[Card], str]) -> Card | None:
         return self.cards.pop((user_id, conversation_id, key), None)
 
+    def record_confirmed(self, user_id: str, key: str, outcome: str) -> None:
+        pass
+
     def forget_questions(self, user_id: str) -> None:
         for found, card in self.cards.items():
             if found[0] == user_id:

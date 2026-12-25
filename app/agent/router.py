@@ -409,6 +409,8 @@ def confirm_endpoint(request: ConfirmRequest, user: CurrentUser) -> ConfirmResul
         return ConfirmResult(message=result.message, outcome="still_running")
     try:
         removed = proposals.remove(user.id, chat_id, key, result.outcome)
+        if removed is None:
+            proposals.record_confirmed(user.id, key, result.outcome)
     except psycopg.Error as error:  # the write already happened, so the user must not see an error. The row expires.
         logger.warning("write %s done, but its card was not removed (%s)", card.tool, type(error).__name__)
         removed = None

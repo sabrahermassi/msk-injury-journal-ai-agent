@@ -372,6 +372,7 @@ the writer may run them: `delete_audit_of` (a deleted account's rows; it refuses
 - **Append-only holds only when the service runs as the writer** (`ADMIN_DATABASE_URL` set). Without it the service is the owner and could change any row.
 - **Actions:** `login`, `login_failed`, `logout`, `password_reset`, `invite_used`, `note_saved`, `pdf_saved`, `fields_corrected`, `note_deleted`, `pdf_deleted`, `fact_saved`, `fact_deleted`, `proposal_confirmed`, `proposal_cancelled`, `pdf_opened` (also a download), `account_deleted`, `owner_invite`, `owner_reset`, `owner_end_sessions`, `owner_move_data`.
 - A change and its row are one transaction (`app/core/audit.py`): no row, no change. A PDF whose opening can't be recorded is not opened.
+- A Cancel pressed while a Confirm is saving removes the card first, so that Confirm records its row on its own, after the save.
 - A change to a saved row locks the user's `users` row first, as an account delete does, so the two can't deadlock.
 - `account_deleted` and a failed log in with an unknown email have no user. Reads of single notes and lists are not recorded.
 - `move-data` does not move audit rows: they say who did it at the time.

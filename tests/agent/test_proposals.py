@@ -17,6 +17,7 @@ from app.agent.agent import AgentResult, PendingWrite
 from app.agent.conversations import Conversations
 from app.agent.proposals import Card
 from app.agent.tools import Tool, ToolRegistry
+from app.agent.writes import confirm_write
 from app.api import app
 from app.ask_notes.ingest import delete_note
 from app.ask_notes.ingest_document import delete_document
@@ -166,6 +167,22 @@ def test_the_audit_row_of_a_cancel_says_what_the_user_was_told(writes: Writes, t
     with connect(with_vectors=False) as conn:
         found = conn.execute("SELECT action, result FROM audit_log WHERE thing_id = %s", (key,)).fetchall()
     assert found == [("proposal_cancelled", outcome)]
+
+
+def test_a_cancel_during_a_save_still_leaves_a_confirmed_row(writes: Writes, monkeypatch: pytest.MonkeyPatch) -> None:
+    chat, key = propose()
+
+    def cancelled_while_saving(pending: PendingWrite, registry: ToolRegistry) -> Any:
+        result = confirm_write(pending, registry)
+        assert decide(chat, key, "cancel").json()["outcome"] == "left_pending"
+        return result
+
+    monkeypatch.setattr(agent_router, "confirm_write", cancelled_while_saving)
+    assert decide(chat, key).json()["outcome"] == "ran"
+    proposals.record_confirmed(TEST_USER, key, "replayed")  # a second Confirm adds nothing
+    with connect(with_vectors=False) as conn:
+        found = conn.execute("SELECT action, result FROM audit_log WHERE thing_id = %s ORDER BY id", (key,)).fetchall()
+    assert found == [("proposal_cancelled", "left_pending"), ("proposal_confirmed", "ran")]
 
 
 def test_a_failed_confirm_unmarks_only_its_own_mark(writes: Writes) -> None:

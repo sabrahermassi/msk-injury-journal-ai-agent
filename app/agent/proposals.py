@@ -86,3 +86,14 @@ def remove(user_id: str, conversation_id: str, key: str, outcome: str | Callable
         audit.record(conn, "proposal_confirmed" if confirmed else "proposal_cancelled", user_id, key,
                      outcome if isinstance(outcome, str) else outcome(card))
     return card
+
+
+def record_confirmed(user_id: str, key: str, outcome: str) -> None:
+    """For a Confirm whose card a Cancel removed while it was saving. Nothing is added if a Confirm already has its row."""
+    with connect(with_vectors=False) as conn:
+        audit.lock_user(conn, user_id)
+        found = conn.execute(
+            "SELECT 1 FROM audit_log WHERE user_id = %s AND action = 'proposal_confirmed' AND thing_id = %s", (user_id, key)
+        ).fetchone()
+        if found is None:
+            audit.record(conn, "proposal_confirmed", user_id, key, outcome)
