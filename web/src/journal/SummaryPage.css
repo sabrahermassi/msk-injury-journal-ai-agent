@@ -270,7 +270,7 @@ button.sum-remove {
     margin-top: 4px;
   }
 
-  /* Wide to tap, but only as high as its line: a taller target would cover the next line's. */
+  /* index.css makes it 44px high, and its line grows with it; this makes it as wide. */
   button.sum-remove {
     min-width: var(--height-tap);
   }

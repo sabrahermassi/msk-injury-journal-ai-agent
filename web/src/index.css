@@ -937,9 +937,9 @@ dd.pain-high {
   }
 }
 
-/* 44px to tap on a phone. Source numbers and cards, menu rows and summary removes set their own. */
+/* 44px to tap on a phone. Source numbers and cards, and menu rows, set their own. */
 @media (max-width: 760px) {
-  html button:not(.sum-mark, .cite, .nav-item, .sum-remove),
+  html button:not(.sum-mark, .cite, .nav-item),
   html .file-pick-button,
   .entry-kinds button.secondary {
     min-height: var(--height-tap);

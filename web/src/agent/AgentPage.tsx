@@ -353,7 +353,8 @@ export default function AgentPage({ askFor, onSearch }: {
   const controller = useRef<AbortController | null>(null);
   const lookup = useRef(0); // number of the latest citation click: older lookups are ignored
   const [sourcesOf, setSourcesOf] = useState<number | null>(null); // the turn whose sources show; null: the newest
-  const picked = useRef<number | null>(null); // the question you chose a source of: a running answer must not take over
+  const picked = useRef<number | null>(null); // the question you chose a source of: its choice stays
+  const viewed = useRef(0); // the question you are looking at: another one's answer must not take over
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null); // the middle column: what is being read
   const historyPane = useRef<HTMLElement>(null);
@@ -482,6 +483,7 @@ export default function AgentPage({ askFor, onSearch }: {
     if (index === shownIndex) return setFolded(!folded);
     setFolded(false);
     setSourcesOf(index);
+    viewed.current = index;
     const { file, done, shownQuote } = turns[index];
     const citation = done?.citations[shownQuote];
     // A file of a finished question is one you picked; the running question's file may be its own.
@@ -512,7 +514,7 @@ export default function AgentPage({ askFor, onSearch }: {
     if (event.type === "done") {
       update(index, { done: event, draft: "" });
       const first = event.citations[0];
-      if (picked.current === null && first && !isDocumentCitation(first)) {
+      if (picked.current !== index && viewed.current === index && first && !isDocumentCitation(first)) {
         update(index, { file: null }); // the file shown while it ran
         void openNote(index, first.note_id, first, true);
       } else dropAutoRead(index);
@@ -527,8 +529,8 @@ export default function AgentPage({ askFor, onSearch }: {
   function dropAutoRead(index: number) {
     if (picked.current === index) return;
     update(index, { file: null });
-    if (picked.current === null) closeNote();
-    else setOpened((current) => (current?.turn === index ? null : current)); // your pick elsewhere stays open
+    if (viewed.current === index) closeNote();
+    else setOpened((current) => (current?.turn === index ? null : current)); // what you read elsewhere stays open
   }
 
   async function ask(text: string) {
@@ -545,6 +547,7 @@ export default function AgentPage({ askFor, onSearch }: {
     closeNote();
     follow.current = true;
     picked.current = null;
+    viewed.current = index;
     autoRead.current = false;
     setFolded(false);
     let finished = false;

@@ -468,3 +468,33 @@ test("saving a new note keeps an edit that is open below", async ({ page }) => {
   await expect(rows(page)).toHaveCount(6);
   await expect(open.getByRole("textbox", { name: "Body part" })).toHaveValue("ankle");
 });
+
+test("Delete on an edited note pushed past the first rows still asks", async ({ page }) => {
+  await fakes(page);
+  await page.route("**/api/notes", async (route) => {
+    const newer = [1, 2, 3, 4, 5].map((n) => ({ ...NOTE, id: 100 + n, text: `Newer ${n}.` }));
+    await page.route("**/api/journal", (later) => later.fulfill({ json: [...newer, NOTE] }));
+    return route.fulfill({ json: { note_id: 101, created: true } });
+  });
+  await page.route("**/api/notes/101", (route) => route.fulfill({ json: { ...NOTE, id: 101 } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "New entry" }).click();
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("textbox", { name: "New note" }).fill("Made-up note.");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(rows(page)).toHaveCount(6);
+  await page.locator(".results li").last().getByRole("button", { name: "Delete this note" }).click();
+  await expect(page.getByRole("group", { name: "Delete this note?" })).toBeVisible();
+});
+
+test("a long list of remembered facts scrolls and leaves the conversation in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await fakes(page);
+  const facts = Array.from({ length: 10 }, (_, id) => ({ id: id + 1, text: `Made-up fact ${id + 1}.`, created_at: "2026-03-01T00:00:00Z" }));
+  await page.route("**/api/facts", (route) => route.fulfill({ json: { facts } }));
+  await answer(page, done({ answer: "Made-up answer." }));
+  await ask(page);
+  await page.getByText("What the agent remembers").click();
+  await expect(page.getByText("Made-up fact 1.", { exact: true })).toBeVisible();
+  expect((await page.locator(".thread").boundingBox())!.height).toBeGreaterThan(150);
+});

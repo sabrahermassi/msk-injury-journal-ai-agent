@@ -757,6 +757,12 @@ button.secondary.pane-close {
   margin: 0 16px 12px;
 }
 
+/* The list scrolls by itself: a long one would squeeze the conversation to nothing. */
+.desk .facts ul {
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
 .paper-wrap {
   flex: 1;
   min-height: 0;
