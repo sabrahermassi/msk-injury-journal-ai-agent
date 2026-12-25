@@ -666,7 +666,7 @@ def test_after_two_repairs_the_user_gets_no_unchecked_answer() -> None:
 def test_the_validator_finds_each_problem(answer: str, grounding: str, problem: str) -> None:
     from app.agent.agent import check_answer
 
-    problems = check_answer(answer, grounding)
+    problems = check_answer(answer, grounding, proof=grounding)
     assert len(problems) == 1 and problem in problems[0]
 
 
@@ -689,7 +689,7 @@ def test_the_validator_finds_each_problem(answer: str, grounding: str, problem: 
 def test_the_validator_passes_good_answers(answer: str, grounding: str) -> None:
     from app.agent.agent import check_answer
 
-    assert check_answer(answer, grounding) == []
+    assert check_answer(answer, grounding, proof=grounding) == []
 
 
 @pytest.mark.parametrize(("answer", "problem"), [

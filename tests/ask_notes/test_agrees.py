@@ -67,6 +67,8 @@ def test_right_as_a_plain_word_does_not_prove_a_side() -> None:
     ("On April 3, 2022.", "Seen 3/4/22.", []),  # a slash date is read both ways
     ("On May 3, 2022.", "Seen 3/4/22.", ["May 3, 2022"]),
     ("In November 2023.", "The MRI was on 3 November 2023.", []),
+    ("In November of 2023.", "The MRI was on 3 November 2023.", []),
+    ("In May of 2023.", "The MRI was on 3 November 2023.", ["May 2023"]),
     ("On November 4, 2023.", "The MRI was in November 2023.", ["November 4, 2023"]),
 ])
 def test_other_ways_to_write_numbers_and_dates(answer: str, source: str, missing: list[str]) -> None:

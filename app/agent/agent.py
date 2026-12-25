@@ -360,13 +360,13 @@ def unproven(answer: str, proof: str, user_text: str) -> list[str]:
 
 
 def check_answer(answer: str, grounding: str, user_text: str = "", sources: str = "",
-                 warned: bool = False, proof: str | None = None) -> list[str]:
+                 warned: bool = False, *, proof: str) -> list[str]:
     """The validator: what is wrong with this final answer, or [] if it passes.
     grounding: the user's messages, the memory and the results of the tools that ran.
     user_text: only what the user typed in this run. Links count only if they are in it.
     sources: the tool results alone. Repeating their sentences is not advice; repeating the user's own message can be.
     warned: a medical warning is shown, so "call 112" is not advice.
-    proof: the tool results and the memory, for dates, sides and doctors: the question proves none. None: the grounding."""
+    proof: the tool results and the memory, for dates, sides and doctors: the question proves none."""
     if RAW_CALL.search(answer):
         return ["The answer is a raw tool call, not text. Make a real tool call or answer in plain words."]
     problems = []
@@ -388,7 +388,7 @@ def check_answer(answer: str, grounding: str, user_text: str = "", sources: str 
         shown_numbers = ", ".join(f"{n:g}" for n in missing)
         problems.append(f"These numbers are not in the user's messages or any tool result: {shown_numbers}. "
                         "Remove them, or use a number from the tool results.")
-    if wrong := unproven(answer, grounding if proof is None else proof, user_text):
+    if wrong := unproven(answer, proof, user_text):
         problems.append(f"No tool result or earlier message says {', '.join(wrong)}. Use the date, side or doctor "
                         "they give, or leave it out.")
     return problems

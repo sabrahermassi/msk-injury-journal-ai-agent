@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Iterator
 from typing import NamedTuple
 
+from app.ask_notes.exact_path import MONTH_YEAR
 from app.ask_notes.pdf_fields import NOT_NAMES, dates_in
 from app.semantic_search.extraction.check import PART, month_number
 
@@ -64,7 +65,7 @@ FULL_DATE = re.compile(
 )
 ORDINAL = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\b")
 ISO_MONTH = re.compile(r"\b(\d{4})-(\d{2})\b(?!-)")
-MONTH_YEAR = re.compile(r"\b([A-Za-z]{3,9})\.?,?\s+(?:of\s+)?(\d{4})\b")
+OF_YEAR = re.compile(r"\s+of\s+(?=\d{4}\b)")  # "June of 2024"
 DAY_MONTH = re.compile(rf"\b{DAY}\s+(?:of\s+)?([A-Za-z]{{3,9}})\b")
 MONTH_DAY = re.compile(rf"\b([A-Za-z]{{3,9}})\.?\s+{DAY}\b(?![/.]\d)")
 
@@ -80,6 +81,7 @@ ReadDate = Callable[[re.Match[str]], set[DateMention]]
 def date_mentions(text: str) -> tuple[list[tuple[str, set[DateMention]]], str]:
     """Each date in the text, as written, with every way to read it ("3/4/22" has two), and the text without its dates."""
     found: list[tuple[str, set[DateMention]]] = []
+    text = OF_YEAR.sub(" ", text)
 
     def take(pattern: re.Pattern[str], read: ReadDate) -> None:
         nonlocal text
