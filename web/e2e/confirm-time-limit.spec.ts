@@ -60,7 +60,7 @@ test("a retry that fails does not turn Not sure into Failed", async ({ page }) =
 
   // The first Confirm finished late, so Python forgot the key.
   await page.route("**/api/agent/confirm", (route) =>
-    route.fulfill({ status: 404, json: { error: "No pending save with this key. Ask again." } }),
+    route.fulfill({ status: 404, json: { error: "This card has expired or was already handled. Ask again." } }),
   );
   const answered = page.waitForResponse((response) => response.url().endsWith("/api/agent/confirm") && response.status() === 404);
   await page.getByRole("button", { name: "Save", exact: true }).click();

@@ -315,6 +315,8 @@ def save_rows(conn: psycopg.Connection, user: str, text_hash: str) -> None:
     conn.execute("INSERT INTO documents (user_id, file_hash, file_path, original_name, page_count) VALUES (%s, %s, 'x', 'x', 1)", (user, text_hash))
     conn.execute("INSERT INTO query_log (request_id, feature, user_id) VALUES (gen_random_uuid(), 'agent', %s)", (user,))
     conn.execute("INSERT INTO write_requests (user_id, idempotency_key, tool, args_hash, status) VALUES (%s, gen_random_uuid(), 'addNote', 'x', 'done')", (user,))
+    conn.execute("INSERT INTO proposals (user_id, key, conversation_id, tool, args, expires_at)"
+                 " VALUES (%s, gen_random_uuid(), gen_random_uuid(), 'addNote', '{}', now())", (user,))
     conn.execute("INSERT INTO memory_facts (user_id, fact, content_hash, embedding, embed_model) VALUES (%s, 'SECRET', %s, %s::vector, 'x')",
                  (user, text_hash, str([0.0] * 768)))
 
@@ -322,7 +324,7 @@ def save_rows(conn: psycopg.Connection, user: str, text_hash: str) -> None:
 def counts(user: str) -> dict[str, int]:
     found = {}
     with connect(with_vectors=False) as conn:
-        for table in accounts.tables_with_a_user(conn):
+        for table in set(accounts.tables_with_a_user(conn)) - {accounts.AUDIT_TABLE}:  # its rows never move
             row = conn.execute(sql.SQL("SELECT count(*) FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (user,)).fetchone()
             assert row is not None
             found[table] = int(row[0])
@@ -337,7 +339,7 @@ def old_and_new(email: str) -> Iterator[tuple[str, str]]:
     old = f"test-{uuid.uuid4()}"
     yield old, new
     with connect(with_vectors=False) as conn:
-        for table in set(accounts.tables_with_a_user(conn)) - set(accounts.LOGIN_TABLES):
+        for table in set(accounts.tables_with_a_user(conn)) - {*accounts.LOGIN_TABLES, accounts.AUDIT_TABLE}:
             conn.execute(sql.SQL("DELETE FROM {} WHERE user_id = ANY(%s)").format(sql.Identifier(table)), ([old, new],))
 
 

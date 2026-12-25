@@ -6,6 +6,7 @@ import psycopg
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.agent.proposals import delete_expired
 from app.agent.router import drop_chats, forget_chats
 from app.agent.router import router as agent_router
 from app.ask_notes import guard
@@ -17,7 +18,7 @@ from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router
 from app.core.allowed_callers import AllowedCallersOnly
-from app.core import embed, llm
+from app.core import audit, embed, llm
 from app.core.auth_router import router as auth_router
 from app.core.db import DATABASE_DOWN, is_database_down
 from app.core.model_call import ModelUnavailableError
@@ -26,6 +27,15 @@ from app.core.redact import install_log_redaction
 from app.journal.router import router as journal_router
 
 logger = logging.getLogger(__name__)
+
+
+def remove_old_rows() -> None:
+    """Confirm cards older than 24 hours, and audit rows older than 1 year."""
+    for cleanup in (delete_expired, audit.delete_old):
+        try:
+            cleanup()
+        except psycopg.Error as error:  # the emergency message must still work with the database down
+            logger.error("old rows not deleted: %s", type(error).__name__)
 
 
 @asynccontextmanager
@@ -37,6 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     install_log_redaction()  # names, emails and phone numbers never reach a log line, whoever wrote it
     remove_leftover_temporary_files()  # a .tmp file in data/docs/ is an upload that died before its rename
     settle_leftovers()
+    remove_old_rows()
     warm_up()
     guard.warm_up()
     llm.warm_up()
@@ -51,6 +62,7 @@ app.state.forget_chats = forget_chats  # for the note and PDF delete routes: app
 app.state.drop_chats = drop_chats  # the same, for the delete account route
 # refuse huge bodies before they are read; a PDF upload may be 10 MB
 app.add_middleware(BodySizeLimit, path_limits={"/documents": UPLOAD_LIMIT})
+app.add_middleware(audit.RequestId)
 # added last, so it runs first: a foreign website is refused before anything reads its body
 app.add_middleware(AllowedCallersOnly)
 app.include_router(auth_router)

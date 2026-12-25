@@ -2,8 +2,9 @@
 
 import os
 import threading
+import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -13,12 +14,12 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
 
-from app.agent.agent import PendingWrite
-from app.agent.conversations import Proposal
+from app.agent import facts, proposals
 from app.agent.router import conversations
 from app.api import app
 from app.ask_notes import delete_account as deleting
-from app.ask_notes import ingest_document
+from app.ask_notes import ingest, ingest_document
+from app.ask_notes.ingest_document import DocumentFieldValues
 from app.ask_notes.setup_db import setup_db
 from app.core import accounts
 from app.core.db import connect
@@ -70,6 +71,7 @@ def fill(user_id: str, hashes: tuple[str, ...]) -> None:
                      " VALUES (%s, %s, 'addNote', 'x', 'running', %s)", (user_id, str(uuid.uuid4()), str(uuid.uuid4())))
         conn.execute("INSERT INTO query_log (request_id, feature, user_id, outcome) VALUES (%s, 'agent', %s, 'answered')",
                      (str(uuid.uuid4()), user_id))
+    proposals.save(user_id, str(uuid.uuid4()), str(uuid.uuid4()), "addNote", {"text": "made up"}, "made up")
     accounts.make_reset(user_id)
 
 
@@ -102,7 +104,7 @@ def two(folder: Path) -> Iterator[tuple[str, str, str]]:
     yield a, session, b
     for user in (a, b):
         with connect(with_vectors=False) as conn:
-            for table in accounts.tables_with_a_user(conn):
+            for table in set(accounts.tables_with_a_user(conn)) - {accounts.AUDIT_TABLE}:
                 conn.execute(sql.SQL("DELETE FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (user,))
             conn.execute("DELETE FROM users WHERE id = %s", (user,))
 
@@ -111,8 +113,7 @@ def test_every_table_with_a_user_is_emptied_of_this_user_only(two: tuple[str, st
     a, session, b = two
     before_a, before_b = rows_of(a), rows_of(b)
     assert all(before_a.values()), f"fill() must cover a new table too: {before_a}"
-    chat = conversations.get(a, "chat")
-    chat.proposals["key"] = Proposal(PendingWrite("addNote", {"text": "made up"}, "key"), "made up")
+    conversations.get(a, "chat")
     conversations.get(b, "chat")
 
     assert delete(session).status_code == 204
@@ -232,6 +233,53 @@ def test_a_save_that_arrives_during_a_delete_waits_and_is_refused(two: tuple[str
         assert saving.is_alive()
     saving.join(10)
     assert [type(error) for error in refused] == [psycopg.errors.ForeignKeyViolation]
+
+
+def waits_for(holder: psycopg.Connection) -> bool:
+    """Whether another connection is waiting for a lock this one holds, within 5 seconds."""
+    for _ in range(100):
+        with connect(with_vectors=False) as conn:
+            blocked = conn.execute("SELECT 1 FROM pg_stat_activity WHERE %s = ANY(pg_blocking_pids(pid))", (holder.info.backend_pid,))
+            if blocked.fetchone():
+                return True
+        time.sleep(0.05)
+    return False
+
+
+@pytest.mark.parametrize("name", ["note", "note fields", "pdf", "pdf fields", "fact", "log out", "cancel", "new card"])
+def test_a_change_waits_for_an_account_delete_with_no_row_locked(two: tuple[str, str, str], name: str) -> None:
+    """Else the delete would wait for that row while the change waits for the user: a deadlock."""
+    a, session, _ = two
+    chat, key = str(uuid.uuid4()), str(uuid.uuid4())
+    proposals.save(a, chat, key, "addNote", {}, None)
+    with connect(with_vectors=False) as conn:
+        ids = {}
+        for table in ("notes", "documents", "memory_facts"):
+            row = conn.execute(sql.SQL("SELECT min(id) FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (a,)).fetchone()
+            assert row and row[0]
+            ids[table] = int(row[0])
+        if name == "new card":  # saving a card removes the ended ones
+            conn.execute("UPDATE proposals SET expires_at = now() WHERE user_id = %s", (a,))
+    no_fields = dict.fromkeys(DocumentFieldValues.model_fields)
+    changes: dict[str, Callable[[], object]] = {
+        "note": lambda: ingest.delete_note(ids["notes"], a),
+        "note fields": lambda: ingest.fix_fields(ids["notes"], ingest.NoteFields(body_part=None, severity=1, note_date=None), a),
+        "pdf": lambda: ingest_document.delete_document(ids["documents"], a),
+        "pdf fields": lambda: ingest_document.fix_document_fields(ids["documents"], DocumentFieldValues.model_validate(no_fields), a),
+        "fact": lambda: facts.forget_fact(ids["memory_facts"], a),
+        "log out": lambda: accounts.log_out(session),
+        "cancel": lambda: proposals.remove(a, chat, key, "ran"),
+        "new card": lambda: proposals.save(a, chat, str(uuid.uuid4()), "addNote", {}, None),
+    }
+    with connect(with_vectors=False) as deletion:
+        deletion.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE", (a,))
+        change = threading.Thread(target=changes[name])
+        change.start()
+        assert waits_for(deletion)
+        for table in ("notes", "documents", "memory_facts", "sessions", "proposals"):
+            deletion.execute(sql.SQL("SELECT 1 FROM {} WHERE user_id = %s FOR UPDATE NOWAIT").format(sql.Identifier(table)), (a,))
+    change.join(10)
+    assert not change.is_alive()
 
 
 def test_every_table_with_a_user_refuses_a_deleted_one() -> None:

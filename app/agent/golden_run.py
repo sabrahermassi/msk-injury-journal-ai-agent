@@ -194,7 +194,7 @@ def grade(case: GoldenCase, result: AgentResult, shown: str | None = None) -> di
 
 
 def ask_agent(question: str, conversation: Conversation, emit: Callable[[Event], None]) -> AgentResult:
-    return answer(question, conversation, emit, AGENT_USER)
+    return answer(question, conversation, emit, AGENT_USER, str(uuid.uuid4()))
 
 
 def run_query(pending: PendingWrite) -> WriteResult:

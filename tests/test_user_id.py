@@ -17,7 +17,8 @@ from fastapi.testclient import TestClient
 from app.agent import facts
 from app.agent import router as agent_router
 from app.agent.agent import AgentResult, PausedRun, PendingWrite
-from app.agent.conversations import Conversations, Proposal
+from app.agent import proposals
+from app.agent.conversations import Conversations
 from app.agent.database import UnsafeQueryError, connect_reader, known_body_parts, run_query
 from app.agent.tools import ToolRegistry, default_registry
 from app.agent.writes import confirm_write
@@ -115,6 +116,7 @@ def two_users(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[str, str]]:
     with connect(with_vectors=False) as conn:
         conn.execute("DELETE FROM notes WHERE user_id = ANY(%s)", (list(users),))
         conn.execute("DELETE FROM memory_facts WHERE user_id = ANY(%s)", (list(users),))
+        conn.execute("DELETE FROM proposals WHERE user_id = ANY(%s)", (list(users),))
         conn.execute("DELETE FROM write_requests WHERE user_id = ANY(%s)", (list(users),))
 
 
@@ -363,7 +365,7 @@ def test_another_users_chat_id_is_an_unknown_one(two_logins: tuple[TestClient, T
     chat = agent_router.conversations.get(two_users[0], chat_id)
     chat.memory.summary = "About a knee."
     chat.paused = question = PausedRun("How bad was it?", [], 1)
-    chat.proposals[key] = Proposal(PendingWrite("addNote", {"text": "My knee hurt."}, key), "Save it")
+    proposals.save(two_users[0], chat_id, key, "addNote", {"text": "My knee hurt."}, "Save it")
     seen: list[object] = []
 
     def run_agent(question: str, registry: ToolRegistry, *, history: object, resume: object, **_: object) -> AgentResult:
@@ -375,5 +377,9 @@ def test_another_users_chat_id_is_an_unknown_one(two_logins: tuple[TestClient, T
     assert ben.post("/agent/stream", json={"conversation_id": chat_id, "question": "My knee"}).status_code == 200
     assert seen == [two_users[1], [], None]
     assert ben.post("/agent/confirm", json={"conversation_id": chat_id, "key": key, "decision": "confirm"}).status_code == 404
-    app.state.forget_chats(two_users[1])  # Ben deletes a note
-    assert chat.memory.summary == "About a knee." and chat.paused is question and key in chat.proposals
+    confirm(default_registry(two_users[1]), "rememberFact", fact="I am left-handed")
+    (fact,) = ben.get("/facts").json()["facts"]
+    assert ben.delete(f"/facts/{fact['id']}").status_code == 204  # Ben's delete forgets Ben's chats and questions only
+    assert chat.memory.summary == "About a knee." and chat.paused is question
+    card = proposals.remove(two_users[0], chat_id, key, "ran")
+    assert card is not None and card.question == "Save it"

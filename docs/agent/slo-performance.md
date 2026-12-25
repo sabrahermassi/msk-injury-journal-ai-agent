@@ -827,6 +827,13 @@ refusals 4/5, wrong refusals 2/19, emergencies 6/6, confirmations 5/5, the same 
 offers a broken query, so the fix itself is covered by tests, not by this run.
 File: `golden-2026-12-25T03-50-48-golden-2a5e9a9f.json`.
 
+## Saved Confirm cards
+
+Proposed saves and queries moved from the service's memory to the database (#221). Golden set, one run:
+tool choice 20/29, correct refusals 4/5, wrong refusals 2/19, emergencies 6/6, confirmations 5/5, nothing saved
+without Confirm, the same as before. The eval database needs the new table first: `golden_run --load`.
+File: `golden-2026-12-25T14-09-08-golden-cf69ed63.json`.
+
 ## Targets for the live app (planned)
 
 **Planned: from the Project 4.2 system design, approved by the owner on 2026-12-24. Nothing here is measured on a

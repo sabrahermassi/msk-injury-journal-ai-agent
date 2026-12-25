@@ -204,12 +204,13 @@ holds the user's earlier questions, so a name from one of those passes.
   piece); memory keeps them, so a follow-up can still find the note. A direct route shows the answer, not the
   tool's raw text (`shown_answer`): askNotes' answer alone, searchNotes' list without its "note N" labels. The
   notes' own text is shown as written: the id filter only touches text the model wrote.
-- **Memory and pending writes stay on the server** (`conversations.py`), keyed by conversation id, so
-  the browser can't plant fake history. The newest 50 conversations are kept; a restart forgets them.
+- **Memory and pending writes stay on the server**, keyed by conversation id, so the browser can't plant fake
+  history. The newest 50 conversations are kept in memory (`conversations.py`); a restart forgets them. Proposed
+  writes are in the database for 24 hours (`proposals.py`), so a Confirm card still works after a restart.
 - **What the agent remembers** is a folded list at the bottom of the Ask page. Each fact has a Delete button, with a second click to
   confirm; it is final. The list loads when you open it, and again after you confirm a new fact. The terminal chat has `/facts` and
   `/forget <id>`, but its delete does not clear the web chats: it is another process.
-- **After a delete, every open web chat of that user forgets** (`forget_chats`), whether a note, a PDF or a fact was deleted: its earlier messages, its summary and a waiting question,
+- **After a delete, every open web chat of that user forgets** (`forget_chats`), whether a note, a PDF or a fact was deleted (waiting cards also lose the question they came from): its earlier messages, its summary and a waiting question,
   so the agent can't repeat what was deleted. Waiting Confirm cards stay, but the question they came from is not
   remembered when you decide, and the text on the page stays until you reload it.
   Known limits: an answer still being written during the delete can stay in that chat's memory, and the terminal chat is
@@ -313,7 +314,7 @@ model writes is blocked by the check, but a direct searchNotes route shows a not
 
 - **Exactly once has one gap.** If the save works but recording "done" fails, the claim stays
   "running". After 5 minutes (`STALE_AFTER_SECONDS`) the same key can be claimed again and the save can
-  run twice. The web page removes the proposal after a successful save, so this needs a manual retry.
+  run twice. The service removes the proposal after a successful save, so this needs a manual retry.
 - **The 90 s budget stops a model call only when the answer streams** (the web page), and only once the model has sent
   its first words: waiting for them can pass 90 s. In the terminal chat and the evals it is checked before each call,
   so a run can end a little later. A running tool can add up to 30 s.

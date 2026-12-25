@@ -334,9 +334,11 @@ test("the switch's colour stretches across to the chosen side", async ({ page })
   await page.getByRole("button", { name: "New entry" }).click();
   const width = () => page.locator(".entry-kinds").evaluate((box) => parseFloat(getComputedStyle(box, "::before").width));
   const rest = await width();
-  await page.getByRole("button", { name: "Upload a PDF" }).click();
+  const chosen = page.getByRole("button", { name: "Upload a PDF" });
+  await chosen.click();
   await expect.poll(width, { intervals: [30] }).toBeGreaterThan(rest * 1.2); // in between it is longer than one side
-  await expect.poll(width).toBeLessThan(rest * 1.02);
+  // the chosen label is bold, so with some fonts the switch widens: the side it rests on is the measure, not the old one
+  await expect.poll(async () => Math.abs((await width()) - (await chosen.boundingBox())!.width)).toBeLessThan(1);
 });
 
 test("search sends the pain level and date range chosen, and Clear resets them", async ({ page }) => {

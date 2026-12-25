@@ -27,6 +27,8 @@ from app.ask_notes.pdf_check import PdfRefused, check_bytes, check_pdf_isolated
 from app.ask_notes.pdf_chunker import chunk_pdf
 from app.ask_notes.pdf_fields import DocumentFields, FieldsFailed, fields_of
 from app.ask_notes.pdf_prefix import texts_to_embed
+from app.core import audit
+from app.core.cards import forget_card_questions
 from app.core.db import connect
 from app.core.embed import embed_documents
 from app.core.model_call import ModelUnavailableError
@@ -251,6 +253,8 @@ def ingest_document(data: bytes, original_name: str | None, embed_model: str, us
             ).fetchone()
             assert found is not None
             document_id = int(found[0])
+            if created:
+                audit.record(conn, "pdf_saved", user_id, document_id)
             with conn.cursor() as cur:
                 cur.executemany(
                     "INSERT INTO chunks (document_id, position, text, embedding, embed_model, page, section_title)"
@@ -300,12 +304,15 @@ def get_document(document_id: int, user_id: str) -> Document | None:
 def fix_document_fields(document_id: int, fields: DocumentFieldValues, user_id: str) -> Document | None:
     """Replace the 8 fields of one document. Only these change: the hash, the file, the chunks and the vectors stay."""
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         row = conn.execute(
             "UPDATE documents d SET doc_date = %s, doctor = %s, clinic = %s, diagnosis = %s, medications = %s, follow_ups = %s,"
             " body_part = %s, doc_type = %s WHERE d.id = %s AND d.user_id = %s RETURNING " + COLUMNS,
             (fields.doc_date, fields.doctor, fields.clinic, fields.diagnosis, fields.medications, fields.follow_ups,
              fields.body_part, fields.doc_type, document_id, user_id),
         ).fetchone()
+        if row:
+            audit.record(conn, "fields_corrected", user_id, document_id, "pdf")
     return to_document(row) if row else None
 
 
@@ -319,9 +326,12 @@ def delete_document(document_id: int, user_id: str) -> bool:
     The file goes before the commit: if it can't be removed, the row comes back (FileNotDeleted), so no PDF stays on disk
     without a row. If the commit fails after that, deleting again works, because a missing file is not an error."""
     with connect() as conn:
+        audit.lock_user(conn, user_id)
         row = conn.execute("DELETE FROM documents WHERE id = %s AND user_id = %s RETURNING file_hash", (document_id, user_id)).fetchone()
         if row is None:
             return False
+        forget_card_questions(conn, user_id)
+        audit.record(conn, "pdf_deleted", user_id, document_id)
         sha = str(row[0])
         lock_file(conn, sha)  # else two users deleting it together would each see the other's row, and both keep the file
         # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.
@@ -344,4 +354,8 @@ def document_file(document_id: int, user_id: str) -> Path | None | Literal["miss
     if row is None:
         return None
     path = final_path(str(row[0]))
-    return path if path.is_file() else "missing"
+    if not path.is_file():
+        return "missing"
+    with connect(with_vectors=False) as conn:  # a PDF whose opening can't be recorded is not opened
+        audit.record(conn, "pdf_opened", user_id, document_id)
+    return path
