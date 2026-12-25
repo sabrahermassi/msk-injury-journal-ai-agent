@@ -412,3 +412,11 @@ def test_a_link_the_user_typed_is_kept(model: Prompts, monkeypatch: pytest.Monke
 ])
 def test_a_hidden_second_link_is_found(answer: str) -> None:
     assert any("evil.example" in link for link in passed_on_links(answer, "What does example.com say?"))
+
+
+def test_what_was_found_is_reported_before_the_model_writes(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_stream(monkeypatch, GOOD)
+    page = Page()
+    ask("Did the doctor order an X-ray?", "nomic-embed-text", stream=page.stream, user_id="test-user",
+        on_found=lambda chunks: page.events.append(f"found:{len(chunks)}"))
+    assert page.events[0].startswith("found:") and page.events[0] != "found:0"

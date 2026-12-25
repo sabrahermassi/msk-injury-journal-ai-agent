@@ -16,8 +16,9 @@
 .account h1 {
   margin: 0 0 8px;
   font-family: var(--serif);
-  font-weight: 300;
+  font-weight: 500;
   font-size: 2.125rem;
+  letter-spacing: -0.015em;
   line-height: 1.1;
 }
 
@@ -43,9 +44,7 @@
 .account label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   font-size: var(--text-secondary);
-  font-weight: 500;
 }
 
 .account input:not([type="checkbox"]) {
@@ -73,7 +72,6 @@
 }
 
 .account button[type="submit"] {
-  min-height: 46px;
   font-size: var(--text-body);
 }
 

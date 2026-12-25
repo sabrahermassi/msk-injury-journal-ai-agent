@@ -146,6 +146,20 @@ describe("Agent API", () => {
     expect(eventsIn(bad.text)).toEqual([{ type: "error", message: "The AI service sent something unexpected." }]);
   });
 
+  it("passes what a search found through without any other field, and rejects a note with no id", async () => {
+    const note = { kind: "note", note_id: 3, date: "2026-03-05", body_part: "knee" };
+    const pdf = { kind: "pdf", document_id: 9, page: 3, title: "Knee MRI", date: null };
+    const response = await fromPage(app(fakePython([{ type: "found", items: [{ ...note, text: "secret" }, pdf] }, STEPS[4]])))
+      .post("/api/agent/stream")
+      .send({ conversation_id: CONVERSATION, question: "knee" });
+    expect(eventsIn(response.text)).toEqual([{ type: "found", items: [note, pdf] }, STEPS[4]]);
+
+    const bad = await fromPage(app(fakePython([{ type: "found", items: [{ kind: "note", date: null, body_part: null }] }])))
+      .post("/api/agent/stream")
+      .send({ conversation_id: CONVERSATION, question: "knee" });
+    expect(eventsIn(bad.text)).toEqual([{ type: "error", message: "The AI service sent something unexpected." }]);
+  });
+
   it("passes a failed check and the fixed answer through", async () => {
     const check = { type: "check", round: 3, problems: ["These numbers are not in any tool result: 7."] };
     const done = {

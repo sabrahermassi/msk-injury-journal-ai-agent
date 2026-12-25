@@ -21,6 +21,7 @@ import asyncio
 import json
 import logging
 import os
+import threading
 import time
 from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any, Literal
@@ -54,7 +55,7 @@ from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.hybrid import run_hybrid
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
 from app.agent.proposals import Card
-from app.agent.tools import collecting_citations, default_registry
+from app.agent.tools import collecting_citations, default_registry, reporting_reads
 from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
@@ -163,7 +164,8 @@ def use_hybrid() -> bool:
     return (value or "agent").lower() == "hybrid"
 
 
-def answer(question: str, conversation: Conversation, emit: Any, user_id: str, conversation_id: str) -> AgentResult:
+def answer(question: str, conversation: Conversation, emit: Any, user_id: str, conversation_id: str,
+           stopped: threading.Event | None = None) -> AgentResult:
     """Run the agent for this user, with this conversation's memory. A proposed write is kept until the user decides.
     If the agent asked a clarifying question last time and this message answers it, that run goes on.
     A new request (ends with "?", "never mind", ...) or a late reply drops the question and starts fresh.
@@ -181,6 +183,8 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     with conversation.lock:
         waiting, turn = conversation.next_turn()  # a newer message in this conversation makes this one stale
         paused = still_waiting(waiting, question)
+        if paused is not None:
+            conversation.reply_started(paused, turn)
         conversation.memory.warned |= level == "medical"
         warned = conversation.memory.warned
         memory = conversation.memory  # a delete during this run gives the chat a new one
@@ -191,7 +195,10 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
         emit({"type": "emergency", "level": level, "message": emergency_message(level)})
     registry = default_registry(user_id)
     try:
-        with after_medical_warning(warned), collecting_citations() as found:
+        def reads(items: list[dict[str, Any]]) -> None:
+            emit({"type": "found", "items": items})
+
+        with after_medical_warning(warned), reporting_reads(reads), collecting_citations() as found:
             if paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
                 routed = run_hybrid(question, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream)
                 result, remembered = routed.result, routed.remembered()  # a direct answer: ids only, no note text
@@ -214,10 +221,22 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     if paused is not None and result.paused is None and result.stop_reason == "time_budget":
         # the reply ran out of time, not the user: keep the question so "Ask again" still answers it
         conversation.keep_question(paused, turn)
+    if stopped is not None and stopped.is_set():  # the page left: nobody saw this reply, so it is not part of the chat
+        if paused is not None:
+            conversation.keep_question(paused, turn)
+        return result
+    conversation.reply_finished(turn)
+
+    def keep_reply() -> None:
+        with conversation.lock:
+            if stopped is None or not stopped.is_set():  # the page can leave while this waits for the lock
+                conversation.memory.add(question, remembered)
+            elif paused is not None:
+                conversation.keep_question(paused, turn)
+
     if result.paused is not None:
         conversation.keep_question(result.paused, turn)  # an older run never overwrites a newer one's question
-        with conversation.lock:
-            conversation.memory.add(question, remembered)
+        keep_reply()
     elif result.pending is not None:
         try:
             proposals.save(user_id, conversation_id, result.pending.key, result.pending.tool, result.pending.arguments,
@@ -227,8 +246,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
                 conversation.keep_question(paused, turn)
             raise
     else:
-        with conversation.lock:
-            conversation.memory.add(question, remembered)
+        keep_reply()
     return result
 
 
@@ -336,13 +354,14 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
     def emit(event: Event) -> None:  # called from the worker thread
         loop.call_soon_threadsafe(events.put_nowait, for_trace(event))
 
+    stopped = threading.Event()  # Stop or a lost connection: the run goes on, its reply is dropped
     trace = query_log.start("agent", user.id)  # the task and the worker threads below see this trace
 
     async def work() -> None:
         started = time.monotonic()
         try:
             result = await run_in_threadpool(answer, request.question, conversation, emit, user.id,
-                                             str(request.conversation_id))
+                                             str(request.conversation_id), stopped)
             log_outcome(trace, result)
             last = done_event(result, time.monotonic() - started)
         except ModelUnavailableError as error:
@@ -360,12 +379,15 @@ async def agent_stream(request: AgentRequest, user: CurrentUser) -> StreamingRes
     task = asyncio.create_task(work())
 
     async def body() -> AsyncIterator[str]:
-        while True:
-            event = await events.get()
-            yield as_text(event)
-            if event["type"] in ("done", "error"):
-                break
-        await task
+        try:
+            while True:
+                event = await events.get()
+                yield as_text(event)
+                if event["type"] in ("done", "error"):
+                    break
+            await task
+        finally:
+            stopped.set()  # also after a whole reply, when the run has already kept what it keeps
 
     headers = {"X-Request-ID": str(trace.request_id)}
     return StreamingResponse(body(), media_type="text/event-stream", headers=headers)

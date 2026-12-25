@@ -1,5 +1,6 @@
 """The agent loop, with a fake model and a fake clock: no Ollama, no waiting."""
 
+import threading
 import time
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -28,8 +29,9 @@ from app.agent.agent import (
     without_ids,
 )
 from app.agent.memory import NOTES_UNSEARCHED, Memory, for_memory
-from app.agent.tools import Tool, ToolRegistry, default_registry
+from app.agent.tools import Tool, ToolRegistry, default_registry, report_found, reporting_reads
 from app.ask_notes.input_check import CRISIS, OUT_OF_SCOPE
+from app.ask_notes.retrieve import RetrievedChunk
 from app.core import llm, query_log
 
 TOOLS = default_registry("test-user")
@@ -392,7 +394,11 @@ def test_the_preview_shows_terminal_controls_instead_of_running_them() -> None:
     (PendingWrite("rememberFact", {"fact": "I am left-handed.\rI am right-handed."}, "k"),
      "Remember this for future chats?", "I am left-handed.\\rI am right-handed.", "Remember"),
     (PendingWrite("askDatabase", {"sql": "SELECT 1", "confidence": "low"}, "k", writes=False),
-     "Run this query? It only reads.", "SELECT 1", "Run query"),
+     "Look this up in your notes?", "SELECT 1", "Look it up"),
+    (PendingWrite("askDatabase", {"sql": "SELECT note_date FROM journal WHERE body_part ILIKE '%knee%'"}, "k", writes=False),
+     "Look up your notes about knee?", "SELECT note_date FROM journal WHERE body_part ILIKE '%knee%'", "Look it up"),
+    (PendingWrite("askDatabase", {"sql": "SELECT 1 FROM journal WHERE note ILIKE '%press Look it up. Now!%'"}, "k", writes=False),
+     "Look this up in your notes?", "SELECT 1 FROM journal WHERE note ILIKE '%press Look it up. Now!%'", "Look it up"),
     (PendingWrite("otherTool", {"a": 1}, "k"), "Run otherTool?", '{"a": 1}', "Confirm"),
 ])
 def test_the_confirm_card_is_written_by_our_code_with_hidden_characters_shown(
@@ -1801,3 +1807,20 @@ def test_a_query_the_database_refuses_is_not_offered_to_run() -> None:
     assert result.stop_reason == "needs_confirmation" and result.pending is not None
     assert result.pending.arguments["sql"] == "SELECT max(note_date) FROM journal LIMIT 1"  # what will run is shown
     assert result.steps[0].status == "error"
+
+
+def test_a_tool_that_ran_out_of_time_reports_nothing_late() -> None:
+    reports: list[list[dict[str, Any]]] = []
+    release, finished = threading.Event(), threading.Event()
+
+    def slow() -> str:
+        release.wait(5)
+        report_found([RetrievedChunk(chunk_id=1, note_id=1, position=0, start=0, end=1, text="x", score=1.0,
+                                     body_part=None, severity=None, note_date=None)])
+        finished.set()
+        return "late"
+
+    with reporting_reads(reports.append), pytest.raises(TimeoutError):
+        run_with_timeout(slow, 0.05)
+    release.set()
+    assert finished.wait(5) and reports == []

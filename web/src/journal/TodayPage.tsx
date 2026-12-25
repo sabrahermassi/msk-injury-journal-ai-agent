@@ -7,7 +7,7 @@ import RecordCard from "./RecordCard";
 import Timeline from "./Timeline";
 import { useLatestNotes } from "./useLatestNotes";
 import { useRecord } from "./useRecord";
-import { sentenceCase } from "./words";
+import { painClass, sentenceCase } from "./words";
 import "./JournalPage.css";
 
 const RECENT = 5;
@@ -36,10 +36,10 @@ function greeting(hour: number) {
 }
 
 // Mounted only while shown, so every visit loads the newest notes.
-export default function TodayPage({ onViewAll }: { onViewAll: () => void }) {
-  const latest = useLatestNotes();
+export default function TodayPage({ edits, onNewEntry, onViewAll }: { edits: number; onNewEntry: () => void; onViewAll: () => void }) {
+  const latest = useLatestNotes(edits); // a correction still on its way when the page opened
   const recent = latest.notes?.slice(0, RECENT) ?? null;
-  const record = useRecord(1);
+  const record = useRecord(1 + edits);
   const [openId, setOpenId] = useState<number | null>(null); // the row showing its whole note
 
   const rail = (
@@ -51,17 +51,26 @@ export default function TodayPage({ onViewAll }: { onViewAll: () => void }) {
 
   return (
     <PageLayout welcome title={greeting(new Date().getHours())} intro={<span className="warm">Healing isn't linear, but every step counts.</span>} rail={rail}>
-      <Timeline />
+      <Timeline edits={edits} />
 
       <div className="section-top">
-        <h2 className="section-title">Recent activity</h2>
-        <button type="button" className="view-all" onClick={onViewAll}>
-          View all
-        </button>
+        <h2 className="section-title">Latest entries</h2>
+        {recent !== null && recent.length > 0 && (
+          <button type="button" className="view-all" onClick={onViewAll}>
+            View all
+          </button>
+        )}
       </div>
       {latest.error && <Failed message={latest.error} onRetry={latest.retry} />}
-      {recent === null && !latest.error && <p className="loading">Loading your latest notes…</p>}
-      {recent !== null && recent.length === 0 && <p className="empty">No notes yet. Write your first one with “New entry”.</p>}
+      {recent === null && !latest.error && <p className="loading">Loading your latest entries…</p>}
+      {recent !== null && recent.length === 0 && (
+        <div className="first-note">
+          <p className="empty">No notes yet.</p>
+          <button type="button" onClick={onNewEntry}>
+            Write your first note
+          </button>
+        </div>
+      )}
       {recent !== null && recent.length > 0 && (
         <ul className="results recent">
           {recent.map((note) => (
@@ -69,7 +78,7 @@ export default function TodayPage({ onViewAll }: { onViewAll: () => void }) {
               <button type="button" aria-expanded={openId === note.id} onClick={() => setOpenId(openId === note.id ? null : note.id)}>
                 <span>
                   <span className="part">{sentenceCase(note.body_part ?? "Note")}</span>
-                  {note.severity !== null && <span className="severity">Severity {note.severity}/10</span>}
+                  {note.severity !== null && <span className={`severity ${painClass(note.severity)}`}>Pain {note.severity}/10</span>}
                 </span>
                 <span className="note-text">{openId === note.id ? note.text : withoutDate(note.text, note.note_date)}</span>
                 <span className="when">{note.note_date ? rowDate(note.note_date) : "No date"}</span>

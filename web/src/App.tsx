@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AgentPage from "./agent/AgentPage";
 import JournalPage from "./journal/JournalPage";
 import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
@@ -6,11 +6,11 @@ import { useUploads } from "./documents/useUploads";
 import SummaryPage from "./journal/SummaryPage";
 import TodayPage from "./journal/TodayPage";
 import DeletePage from "./auth/DeletePage";
-import LogOut from "./auth/LogOut";
+import SettingsPage from "./auth/SettingsPage";
 import Brand from "./Brand";
 import Icon from "./Icon";
 
-type Page = "today" | "agent" | "new" | "journal" | "summary" | "delete";
+type Page = "today" | "agent" | "new" | "journal" | "summary" | "settings" | "delete";
 
 const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] = [
   { id: "today", label: "Your progress", icon: <GridIcon /> },
@@ -22,12 +22,33 @@ const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] 
 function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: () => void; onDeleted: () => void }) {
   const [page, setPage] = useState<Page>("today");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [menuOpen]);
+
   const [journalVisit, setJournalVisit] = useState(0); // goes up each time Search is opened: it reloads
   const [summaryVisit, setSummaryVisit] = useState(0); // and for the Doctor summary
   const [newVisit, setNewVisit] = useState(0); // and for New entry
 
   // Notes deleted on New entry or in Search. Kept here because Search keeps its results while it is hidden.
   const [deletedNotes, setDeletedNotes] = useState<ReadonlySet<number>>(new Set());
+
+  // For Search: a question the agent could not answer, or "" for View all. A new object each time searches again.
+  const [searchFor, setSearchFor] = useState<{ text: string } | null>(null);
+
+  const [askFor, setAskFor] = useState<{ text: string } | null>(null); // a search handed to the agent
+
+  const [edits, setEdits] = useState(0); // goes up with each corrected note: lists and counts reload
+  const noteEdited = () => setEdits((n) => n + 1);
 
   const uploads = useUploads();
   const [entryKind, setEntryKind] = useState<EntryKind>("note");
@@ -53,6 +74,7 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
     <div className="app">
       <header className="topbar">
         <button
+          ref={menuButton}
           type="button"
           className="menu-button"
           aria-label="Menu"
@@ -95,40 +117,64 @@ function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: (
         </nav>
 
         <div className="sidebar-foot">
-          <LogOut email={email} onDone={onLogOut} />
-          <button type="button" className="quiet" aria-current={page === "delete" ? "page" : undefined} onClick={() => go("delete")}>
-            Delete my account
+          <button
+            type="button"
+            className="nav-item"
+            aria-current={page === "settings" || page === "delete" ? "page" : undefined}
+            onClick={() => go("settings")}
+          >
+            <GearIcon />
+            <span className="nav-label">Settings</span>
           </button>
-          <p>Runs locally · your notes stay on this machine</p>
+          <p>Your notes are shown only to you.</p>
         </div>
       </aside>
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
 
-      {/* The Agent, Search and New entry stay mounted and are only hidden: switching tabs keeps the conversation
-          (and an answer still being written), the search results, a draft note and half-typed PDF corrections. */}
+      {/* The Agent, Search, New entry and Settings stay mounted, only hidden: switching tabs keeps the conversation,
+          the search results, a draft note, half-typed PDF corrections and a failed log out's message. */}
       <div className="content">
         {page === "today" && (
           <div className="page">
-            <TodayPage onViewAll={() => newEntry("note")} />
+            <TodayPage
+              edits={edits}
+              onNewEntry={() => newEntry("note")}
+              onViewAll={() => {
+                setSearchFor({ text: "" });
+                go("journal");
+              }}
+            />
           </div>
         )}
         <div className="page" hidden={page !== "agent"}>
-          <AgentPage />
+          <AgentPage
+            askFor={askFor}
+            onSearch={(text) => {
+              setSearchFor({ text });
+              go("journal");
+            }}
+          />
         </div>
         {newVisit > 0 && (
           <div className="page" hidden={page !== "new"}>
-            <NewEntryPage visit={newVisit} kind={entryKind} onKind={setEntryKind} uploads={uploads} deleted={deletedNotes} onDeleted={noteDeleted} />
+            <NewEntryPage visit={newVisit} kind={entryKind} onKind={setEntryKind} uploads={uploads} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} onEdited={noteEdited} />
           </div>
         )}
         <div className="page" hidden={page !== "journal"}>
-          <JournalPage visit={journalVisit} deleted={deletedNotes} onDeleted={noteDeleted} />
+          <JournalPage visit={journalVisit} searchFor={searchFor} deleted={deletedNotes} onDeleted={noteDeleted} edits={edits} onEdited={noteEdited} onAsk={(text) => {
+            setAskFor({ text });
+            go("agent");
+          }} />
         </div>
         <div className="page" hidden={page !== "summary"}>
-          <SummaryPage visit={summaryVisit} />
+          <SummaryPage visit={summaryVisit} edits={edits} />
+        </div>
+        <div className="page" hidden={page !== "settings"}>
+          <SettingsPage email={email} onLogOut={onLogOut} onDelete={() => go("delete")} />
         </div>
         {page === "delete" && (
           <div className="page">
-            <DeletePage onDeleted={onDeleted} onCancel={() => go("today")} />
+            <DeletePage onDeleted={onDeleted} onCancel={() => go("settings")} />
           </div>
         )}
       </div>
@@ -154,6 +200,10 @@ function SearchIcon() {
 
 function ClipboardIcon() {
   return <Icon><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4V3h6v1M9 11h6M9 15h6" /></Icon>;
+}
+
+function GearIcon() {
+  return <Icon><circle cx="12" cy="12" r="3" /><path d="M10.3 3h3.4l.5 2.6 1.6.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-3 2-1.7v-1.8L4 8.6l1.7-3 2.5.9 1.6-.9z" /></Icon>;
 }
 
 function MenuIcon() {

@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import leaf from "../art/leaf.png";
 import { fetchNote, type Note } from "../ask-notes/api";
 import { documentFileUrl, shortDate } from "../documents/api";
 import { messageFor } from "../server-message";
 import Failed from "./Failed";
 import { fetchHighlights, fetchSummary, type InjurySummary } from "./api";
-import { buildSheet, glance, SECTIONS, shownFacts, type Area, type Pick, type SectionId, type Source } from "./sheet";
+import { buildSheet, latestPain, SECTIONS, type Area, type Pick, type SectionId, type Source } from "./sheet";
 import SummaryIcon from "./SummaryIcon";
-import { sentenceCase } from "./words";
+import { painClass, sentenceCase } from "./words";
 import "./SummaryPage.css";
 
 // The sheet being written, or written. areas are the facts it was made from.
@@ -36,9 +35,15 @@ function AreaPicker({ areas, chosen, onToggle }: { areas: Area[]; chosen: string
 
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => !box.current?.contains(event.target as Node) && setOpen(false);
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    // Closes on the finished click, never on the press: on a phone that would move the button from under the finger.
+    const outside = (event: Event) => !box.current?.contains(event.target as Node) && setOpen(false);
+    const tabbedOut = (event: FocusEvent) => (event.target as Element).matches(":focus-visible") && outside(event);
+    document.addEventListener("click", outside);
+    document.addEventListener("focusin", tabbedOut);
+    return () => {
+      document.removeEventListener("click", outside);
+      document.removeEventListener("focusin", tabbedOut);
+    };
   }, [open]);
 
   return (
@@ -50,11 +55,10 @@ function AreaPicker({ areas, chosen, onToggle }: { areas: Area[]; chosen: string
         setOpen(false);
         box.current?.querySelector("button")?.focus();
       }}
-      onBlur={(event) => event.relatedTarget && !box.current?.contains(event.relatedTarget) && setOpen(false)}
     >
       <button type="button" className="secondary" aria-expanded={open} onClick={() => setOpen(!open)} disabled={!areas.length}>
         <span>{chosen.length ? chosen.map(sentenceCase).join(", ") : "Choose your pain area"}</span>
-        <span aria-hidden="true">▾</span>
+        <span className="drop-arrow" aria-hidden="true" />
       </button>
       {open && (
         <fieldset className="sum-menu">
@@ -71,25 +75,27 @@ function AreaPicker({ areas, chosen, onToggle }: { areas: Area[]; chosen: string
   );
 }
 
+const HINTS: Record<SectionId, string> = {
+  started: "What you were doing",
+  where: "In your own words",
+  gone: "How the pain changed",
+  tried: "Treatments and exercises",
+  helped: "With the note each line came from",
+  not_helped: "With the note each line came from",
+  tests: "From your PDFs",
+  medicines: "From your PDFs",
+  now: "What you can't do yet",
+};
+
 // Before there is a summary: what it will hold.
 function Outline() {
-  const parts: [string, string, number][] = [
-    ["When it started", "The date, and what you were doing", 2],
-    ["Where it hurts", "In your own words", 1],
-    ["What I tried", "Treatments, medicines, exercises", 2],
-    ["What helped, and what did not", "With the note each line came from", 2],
-    ["Where I am now", "Latest pain and what you can't do yet", 1],
-  ];
   return (
     <section className="card sum-outline">
       <p>What your summary will look like</p>
-      {parts.map(([heading, hint, bars]) => (
-        <div key={heading}>
+      {SECTIONS.map(([id, heading]) => (
+        <div key={id}>
           <h2>{heading}</h2>
-          <p>{hint}</p>
-          {Array.from({ length: bars }, (_, i) => (
-            <span key={i} aria-hidden="true" />
-          ))}
+          <p>{HINTS[id]}</p>
         </div>
       ))}
     </section>
@@ -130,37 +136,39 @@ function OpenedNote({ note, quote, onClose }: { note: Note; quote?: string; onCl
 
 // The PDF sections come from code, so "none" is certain there. The others depend on what the AI picked, and it misses things.
 function emptyWords(section: SectionId): string {
+  if (section === "started") return "no cause was picked up. Check your notes.";
   return section === "tests" || section === "medicines" ? "nothing in your PDFs." : "the AI found nothing here. Check your notes.";
 }
 
 const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-function QuickFacts({ areas, removed }: { areas: Area[]; removed: string[] }) {
+function QuickFacts({ areas }: { areas: Area[] }) {
   return (
     <section className="card sum-facts">
       <h2>Quick facts</h2>
       {areas.map((area) => {
-        const { first, highest, latest } = shownFacts(area, removed);
+        const { first_date: first, highest_severity: highest } = area;
+        const latest = latestPain(area);
         const entries = [area.note_count && counted(area.note_count, "note"), area.documents.length && counted(area.documents.length, "PDF")];
         const facts = [
-          ["started", "First recorded", first && shortDate(first)],
-          ["pain", "Highest pain", highest !== null && `${highest} / 10`],
-          ["now", "Latest pain", latest && `${latest.level} / 10 · ${shortDate(latest.date)}`],
-          ["entries", "Entries", entries.filter(Boolean).join(", ")],
+          ["started", "First recorded", first && shortDate(first), ""],
+          ["pain", "Highest pain", highest !== null && `${highest} / 10`, highest !== null ? painClass(highest) : ""],
+          ["now", "Latest pain", latest && `${latest.level} / 10 · ${shortDate(latest.date)}`, latest ? painClass(latest.level) : ""],
+          ["entries", "Entries", entries.filter(Boolean).join(", "), ""],
         ] as const;
         return (
           <div key={area.body_part}>
             {areas.length > 1 && <h3>{sentenceCase(area.body_part)}</h3>}
             <dl>
               {facts.map(
-                ([icon, label, value]) =>
+                ([icon, label, value, tone]) =>
                   value && (
                     <div key={label}>
                       <span className="sum-round">
                         <SummaryIcon name={icon} />
                       </span>
                       <dt>{label}</dt>
-                      <dd>{value}</dd>
+                      <dd className={tone}>{value}</dd>
                     </div>
                   ),
               )}
@@ -207,17 +215,6 @@ function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) 
 
   return (
     <>
-      <section className="sum-glance">
-        <span className="sum-leaf">
-          <img src={leaf} alt="" />
-        </span>
-        <div>
-          <h2>At a glance</h2>
-          {written.areas.map((area) => (
-            <p key={area.body_part}>{glance(area, removed)}</p>
-          ))}
-        </div>
-      </section>
       <div className="columns">
         <div className="column">
           {written.writing && (
@@ -245,7 +242,7 @@ function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) 
             {sheet.map(
               ({ id, heading, lines }) =>
                 lines.length > 0 && (
-                  <section key={id} className="sum-part">
+                  <section key={id} className={`sum-part ${id}`}>
                     <SummaryIcon name={id} />
                     <div>
                       <h3>{heading}</h3>
@@ -289,7 +286,7 @@ function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) 
           </article>
         </div>
         <div className="sum-side">
-          <QuickFacts areas={written.areas} removed={removed} />
+          <QuickFacts areas={written.areas} />
           <aside className="side card" aria-label="Sources">
             <h2 className="sum-sources-head">
               Sources <span className="pill">{counted(sources.size, "source")}</span>
@@ -342,7 +339,7 @@ function Sheet({ written, onRetry }: { written: Written; onRetry: () => void }) 
 
 // You choose pain areas; the facts come from plain code, and the AI only picks which of your sentences go under which topic.
 // `visit` goes up each time the page is shown: the facts reload.
-export default function SummaryPage({ visit }: { visit: number }) {
+export default function SummaryPage({ visit, edits }: { visit: number; edits: number }) {
   const [injuries, setInjuries] = useState<InjurySummary[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0); // "Try again" adds one
@@ -374,13 +371,13 @@ export default function SummaryPage({ visit }: { visit: number }) {
           setWritten(null);
         }
       })
-      .catch((failure: Error) => {
-        if (current) setError(failure.message);
+      .catch((failure: unknown) => {
+        if (current) setError(messageFor(failure, "Loading the summary failed. Try again in a moment."));
       });
     return () => {
       current = false;
     };
-  }, [visit, attempt]);
+  }, [visit, edits, attempt]);
 
   const areas = named(injuries ?? []);
   const chosen = areas.filter((area) => picked.includes(area.body_part));
@@ -412,7 +409,8 @@ export default function SummaryPage({ visit }: { visit: number }) {
       }
       setWritten({ ...sheet, writing: false });
     } catch (failure) {
-      if (mine === run.current) setWritten({ ...sheet, writing: false, error: (failure as Error).message });
+      const error = messageFor(failure, "The highlights could not be made right now. Try again.");
+      if (mine === run.current) setWritten({ ...sheet, writing: false, error });
     }
   }
 
@@ -435,7 +433,7 @@ export default function SummaryPage({ visit }: { visit: number }) {
               <SummaryIcon name="print" /> Print
             </button>
           )}
-          <p>{written ? "Your own sentences, sorted by AI. Every line has its source on the side." : "Choose where it hurts, and get one story to show your doctor."}</p>
+          <p>{written ? "Your own sentences, sorted by AI. Each line in the sheet has a numbered source." : "Choose where it hurts, and get one story to show your doctor."}</p>
         </header>
         {toolbar}
         {error && <Failed message={error} onRetry={() => setAttempt((n) => n + 1)} />}

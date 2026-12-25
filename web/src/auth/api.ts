@@ -24,6 +24,7 @@ export const acceptInvite = (code: string, email: string, password: string) => s
 export const resetPassword = (code: string, password: string) => send("/api/auth/reset", { code, password });
 export const deleteAccount = (password: string) => send("/api/account/delete", { password });
 export const logOut = () => send("/api/auth/logout");
+export const logOutAll = () => send("/api/auth/logout-all");
 
 export type Me = { email: string | null };
 
@@ -31,6 +32,6 @@ export type Me = { email: string | null };
 export async function fetchMe(): Promise<Me | null> {
   const response = await callApi("/api/auth/me");
   if (response.status === 401) return null;
-  if (!response.ok) throw await failure(response, "The app could not be reached. Are all 3 services running?");
+  if (!response.ok) throw await failure(response, "The app could not be reached. Try again in a moment.");
   return response.json();
 }

@@ -29,6 +29,8 @@ async function api(page: Page, loggedIn: boolean) {
 
 const logInPage = (page: Page) => page.getByRole("heading", { name: "Log in" });
 const progress = (page: Page) => page.getByRole("button", { name: "Your progress" });
+const settings = (page: Page) => page.getByRole("button", { name: "Settings" });
+const settingsPage = (page: Page) => page.getByRole("heading", { name: "Settings" });
 
 test("a wrong password says so, the right one opens the app, and log out closes it", async ({ page }) => {
   const state = await api(page, false);
@@ -45,21 +47,79 @@ test("a wrong password says so, the right one opens the app, and log out closes 
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.keyboard.press("Enter");
   await expect(progress(page)).toBeVisible();
-  await expect(page.getByText(EMAIL)).toBeVisible();
 
-  await page.getByRole("button", { name: "Log out" }).click();
+  await settings(page).click();
+  await expect(page.getByText(EMAIL)).toBeVisible();
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(logInPage(page)).toBeVisible();
   await expect(page.getByText(EMAIL)).toHaveCount(0);
   expect(state.sent.map((call) => call.path)).toEqual(["login", "login", "logout"]);
 });
 
-test("log out that fails says you are still logged in", async ({ page }) => {
+test("log out with a server error does not claim you are still logged in", async ({ page }) => {
   await api(page, true);
   await page.route("**/api/auth/logout", (route) => route.fulfill({ status: 502, json: { error: "x" } }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page.locator(".sidebar").getByRole("alert")).toHaveText("You are still logged in. Try again.");
-  await expect(progress(page)).toBeVisible();
+  await settings(page).click();
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Logging out could not be confirmed, so you may still be logged in. Try again.");
+  await expect(settingsPage(page)).toBeVisible();
+});
+
+test("log out everywhere ends every session", async ({ page }) => {
+  const state = await api(page, true);
+  await page.goto("/");
+  await settings(page).click();
+  await page.getByRole("button", { name: "Log out everywhere" }).click();
+  await expect(logInPage(page)).toBeVisible();
+  expect(state.sent.map((call) => call.path)).toEqual(["logout-all"]);
+});
+
+test("log out everywhere with a server error does not claim you are still logged in", async ({ page }) => {
+  await api(page, true);
+  await page.route("**/api/auth/logout-all", (route) => route.fulfill({ status: 502, json: { error: "x" } }));
+  await page.goto("/");
+  await settings(page).click();
+  await page.getByRole("button", { name: "Log out everywhere" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Logging out could not be confirmed, so you may still be logged in. Try again.");
+  await expect(settingsPage(page)).toBeVisible();
+});
+
+test("a log out that timed out says what is wrong and that you may still be logged in", async ({ page }) => {
+  await api(page, true);
+  await page.route("**/api/auth/logout-all", (route) => route.fulfill({ status: 504, json: { error: "It took too long." } }));
+  await page.goto("/");
+  await settings(page).click();
+  await page.getByRole("button", { name: "Log out everywhere" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Logging out could not be confirmed, so you may still be logged in. It took too long.");
+});
+
+test("a log out that loses the connection, and finishes on another page, still says so", async ({ page }) => {
+  await api(page, true);
+  let drop = () => {};
+  const dropped = new Promise<void>((resolve) => (drop = resolve));
+  await page.route("**/api/auth/logout-all", async (route) => {
+    await dropped;
+    return route.abort();
+  });
+  await page.goto("/");
+  await settings(page).click();
+  await page.getByRole("button", { name: "Log out everywhere" }).click();
+  await progress(page).click();
+  const failed = page.waitForEvent("requestfailed");
+  drop();
+  await failed;
+  await settings(page).click();
+  await expect(page.getByRole("alert")).toHaveText("The connection was lost, so you may still be logged in. Try again.");
+});
+
+test("cancel on the delete page goes back to Settings", async ({ page }) => {
+  await api(page, true);
+  await page.goto("/");
+  await settings(page).click();
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(settingsPage(page)).toBeVisible();
 });
 
 // One call of each kind: a page that loads, a save, a question. With the page to open while the session still works.
@@ -163,21 +223,26 @@ test("a second tab leaves the app when the first logs out, and when another acco
   const [first, second] = tabs;
   await first.goto("/");
   await second.goto("/");
+  await settings(second).click();
   await expect(second.getByText(EMAIL)).toBeVisible();
 
-  await first.getByRole("button", { name: "Log out" }).click();
+  await settings(first).click();
+  await first.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(logInPage(second)).toBeVisible();
   await expect(second.locator(".app")).toHaveCount(0);
 
   await second.getByLabel("Email").fill(EMAIL);
   await second.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await second.getByRole("button", { name: "Log in" }).click();
+  await settings(second).click();
   await expect(second.getByText(EMAIL)).toBeVisible();
   account.email = null; // the session ends, and nobody has told the second tab
   await first.goto("/");
   await first.getByLabel("Email").fill("other@example.com");
   await first.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await first.getByRole("button", { name: "Log in" }).click();
+  await expect(settingsPage(second)).toHaveCount(0); // the app started again for the new account
+  await settings(second).click();
   await expect(second.getByText("other@example.com")).toBeVisible();
   await expect(second.getByText(EMAIL)).toHaveCount(0);
 });
@@ -200,7 +265,8 @@ test("PDFs still waiting are not sent after log out", async ({ page }) => {
   await page.locator('input[type="file"]').setInputFiles([pdf("a.pdf"), pdf("b.pdf")]);
   await expect.poll(() => uploads).toBe(1);
 
-  await page.getByRole("button", { name: "Log out" }).click();
+  await settings(page).click();
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(logInPage(page)).toBeVisible();
   const answered = page.waitForResponse("**/api/documents");
   finishFirst();
@@ -226,7 +292,8 @@ test("a late logged-out answer from an earlier log in does not end the new one",
   });
   await page.getByRole("button", { name: "Search your journal" }).click();
   await expect.poll(() => asked).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Log out" }).click();
+  await settings(page).click();
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
   await page.getByLabel("Email").fill(EMAIL);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
@@ -255,6 +322,7 @@ test("another tab leaves the old account even when the check after the invite fa
     return route.fulfill({ status: 204 });
   });
   await first.goto("/");
+  await settings(first).click();
   await expect(first.getByText(EMAIL)).toBeVisible();
   await second.goto("/invite#the-code");
   await second.getByLabel("Email").fill("other@example.com");
@@ -295,8 +363,10 @@ test("a tab still loading asks again when another account logs in meanwhile", as
   await second.getByLabel("Email").fill("other@example.com");
   await second.getByLabel("Choose a password").fill(PASSWORD);
   await second.getByRole("button", { name: "Create account" }).click();
+  await settings(second).click();
   await expect(second.getByText("other@example.com")).toBeVisible();
   release();
+  await settings(first).click();
   await expect(first.getByText("other@example.com")).toBeVisible();
   await expect(first.getByText(EMAIL)).toHaveCount(0);
 });
@@ -313,6 +383,7 @@ test("deleting the account asks for the password, then leaves the app", async ({
     return route.fulfill({ status: 204 });
   });
   await page.goto("/");
+  await settings(page).click();
   await page.getByRole("button", { name: "Delete my account" }).click();
   await expect(page.getByText("Backups are kept 30 days.")).toBeVisible();
 

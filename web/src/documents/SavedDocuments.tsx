@@ -26,7 +26,7 @@ export default function SavedDocuments({ uploaded, onChanged }: { uploaded: numb
         setError("");
       })
       .catch((failure: unknown) => {
-        if (current) setError(messageFor(failure, "Could not load your documents. Are all 3 services running?"));
+        if (current) setError(messageFor(failure, "Could not load your documents. Try again in a moment."));
       });
     return () => {
       current = false;

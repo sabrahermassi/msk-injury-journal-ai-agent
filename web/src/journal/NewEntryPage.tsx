@@ -22,6 +22,8 @@ export default function NewEntryPage({
   uploads,
   deleted,
   onDeleted,
+  edits,
+  onEdited,
 }: {
   visit: number; // goes up each time the page is shown: the lists and counts reload
   kind: EntryKind;
@@ -29,11 +31,14 @@ export default function NewEntryPage({
   uploads: ReturnType<typeof useUploads>;
   deleted: ReadonlySet<number>;
   onDeleted: (noteId: number) => void;
+  edits: number;
+  onEdited: () => void;
 }) {
+  const [listEdit, setListEdit] = useState<{ id: number } | null>(null); // the note last corrected in the list below
   const [version, setVersion] = useState(0); // goes up when a note is added or fixed: the list reloads
   const [pdfChanges, setPdfChanges] = useState(0); // goes up when a PDF is corrected or deleted: the counts reload
-  const latest = useLatestNotes(version + visit); // a delete reloads too: an older note takes the free place
-  const record = useRecord(visit + version + latest.attempt + uploads.finished + pdfChanges);
+  const latest = useLatestNotes(version + visit + edits); // a delete reloads too: an older note takes the free place
+  const record = useRecord(visit + version + edits + latest.attempt + uploads.finished + pdfChanges);
 
   // The saved PDFs load the first time they are asked for.
   const [pdfOpened, setPdfOpened] = useState(false);
@@ -56,7 +61,7 @@ export default function NewEntryPage({
       title="New entry"
       intro={
         kind === "note"
-          ? "Write how it went. You can fix the body part, severity and date after saving."
+          ? "Write how it went. You can fix the body part, pain level and date after saving."
           : "Reports, letters or lab results. A scan without selectable text can't be read."
       }
       rail={
@@ -88,13 +93,23 @@ export default function NewEntryPage({
         </div>
       )}
       <div hidden={kind !== "note"}>
-        <AddNote deleted={deleted} onChanged={() => setVersion((v) => v + 1)} />
+        <AddNote deleted={deleted} listEdit={listEdit} onEdited={onEdited} onChanged={() => setVersion((v) => v + 1)} />
 
-        <h2 className="section-title">Latest notes</h2>
+        <h2 className="section-title">Latest entries</h2>
         {latest.error && <Failed message={latest.error} onRetry={latest.retry} />}
-        {latest.notes === null && !latest.error && <p className="loading">Loading your latest notes…</p>}
+        {latest.notes === null && !latest.error && <p className="loading">Loading your latest entries…</p>}
         {shown !== null && shown.length === 0 && <p className="empty">No notes yet. Write your first one above.</p>}
-        {shown !== null && shown.length > 0 && <NoteList key={version} notes={shown} step={5} onDeleted={handleDeleted} />}
+        {shown !== null && shown.length > 0 && (
+          <NoteList
+            notes={shown}
+            step={5}
+            onDeleted={handleDeleted}
+            onEdited={(noteId) => {
+              setListEdit({ id: noteId });
+              onEdited();
+            }}
+          />
+        )}
       </div>
     </PageLayout>
   );

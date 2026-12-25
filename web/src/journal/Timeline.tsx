@@ -3,7 +3,7 @@ import { fetchTimeline, type TimelinePoint } from "./api";
 import { messageFor } from "../server-message";
 import Failed from "./Failed";
 import { shortDate } from "../documents/api";
-import { sentenceCase } from "./words";
+import { painClass, sentenceCase } from "./words";
 
 // Notes without a date, a severity or a body part can't be placed, so they aren't on the chart.
 
@@ -14,7 +14,7 @@ const TOP = 12;
 const BOTTOM = 28; // room for the date labels
 const DAY = 24 * 60 * 60 * 1000;
 
-export default function Timeline() {
+export default function Timeline({ edits }: { edits: number }) {
   const [points, setPoints] = useState<TimelinePoint[] | null>(null);
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState(""); // "" = the body part with the most notes
@@ -30,12 +30,12 @@ export default function Timeline() {
         setError("");
       })
       .catch((failure: unknown) => {
-        if (current) setError(messageFor(failure, "Could not load the timeline. Are all 3 services running?"));
+        if (current) setError(messageFor(failure, "Could not load the timeline. Try again in a moment."));
       });
     return () => {
       current = false;
     };
-  }, [attempt]);
+  }, [edits, attempt]);
 
   function retry() {
     setError("");
@@ -65,25 +65,27 @@ export default function Timeline() {
       <div className="timeline-top">
         <div>
           <h2>How you've been feeling</h2>
-          <p className="sub">Severity over time{part ? ` · ${sentenceCase(part)}` : ""}</p>
+          <p className="sub">Pain over time{part ? ` · ${sentenceCase(part)}` : ""}</p>
         </div>
         {parts.length > 0 && (
           <label>
             <span className="visually-hidden">Body part</span>
-            <select value={part} onChange={(event) => setChosen(event.target.value)}>
-              {parts.map((name) => (
-                <option key={name} value={name}>
-                  {sentenceCase(name)} ({counts.get(name)})
-                </option>
-              ))}
-            </select>
+            <span className="drop">
+              <select value={part} onChange={(event) => setChosen(event.target.value)}>
+                {parts.map((name) => (
+                  <option key={name} value={name}>
+                    {sentenceCase(name)} ({counts.get(name)})
+                  </option>
+                ))}
+              </select>
+            </span>
           </label>
         )}
       </div>
 
       {error && <Failed message={error} onRetry={retry} />}
       {shown.length === 0 ? (
-        <p className="empty">No notes with a date, a severity and a body part yet.</p>
+        <p className="empty">No notes with a date, a pain level and a body part yet.</p>
       ) : (
         <>
           <Chart points={shown} hovered={hovered} onHover={setHovered} />
@@ -93,7 +95,7 @@ export default function Timeline() {
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th>Severity</th>
+                  <th>Pain</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,7 +150,7 @@ function Chart({
 
   return (
     <div className="chart" ref={box}>
-      <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label="Severity over time">
+      <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label="Pain over time">
         {[0, 2, 4, 6, 8, 10].map((level) => (
           <g key={level}>
             <line className="grid" x1={LEFT} x2={width - RIGHT} y1={y(level)} y2={y(level)} />
@@ -177,7 +179,7 @@ function Chart({
         <polyline className="series" points={line} />
         {points.map((point, i) => (
           <g key={point.note_id}>
-            <circle className={point === tip ? "dot active" : "dot"} cx={x(times[i])} cy={y(point.severity)} r={5} />
+            <circle className={`dot ${painClass(point.severity)}${point === tip ? " active" : ""}`} cx={x(times[i])} cy={y(point.severity)} r={5} />
             {/* a bigger, invisible target: easier to hover than the dot */}
             <circle
               className="hit"
@@ -185,7 +187,7 @@ function Chart({
               cy={y(point.severity)}
               r={14}
               tabIndex={0}
-              aria-label={`${shortDate(point.note_date)}: severity ${point.severity}`}
+              aria-label={`${shortDate(point.note_date)}: pain ${point.severity}`}
               onMouseEnter={() => onHover(point)}
               onMouseLeave={() => onHover(null)}
               onFocus={() => onHover(point)}

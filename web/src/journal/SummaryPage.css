@@ -21,10 +21,18 @@
   width: min(100%, 340px);
 }
 
+/* It opens a list, so it looks like a drop-down, not a button. */
+.sum-picker > button.secondary:hover:not(:disabled),
+.sum-picker > button[aria-expanded="true"] {
+  border-color: var(--focus-line);
+  background: var(--raised);
+}
+
 .sum-picker > button {
   width: 100%;
   justify-content: space-between;
-  font-size: var(--text-body);
+  min-height: var(--height-field);
+  font-size: var(--text-secondary);
   font-weight: 400;
 }
 
@@ -85,42 +93,13 @@
 
 .sum-outline h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-card);
 }
 
-.sum-outline span {
-  display: block;
-  width: 90%;
-  height: 9px;
-  margin-top: 8px;
-  border-radius: var(--radius-tag);
-  background: var(--sage);
-}
-
-.sum-outline span:last-child {
-  width: 65%;
-}
-
-.sum-glance {
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  margin-bottom: 22px;
-  padding: 20px 24px;
-  background: linear-gradient(100deg, var(--sage), var(--card) 70%);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-}
-
-.sum-glance h2,
 .sum-side h2 {
   margin: 0;
-  font-size: 1.1875rem;
-}
-
-.sum-glance p {
-  margin: 4px 0 0;
-  line-height: 1.55;
+  font-size: var(--text-card);
+  font-weight: 600;
 }
 
 .sum-round {
@@ -132,21 +111,6 @@
   border-radius: 50%;
   background: var(--sage);
   color: var(--sage-text);
-}
-
-.sum-leaf {
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  flex: none;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--card);
-}
-
-.sum-leaf img {
-  width: 30px;
 }
 
 .sum-title {
@@ -174,6 +138,16 @@
   color: var(--sage-text);
 }
 
+.sum-part.helped > svg,
+.sum-part.helped h3 {
+  color: var(--pain-low);
+}
+
+.sum-part.not_helped > svg,
+.sum-part.not_helped h3 {
+  color: var(--pain-high);
+}
+
 .sum-part > div {
   min-width: 0;
 }
@@ -181,14 +155,15 @@
 .sum-part h3 {
   margin: 0 0 4px;
   font-family: var(--serif);
-  font-size: 1.1875rem;
-  font-weight: 500;
+  font-size: var(--text-card);
+  font-weight: 600;
 }
 
 .sum-part ul {
   margin: 0;
   padding-left: 18px;
-  line-height: 1.8;
+  font-size: var(--text-read);
+  line-height: 1.65;
   overflow-wrap: anywhere;
 }
 
@@ -225,16 +200,23 @@
   grid-row: span 2;
 }
 
+.sum-facts dd[class*="pain-"] {
+  justify-self: start;
+  padding: 0 8px;
+  border-radius: var(--radius-tag);
+}
+
 .sum-facts dt {
   align-self: end;
   color: var(--muted);
-  font-size: var(--text-secondary);
+  font-size: var(--text-small);
 }
 
 .sum-facts dd {
-  margin: 0;
+  margin: 2px 0 0;
   font-family: var(--serif);
-  font-size: 1.1875rem;
+  font-size: 1.375rem;
+  line-height: 1.35;
 }
 
 .sum-sources-head {
@@ -252,8 +234,8 @@
 }
 
 button.sum-mark {
-  min-width: 22px;
-  min-height: 0;
+  min-width: 24px;
+  min-height: 24px;
   margin-left: 3px;
   padding: 0 4px;
   border: 0;
@@ -282,21 +264,30 @@ button.sum-remove {
 }
 
 @media (max-width: 760px) {
-  .sum-print {
+  /* In the flow on a phone, so the open list pushes "Write my summary" down instead of covering it. */
+  .sum-menu {
     position: static;
-    margin-top: 12px;
+    margin-top: 4px;
+  }
+
+  /* index.css makes it 44px high, and its line grows with it; this makes it as wide. */
+  button.sum-remove {
+    min-width: var(--height-tap);
+  }
+
+  /* Print stays beside the title; on a very narrow phone the title wraps and does not run under it. */
+  .page-head:has(.sum-print) h1 {
+    padding-right: 104px;
   }
 }
 
-/* Print: the sheet and its sources, so the browser's "Save as PDF" gives a clean page. */
+/* Print: the quick facts, the sheet and its sources, so the browser's "Save as PDF" gives a clean page. */
 @media print {
   .sidebar,
   .topbar,
   .summary .page-head,
   .summary .note,
   .summary .loading,
-  .sum-glance,
-  .sum-facts,
   .sum-print,
   .sum-toolbar,
   .sum-hint.sum-left-out,
@@ -314,11 +305,29 @@ button.sum-remove {
     break-inside: avoid;
   }
 
+  /* On paper the quick facts come first, then the sheet, then the sources. */
+  .summary .columns {
+    display: flex;
+    flex-direction: column;
+  }
+
   .sum-side {
-    margin-top: 16px;
+    display: contents;
+  }
+
+  .sum-facts {
+    order: -1;
+    margin-bottom: 16px;
+  }
+
+  .summary .sum-facts,
+  .summary .side {
+    align-self: stretch;
+    width: 100%;
   }
 
   .summary .side {
+    margin-top: 16px;
     position: static;
     max-height: none;
   }

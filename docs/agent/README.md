@@ -189,10 +189,16 @@ holds the user's earlier questions, so a name from one of those passes.
 
 - The page sends `{conversation_id, question}` to `POST /api/agent/stream`. Python runs the agent in a
   worker thread and sends each step as a Server-Sent Event; the TS API checks every event with Zod.
-  Events: `route`, `model_call`, `tool`, `text`, `reset`, `check`, `emergency`, `done` and `error`, each with a `type`.
-- The page lists the agent's steps above the answer, and its sources beside it: the quotes askNotes checked, and the
-  notes searchNotes listed. A source opens its note (`GET /api/notes/:id`, the quoted words highlighted). The full
-  trace is behind **Show details**.
+  Events: `route`, `model_call`, `found`, `tool`, `text`, `reset`, `check`, `emergency`, `done` and `error`, each with a `type`.
+- The page has three columns: the chat, what is being read (a note with the quote highlighted, or a PDF card with
+  **Open PDF**; hidden when there is nothing to read, or after its **×** until you press a source) and the **Agent history**. On a narrow screen they stack, the
+  history before what is being read.
+- The history lists every question of this visit; one is open, the others show their step count and time. Its steps
+  come only from the events, plus the emergency check, which runs on every question: the tool chosen, the database
+  query and its rows, what a search found (`found`: ids, dates and titles, never text), each quote used, the files
+  not used, each check and its problem, and your OK. The full trace is folded under **Technical log**.
+  A reload forgets the history: nothing about it is saved. A tool call that ran out of time sends nothing late.
+- "Passed the checks" shows only when the answer check passed. A note is read with `GET /api/notes/:id`.
 - **No ids on the page.** Code takes "(note 7422, dated 2026-04-02)", "(fact 220)" and "Notes 7 and 9" out of
   the answer (`without_ids`), also while it streams (text that may be the start of an id waits for the next
   piece); memory keeps them, so a follow-up can still find the note. A direct route shows the answer, not the
@@ -209,12 +215,14 @@ holds the user's earlier questions, so a name from one of those passes.
   remembered when you decide, and the text on the page stays until you reload it.
   Known limits: an answer still being written during the delete can stay in that chat's memory, and the terminal chat is
   another process, so its memory lasts until you quit it.
+- **A query's card** asks in plain words ("Look up your notes about knee?") and folds the SQL under "Show the query"
+  until you decide.
 - **The confirm card** is written by code (`confirm_card`): its title, the exact text, hidden characters
   shown as codes, and the button label. Confirm sends only the key, is disabled after one click, and the
   server saves exactly what it showed. A failed save keeps the key, so Confirm again retries it. After
-  you decide, the steps summary says how it ended (done after your OK, cancelled, failed).
+  you decide, the history says how it ended (done after your OK, cancelled, failed).
 - **A query you ran** shows a plain sentence written by code from the rows ("4 notes about knee.", "No notes
-  about seizure."), with the SQL and the rows under **Show the query and rows**. Memory keeps the sentence
+  about seizure."), with the SQL and the rows as steps in the history. Memory keeps the sentence
   with the SQL and the rows, so a follow-up knows which column was which.
 - A failed run has **Try again**; a run that stopped without an answer has **Ask again**.
 

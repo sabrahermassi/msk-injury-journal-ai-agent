@@ -89,7 +89,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     questions: list[str] = []
     monkeypatch.setenv("EMBED_MODEL", "nomic-embed-text")
 
-    def fake_ask(question: str, embed_model: str, *, user_id: str, stream: object) -> AskResult:
+    def fake_ask(question: str, embed_model: str, *, user_id: str, stream: object, on_found: object) -> AskResult:
         questions.append(question)
         return ANSWER
 
@@ -150,3 +150,35 @@ def test_the_notes_search_notes_lists_become_sources(searched: list[dict[str, An
     assert [(c.note_id, c.chunk_id, c.start, c.end) for c in found] == [(1, 10, 0, 24), (2, 20, 0, 400)]
     assert found[0].quote == "Twisted my knee running." and found[0].note_date == date(2026, 4, 6)
     assert found[1].quote == "x" * tools.SOURCE_CHARS + "…"
+
+
+def test_search_notes_reports_what_it_found_without_any_text(searched: list[dict[str, Any]]) -> None:
+    reports: list[list[dict[str, Any]]] = []
+    with tools.reporting_reads(reports.append):
+        default_registry("test-user").run("searchNotes", {"query": "knee"})
+    assert reports == [[
+        {"kind": "note", "note_id": 1, "date": "2026-04-06", "body_part": "knee"},
+        {"kind": "note", "note_id": 2, "date": None, "body_part": None},
+    ]]
+
+
+def test_a_pdf_is_reported_once_for_each_page() -> None:
+    def pdf(chunk_id: int, page: int) -> RetrievedChunk:
+        return RetrievedChunk(chunk_id=chunk_id, document_id=9, position=chunk_id, text="secret", score=0.9, body_part=None,
+                              severity=None, note_date=None, page=page, title="Knee MRI")
+
+    reports: list[list[dict[str, Any]]] = []
+    with tools.reporting_reads(reports.append):
+        tools.report_found([pdf(1, 3), pdf(2, 3), pdf(3, 4)])
+    page = {"kind": "pdf", "document_id": 9, "title": "Knee MRI", "date": None}
+    assert reports == [[{**page, "page": 3}, {**page, "page": 4}]]
+
+
+def test_a_closed_tool_call_reports_nothing() -> None:
+    reports: list[list[dict[str, Any]]] = []
+    with tools.reporting_reads(reports.append):
+        gate = tools.ReadsGate()
+    gate.send([{"kind": "note"}])
+    gate.close()
+    gate.send([{"kind": "note"}])  # a thread that ran out of time finishes late
+    assert reports == [[{"kind": "note"}]]

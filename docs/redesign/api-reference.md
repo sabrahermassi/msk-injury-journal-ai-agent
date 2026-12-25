@@ -55,14 +55,14 @@ flowchart LR
 | `POST /api/auth/login` | `{email, password}` | `204` and the cookie | `401` `bad_login` (the same for an unknown email) |
 | `POST /api/auth/invite` | `{code, email, password}` | `204` and the cookie: the new account is logged in | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `400` with no code for an email that can't be one |
 | `POST /api/auth/reset` | `{code, password}` | `204`, no cookie: log in with the new password | `400` `bad_link`, `422` `weak_password` |
-| `POST /api/auth/logout`, `/api/auth/logout-all` | none | `204`, and the cookie is cleared. No page calls `logout-all` | `401` `no_session` |
+| `POST /api/auth/logout`, `/api/auth/logout-all` | none | `204`, and the cookie is cleared | `401` `no_session` |
 | `GET /api/auth/me` | none | `200` `{email}` | `401` `no_session` |
 | `POST /api/account/delete` | `{password}` | `204`, the cookie is cleared, and the account and everything it saved are gone | `403` `wrong_password`, `503` `file_not_deleted` (nothing was deleted), `401` `no_session` |
 
 - **A refusal** is `{"error": <text for the user>, "code": ...}`. A body that fails the schema is a `400` that never repeats what was sent.
 - **The cookie** is `session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, 30 days, and `Secure`. Only a page on `http://localhost` or `http://127.0.0.1` gets it without `Secure`, because Safari would not keep it. So an `ALLOWED_ORIGINS` with another `http://` address can't log in: use HTTPS there.
 - **The session id is only in the cookie**, never in a body or a log. Every log in makes a new one.
-- **Log out clears the cookie only after Python ended the session.** If that fails, the page says you are still logged in.
+- **Log out clears the cookie only after Python ended the session.** If that fails, the page says you are still logged in, or that you may be when the connection was lost.
 
 ### `POST /api/agent/stream`
 
@@ -80,6 +80,7 @@ flowchart LR
 | `emergency` | First, if the question has a medical emergency word | `level` (`crisis` or `medical`), `message` |
 | `route` | The router's choice, before anything runs | `route` (`searchNotes`, `askNotes`, `agent`, `code`), `reason`, `seconds` |
 | `model_call` | Each call to the model | `n`, `seconds`, `tools`, optional `empty` |
+| `found` | After a search for notes, before the answer is written | `items`: each a note (`kind` `note`, `note_id`, `date`, `body_part`) or a PDF page (`kind` `pdf`, `document_id`, `page`, `title`, `date`). Never any text |
 | `tool` | Each tool run | `tool`, `arguments`, `result` (cut at a set length), `status` (`ran`, `repeated`, `timed_out`, `error`), `seconds` |
 | `text` | The answer as it is written, not checked yet | `text` (append to what came before) |
 | `reset` | The text sent so far was not the answer | none: clear it |
@@ -107,7 +108,7 @@ The `done` event:
 
 - **An emergency is answered even when the session can't be used** (none, ended, or the database is down). A crisis gets only the crisis message. A medical emergency gets the warning, then an `error` event with the reason. Nothing is read or saved. Without a session only the phrase lists check the question; with the database down the crisis guard does too.
 - Once the stream has started, the status is already `200`, so errors arrive as an `error` event, never as a status code.
-- If the page closes, the TS API stops reading. The Python run still finishes in the background, bounded by the agent's own limits.
+- If the page closes or Stop is pressed, the TS API stops reading. The Python run still finishes in the background, bounded by the agent's own limits, but its reply is not kept in the chat memory and it leaves no Confirm card.
 
 ### `POST /api/agent/confirm`
 
@@ -174,7 +175,7 @@ Only the key is sent, never the write's arguments: the server keeps the proposal
 | `400` | `{"error": "Invalid note.", "issues": [...]}` | The request fails the schema. |
 | `503` | `{"error": "..."}`, Python's message | The database can't be reached, or Ollama is down or too slow. |
 | `504` | `{"error": "Saving this note took too long. It may still finish. You can try again: the same note is not saved twice."}` | It took longer than 180 s. |
-| `502` | `{"error": "Saving failed. Is the AI service running?"}` | Python failed or can't be reached. |
+| `502` | `{"error": "Saving failed. Try again in a moment."}` | Python failed or can't be reached. |
 
 ### `GET /api/notes/:id`
 

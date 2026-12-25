@@ -66,7 +66,6 @@ test("the sheet sorts the facts and your sentences, each with its source", async
     answer(3, [pick(3, "helped", "Ice eased it."), pick(3, "not_helped", "Heat did nothing."), pick(3, "limit", "I cannot run yet.")]),
   );
   await write(page, "Knee");
-  await expect(part(page, "When it started")).toContainText(/First recorded on .*2026\.1/);
   await expect(part(page, "When it started")).toContainText('The first cause I noted was "fell on stairs".');
   await expect(part(page, "Where it hurts")).toContainText("Right side.");
   await expect(part(page, "How it has gone")).toContainText("Pain was 7 out of 10");
@@ -76,7 +75,8 @@ test("the sheet sorts the facts and your sentences, each with its source", async
   await expect(part(page, "Tests and diagnosis").locator(".sum-line")).toHaveCount(1); // the same words twice are one line
   await expect(part(page, "Medicines").locator(".sum-line")).toHaveText([/Naproxen/, /Ibuprofen/]); // newest first
   await expect(part(page, "Nothing found for")).toContainText("What I tried: the AI found nothing here. Check your notes.");
-  await expect(page.getByText(/^Knee, right side\. First recorded on .* The highest was 8 out of 10\.$/)).toBeVisible();
+  await expect(page.getByRole("article")).not.toContainText(/First recorded|highest pain|Pain was last/); // Quick facts has them
+  await expect(page.getByText("8 / 10")).toBeVisible();
   await expect(page.getByText("3 notes, 2 PDFs")).toBeVisible();
   const sources = page.getByRole("complementary", { name: "Sources" });
   await expect(sources.getByRole("listitem").filter({ hasText: "Ice eased it." })).toContainText("Note,");
@@ -108,33 +108,34 @@ test("all notes of every chosen area are read in turn, and only new limits say w
   await expect(part(page, "Where I am now")).not.toContainText("I could not sleep.");
   await expect(page.getByRole("heading", { name: "Knee and neck" })).toBeVisible();
   await expect(part(page, "Where it hurts")).toContainText("Neck: right side."); // two areas: each fact says which
-  await expect(page.getByText(/^Neck, right side\./)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Neck", exact: true })).toBeVisible();
   expect(asked).toEqual([{ body_part: "knee", skip: 0 }, { body_part: "neck", skip: 0 }, { body_part: "neck", skip: 10 }]);
 });
 
-test("you can remove a line, and paper has no buttons", async ({ page }) => {
+test("you can remove a line, and paper has the quick facts and no buttons", async ({ page }) => {
   await open(page, [knee]);
   await write(page, "Knee");
   await page.getByRole("button", { name: /^Remove: Right side/ }).click();
   await expect(part(page, "Where it hurts")).toHaveCount(0);
   await expect(part(page, "Nothing found for")).not.toContainText("Where it hurts");
-  await expect(page.getByText(/^Knee\. First recorded on/)).toBeVisible(); // the removed side leaves the banner too
-  await page.getByRole("button", { name: /^Remove: The highest pain/ }).click();
-  await expect(page.getByText("Highest pain", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("The highest was")).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo remove" }).click(); // the highest pain
-  await page.getByRole("button", { name: "Undo remove" }).click(); // the side
+  await page.getByRole("button", { name: "Undo remove" }).click();
   await expect(part(page, "Where it hurts")).toContainText("Right side.");
   await expect(page.getByRole("button", { name: "Undo remove" })).toHaveCount(0);
   const cross = await page.getByRole("button", { name: /^Remove: Right side/ }).boundingBox();
   expect(Math.min(cross!.width, cross!.height)).toBeGreaterThanOrEqual(24);
+  await page.setViewportSize({ width: 390, height: 800 });
+  const boxes = await page.getByRole("button", { name: /^Remove:/ }).evaluateAll((all) => all.map((b) => b.getBoundingClientRect().toJSON()));
+  expect(boxes.every((box) => box.width >= 44 && box.height >= 44)).toBe(true);
+  expect(boxes.every((box, at) => at === 0 || box.top >= boxes[at - 1].bottom)).toBe(true); // no target covers the next
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole("button", { name: /^Remove: Right side/ }).click();
   await page.emulateMedia({ media: "print" });
   await expect(part(page, "Where it hurts")).toBeHidden(); // its only line was removed, so no empty heading on paper
   await expect(page.getByRole("complementary", { name: "Sources" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Remove:/ }).first()).toBeHidden();
-  await expect(page.getByRole("heading", { name: "At a glance" })).toBeHidden();
+  const top = async (name: string) => (await page.getByRole("heading", { name, exact: true }).boundingBox())!.y;
+  expect(await top("Quick facts")).toBeLessThan(await top("Knee")); // facts, then the sheet, then the sources
+  expect(await top("Knee")).toBeLessThan((await page.getByRole("complementary", { name: "Sources" }).boundingBox())!.y);
 });
 
 test("on a phone, a source with no quoted words still brings its note into view", async ({ page }) => {
@@ -144,7 +145,7 @@ test("on a phone, a source with no quoted words still brings its note into view"
   );
   await write(page, "Knee");
   await page.setViewportSize({ width: 390, height: 600 });
-  await part(page, "When it started").getByRole("button", { name: "Source 1" }).first().click();
+  await part(page, "Where it hurts").getByRole("button", { name: /^Source/ }).click();
   await expect(page.getByText("Made-up first note.")).toBeInViewport();
 });
 
@@ -160,7 +161,7 @@ test("a failed reading keeps the facts and offers to try again", async ({ page }
   await write(page, "Knee");
   await expect(page.getByRole("alert")).toContainText("Made-up outage.");
   await expect(page.getByText("the AI found nothing here")).toHaveCount(0);
-  await expect(part(page, "When it started")).toContainText("First recorded on");
+  await expect(part(page, "When it started")).toContainText("fell on stairs");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
@@ -168,4 +169,39 @@ test("notes with no body part are not offered, and the page says so", async ({ p
   await open(page, [{ ...knee, body_part: null }]);
   await expect(page.getByText("3 notes name no body part, so they are not in any summary.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Choose your pain area/ })).toBeDisabled();
+});
+
+test("on a phone, the open list of pain areas does not cover the button", async ({ page }) => {
+  await open(page, [knee]);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.getByRole("button", { name: /Choose your pain area/ }).click();
+  await page.getByRole("checkbox", { name: "Knee" }).check();
+  await page.getByRole("button", { name: "Write my summary" }).click({ timeout: 3000 });
+  await expect(part(page, "When it started")).toBeVisible();
+});
+
+test("the list of pain areas closes on a click elsewhere and on tabbing out", async ({ page }) => {
+  await open(page, [knee]);
+  const picker = page.getByRole("button", { name: /Choose your pain area/ });
+  await picker.click();
+  await page.getByRole("heading", { name: "Doctor summary" }).click();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await picker.click();
+  await page.getByRole("checkbox", { name: "Knee" }).focus();
+  await page.keyboard.press("Space"); // ticked, so the button after the list can take the focus
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("on a narrow phone, Print sits beside the title without covering it", async ({ page }) => {
+  await open(page, [knee]);
+  await write(page, "Knee");
+  await page.setViewportSize({ width: 320, height: 700 });
+  const print = (await page.getByRole("button", { name: "Print" }).boundingBox())!;
+  const words = await page.getByRole("heading", { name: "Doctor summary" }).evaluate((h) => {
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    return Math.max(...[...range.getClientRects()].map((box) => box.right));
+  });
+  expect(words).toBeLessThanOrEqual(print.x);
 });

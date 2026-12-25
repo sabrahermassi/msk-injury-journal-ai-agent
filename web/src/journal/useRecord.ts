@@ -19,7 +19,7 @@ export function useRecord(version: number) {
         setError("");
       })
       .catch((failure: unknown) => {
-        if (current) setError(messageFor(failure, "Could not count your records. Are all 3 services running?"));
+        if (current) setError(messageFor(failure, "Could not count your records. Try again in a moment."));
       });
     return () => {
       current = false;

@@ -83,10 +83,19 @@ test("a fact that ran out of time does not send the user to the journal", async 
 });
 
 test("a query that ran out of time failed: it saves nothing", async ({ page }) => {
-  const card = { title: "Run this query? It only reads.", text: "SELECT count(*) FROM notes", action: "Run query" };
+  const card = { title: "Look this up in your notes?", text: "SELECT count(*) FROM notes", action: "Look it up" };
   await askToSave(page, MESSAGE, { ...done.pending, tool: "askDatabase", arguments: { sql: card.text }, card });
-  await page.getByRole("button", { name: "Run query", exact: true }).click();
+  await page.getByRole("button", { name: "Look it up", exact: true }).click();
 
   await expect(page.locator(".decision")).toHaveText("Failed: The query took too long. It saves nothing, so you can ask again.");
   await page.locator(".confirm-card").screenshot({ path: test.info().outputPath("query.png") });
+});
+
+test("a lost connection on Save says so in plain words", async ({ page }) => {
+  await askToSave(page, MESSAGE);
+  await page.route("**/api/agent/confirm", (route) => route.abort());
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(page.locator(".decision")).toHaveText("Not sure: The connection was lost, so it may have saved. Try again: it is never saved twice.");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
 });

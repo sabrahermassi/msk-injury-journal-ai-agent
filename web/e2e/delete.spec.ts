@@ -52,7 +52,7 @@ test("a deleted note leaves the results, and the counts load again", async ({ pa
   await page.route("**/api/notes/2", (route) => route.fulfill({ status: 404, json: { error: "Note not found." } }));
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
-  await page.locator(".filters select").selectOption("knee");
+  await page.getByRole("combobox", { name: "Body part" }).selectOption("knee");
   await page.locator(".search").getByRole("button", { name: "Search" }).click();
   await page.getByRole("button", { name: "Delete this note" }).first().click();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
@@ -72,7 +72,7 @@ test("a note deleted on New entry is gone from the Search results too", async ({
   });
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Search" }).click();
-  await page.locator(".filters select").selectOption("knee");
+  await page.getByRole("combobox", { name: "Body part" }).selectOption("knee");
   await page.locator(".search").getByRole("button", { name: "Search" }).click();
   await expect(page.locator(".results .note-text")).toHaveText(["Made-up note 2.", "Made-up note 1."]);
 
@@ -134,7 +134,7 @@ test("opening a quote of a deleted note says it was not found", async ({ page })
   await openAsk(page);
   await page.getByPlaceholder(/Ask about/).fill("How was my knee?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await page.locator("button.cite").click();
+  await page.getByRole("list", { name: "Quotes from your notes" }).getByRole("button").click();
   await expect(page.getByRole("alert")).toHaveText("This note was not found. It may have been deleted.");
 });
 
@@ -160,6 +160,7 @@ test("a late answer about a deleted note does not change the form of the next on
   await page.getByRole("button", { name: "New entry" }).click();
   await page.getByLabel("New note").fill("Made-up note 1.");
   await page.getByRole("button", { name: "Save note" }).click();
+  await page.locator(".confirm-fields").getByLabel("Body part").fill("hip");
   await page.getByRole("button", { name: "Save fixes" }).click(); // its answer waits
   await page.getByRole("button", { name: "Delete this note" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
@@ -168,7 +169,7 @@ test("a late answer about a deleted note does not change the form of the next on
   await page.getByRole("button", { name: "Save note" }).click();
   const fields = page.locator(".confirm-fields");
   await expect(fields.getByLabel("Body part")).toHaveValue("ankle");
-  await expect(page.getByRole("button", { name: "Save fixes" })).toBeEnabled(); // not locked by the first note's fix
+  await expect(fields.getByLabel("Body part")).toBeEnabled(); // not locked by the first note's fix
   const answered = page.waitForResponse("**/api/notes/1/fields");
   answerLate();
   await answered;

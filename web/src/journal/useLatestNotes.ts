@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { messageFor } from "../server-message";
 import { fetchNotes, type JournalNote } from "./api";
 
-// The newest notes, for Your progress and New entry. A new `version` loads them again.
+// The newest notes, for Your progress, New entry and Search. A new `version` loads them again.
 export function useLatestNotes(version = 0) {
   const [notes, setNotes] = useState<JournalNote[] | null>(null);
   const [error, setError] = useState("");
@@ -17,7 +17,7 @@ export function useLatestNotes(version = 0) {
         setError("");
       })
       .catch((failure: unknown) => {
-        if (current) setError(messageFor(failure, "Could not load your latest notes. Are all 3 services running?"));
+        if (current) setError(messageFor(failure, "Could not load your latest entries. Try again in a moment."));
       });
     return () => {
       current = false;

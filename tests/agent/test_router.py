@@ -1,12 +1,14 @@
 """The agent's web endpoints. Fake agent and fake writes: no model, no database."""
 
+import asyncio
 import json
 import threading
 import uuid
 from dataclasses import replace
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from datetime import date
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import psycopg
 import pytest
@@ -31,7 +33,7 @@ from app.agent import tools
 from app.agent.chat import LEFT_PENDING, NOT_SAVED
 from app.agent.memory import CANCELLED
 from app.agent.tools import ToolRegistry
-from app.agent.conversations import Conversations
+from app.agent.conversations import Conversation, Conversations
 from app.agent.facts import Fact
 from app.agent.proposals import Card
 from app.agent.writes import STILL_RUNNING, WriteResult
@@ -384,8 +386,6 @@ def test_a_failed_resume_keeps_the_question_for_a_retry(monkeypatch: pytest.Monk
 def test_an_older_failed_run_does_not_bring_back_a_dropped_question(monkeypatch: pytest.MonkeyPatch) -> None:
     """A takes the question, B starts after it, then A fails: the question must stay gone."""
     from app.agent.router import answer
-    from app.agent.conversations import Conversation
-
     conversation = Conversation(paused=PausedRun("How bad was it?", [], 1))
 
     def b_runs_while_a_waits(question: str, registry: ToolRegistry, *, history: Sequence[Mapping[str, Any]], on_event: EventFn,
@@ -402,8 +402,6 @@ def test_an_older_failed_run_does_not_bring_back_a_dropped_question(monkeypatch:
 
 def test_an_older_run_does_not_overwrite_a_newer_question(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.agent.router import answer
-    from app.agent.conversations import Conversation
-
     conversation = Conversation()
     newer = PausedRun("Save a note", [], 1)
     older = PausedRun("How bad?", [], 1)
@@ -443,7 +441,6 @@ def test_a_resumed_run_that_ran_out_of_time_keeps_the_question(monkeypatch: pyte
 
 
 def test_an_older_timed_out_run_does_not_bring_back_a_dropped_question(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.agent.conversations import Conversation
     from app.agent.router import answer
 
     conversation = Conversation(paused=PausedRun("How bad was it?", [], 1))
@@ -1021,3 +1018,116 @@ def test_a_failed_notes_search_is_logged_as_an_error() -> None:
     from app.agent.memory import NOTES_UNSEARCHED
 
     assert traced(NOTES_UNSEARCHED).outcome == "error"
+
+
+@pytest.mark.parametrize("left", [False, True])
+def test_a_reply_nobody_saw_is_not_kept_in_the_chat(left: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    use(monkeypatch, FakeAgent())
+    conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
+    stopped = threading.Event()
+    if left:
+        stopped.set()
+    agent_router.answer("40 + 2", conversation, lambda event: None, TEST_USER, "chat", stopped)
+    assert (conversation.memory.context() == []) is left
+
+
+def test_a_reply_stopped_while_waiting_for_the_chat_is_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    use(monkeypatch, FakeAgent())
+    conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
+    stopped = threading.Event()
+
+    class LeavesOnSecondWait:
+        waits = 0
+
+        def __enter__(self) -> None:
+            self.waits += 1
+            if self.waits == 2:  # the first wait starts the run, the second keeps its reply
+                stopped.set()
+
+        def __exit__(self, *error: object) -> None:
+            pass
+
+    monkeypatch.setattr(conversation, "lock", LeavesOnSecondWait())
+    agent_router.answer("40 + 2", conversation, lambda event: None, TEST_USER, "chat", stopped)
+    assert stopped.is_set() and conversation.memory.context() == []
+
+
+def test_a_stopped_reply_to_a_question_leaves_the_question_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(agent_router, "run_agent", asking_agent([], []))
+    conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
+    question = PausedRun("How bad was it?", [], 1)
+    conversation.paused = question
+    stopped = threading.Event()
+    stopped.set()
+    agent_router.answer("My knee", conversation, lambda event: None, TEST_USER, "chat", stopped)
+    assert conversation.paused is question
+
+
+def test_a_retry_that_beats_the_stop_still_answers_the_question() -> None:
+    conversation = Conversation()
+    question = PausedRun("How bad was it?", [], 1)
+    conversation.paused = question
+    taken, turn = conversation.next_turn()
+    assert taken is question
+    conversation.reply_started(question, turn)
+    assert conversation.next_turn()[0] is question  # the server has not seen the page leave yet
+
+
+def test_a_reply_that_arrived_is_not_answered_again() -> None:
+    conversation = Conversation()
+    _, turn = conversation.next_turn()
+    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn)
+    conversation.reply_finished(turn)
+    assert conversation.next_turn()[0] is None
+
+
+def test_a_delete_drops_the_question_a_run_was_answering() -> None:
+    conversation = Conversation()
+    _, turn = conversation.next_turn()
+    conversation.reply_started(PausedRun("How bad was it?", [], 1), turn)
+    conversation.forget()
+    assert conversation.next_turn()[0] is None
+
+
+def test_the_question_is_there_for_a_retry_while_the_stopped_run_still_works(monkeypatch: pytest.MonkeyPatch) -> None:
+    conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
+    question = PausedRun("How bad was it?", [], 1)
+    conversation.paused = question
+    stopped = threading.Event()
+    retried: list[PausedRun | None] = []
+
+    def stopped_then_asked_again(*args: Any, **kwargs: Any) -> AgentResult:
+        stopped.set()
+        retried.append(conversation.next_turn()[0])
+        return AgentResult("Done.", "answered", 1)
+
+    monkeypatch.setattr(agent_router, "run_agent", stopped_then_asked_again)
+    agent_router.answer("My knee", conversation, lambda event: None, TEST_USER, "chat", stopped)
+    assert retried == [question]
+
+
+def test_leaving_the_stream_marks_the_run_as_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    left, checked = threading.Event(), threading.Event()
+    seen: list[bool] = []
+
+    def slow_answer(question: str, conversation: Any, emit: Any, user_id: str, conversation_id: str,
+                    stopped: threading.Event) -> AgentResult:
+        emit({"type": "model_call", "n": 1, "seconds": 0.1, "tools": []})
+        left.wait(5)
+        seen.append(stopped.is_set())
+        checked.set()
+        return AgentResult("Done.", "answered", 1)
+
+    monkeypatch.setattr(agent_router, "answer", slow_answer)
+
+    async def leave_after_the_first_step() -> None:
+        request = agent_router.AgentRequest(conversation_id=uuid.uuid4(), question="40 + 2")
+        response = await agent_router.agent_stream(request, SimpleNamespace(id=TEST_USER))  # type: ignore[arg-type]
+        body = cast(AsyncGenerator[str, None], response.body_iterator)
+        await anext(body)
+        await body.aclose()
+        left.set()
+        await asyncio.to_thread(checked.wait, 5)
+
+    asyncio.run(leave_after_the_first_step())
+    assert seen == [True]

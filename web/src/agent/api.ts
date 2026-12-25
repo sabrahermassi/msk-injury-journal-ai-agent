@@ -85,7 +85,14 @@ export type DoneEvent = {
   emergency?: Emergency | null;
 };
 
+// What a search found, sent before the answer is written: never note text.
+export type Found =
+  | { kind: "note"; note_id: number; date: string | null; body_part: string | null }
+  | { kind: "pdf"; document_id: number; page: number; title: string; date: string | null };
+export type FoundEvent = { type: "found"; items: Found[] };
+
 export type TraceEvent =
+  | FoundEvent
   | ModelCallEvent
   | ToolEvent
   | CheckEvent
@@ -110,6 +117,9 @@ export async function fetchFacts(): Promise<Fact[]> {
   if (!response.ok) throw await failure(response, "Could not load the facts");
   return (await response.json()).facts;
 }
+
+// The service's own refusal, word for word: under it the page offers a search.
+export const NOT_FOUND = "I could not find that in your notes.";
 
 export const MAX_QUESTION_LENGTH = 2000; // the API rejects longer questions
 
@@ -164,6 +174,6 @@ export async function decideWrite(
   });
   const body = await response.json().catch(() => ({}));
   if (decision === "confirm" && response.status === 504 && typeof body.error === "string") throw new UnsureDecision(body.error);
-  if (!response.ok) throw new Error(body.error ?? `Saving failed: ${response.status}`);
+  if (!response.ok) throw new Error(body.error ?? "Saving failed. Try again.");
   return body as ConfirmResult;
 }

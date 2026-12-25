@@ -53,7 +53,7 @@ export default function Gate() {
         newLogin();
         show({ at: "app", me });
       },
-      (error: unknown) => show({ at: "failed", message: messageFor(error, "The app could not be reached. Are all 3 services running?") }),
+      (error: unknown) => show({ at: "failed", message: messageFor(error, "The app could not be reached. Try again in a moment.") }),
     );
     return () => {
       current = false;
