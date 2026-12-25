@@ -7,7 +7,7 @@ Written by hand from the SQL files in the repo and the [system design](system-de
 ## Overview
 
 - **One database:** Postgres 17 with the pgvector extension (Docker, `pgvector/pgvector:pg17`), database `injury_ai`.
-- **Nine tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, and the view `journal`. A tenth table, `schema_migrations`, only records which [schema changes](#schema-changes) were applied.
+- **Ten tables and one view:** `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links`, `deleted_users`, and the view `journal`. One more table, `schema_migrations`, only records which [schema changes](#schema-changes) were applied.
 - **A second database for evals:** `injury_eval` has the same schema. The golden runner loads the 80 synthetic notes there. Every eval that opens a database refuses any whose name does not end in `_eval`, except `measure_data`, which the owner runs on the real notes.
 - **A third database for the Python tests:** `injury_test` has the same schema. The tests refuse any database whose name does not end in `_test`, and use their own reader, `injury_reader_test`, because Postgres users are shared by all databases on a server.
 - **No real note text in git.** The notes and facts hold real health text, so `data/` and `.env` are git-ignored. `query_log` and `write_requests` hold ids, numbers and fingerprints only.
@@ -140,11 +140,20 @@ FROM notes WHERE user_id = current_setting('app.user_id', true);
 - **The SQL tool:** the model writes that query, so the `journal` view does the filtering, not the query.
 - **Where it comes from:** the session, looked up on every request (`CurrentUser` in `app/core/auth_router.py`), never the request itself. The terminal programs and the MCP server look up the email they are given. The evals have their own users: `golden` for the agent, `eval` for search. Every other function must be given the user, and `tests/test_user_id.py` refuses a default. The agent's tools are made for one user, and the model never sees or picks it.
 - **Moving rows:** `app.core.accounts move-data` gives every row of one user to an account, in one transaction. It finds the tables by their `user_id` column, and leaves `sessions` and `login_links` alone.
+- **Deleting an account** (`app/ask_notes/delete_account.py`) removes this user's rows from every table with a `user_id`, their `users` row, and each PDF file no other user has, in one transaction. `chunks` go with their note or document.
 - **No default in the database:** `notes.user_id` has none, so a save that names no user is refused.
+
+### Deleted accounts: `deleted_users`
+
+Made by migration 006. A save that is still running when its account is deleted must not leave a row behind.
+
+- `id` (the deleted account's id, never its email) and `deleted_at`. The column is not named `user_id`, so deleting an account does not empty it.
+- The trigger `refuse_deleted_user` on `notes`, `documents`, `query_log`, `memory_facts` and `write_requests` refuses a row for an id in this table. It locks the `users` row first (`FOR KEY SHARE`), so a save and a delete wait for each other.
+- A new table with a `user_id` needs that trigger or a foreign key to `users`: a test refuses one with neither.
 
 ### Accounts: `users`, `sessions`, `login_links`
 
-Made by migration 002. Only the account code uses them (`app/core/accounts.py`). No other route asks for a session yet (#220).
+Made by migration 002. Only the account code uses them (`app/core/accounts.py`).
 
 ```sql
 CREATE TABLE users (
@@ -290,7 +299,7 @@ The SQL is in migration 001. The upload writes to them, and the search below rea
 **`injury_writer` in detail** (built in `setup_writer`, `app/ask_notes/setup_db.py`)
 
 - Two connection URLs. `ADMIN_DATABASE_URL` is the database owner (`injury`): only `setup_db` and the benchmark's role setup use it (`connect(admin=True)`). `DATABASE_URL` is the writer: the service uses it for everything else.
-- Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions` and `login_links` (the `WRITER_TABLES` list), and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
+- Created `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`. `REVOKE ALL` on every table and sequence in `public`, then `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `notes`, `chunks`, `documents`, `query_log`, `memory_facts`, `write_requests`, `users`, `sessions`, `login_links` and `deleted_users` (the `WRITER_TABLES` list), and `USAGE` on the sequences. No `CREATE`, no `ALTER`, no `DROP`, no `TRUNCATE`. The owner keeps the tables, so the writer can't change them.
 - It has no right on `schema_migrations`.
 - It may run one advisory lock function, `pg_advisory_xact_lock(bigint)`: a PDF upload or delete holds it, so two of them never touch the same file at once.
 - `setup_db` then checks what the role can really do, through role membership or `PUBLIC` too, and stops with an error if it owns a table, can truncate, can create a schema or an object anywhere, or belongs to any other role. A role it can `SET ROLE` to counts, even with `INHERIT FALSE`, because it lends that role's rights (owning a table, making roles).
@@ -311,6 +320,7 @@ the migration may differ in detail, and its pull request lists each difference.
 | --- | --- | --- | --- |
 | `schema_migrations` | Applied migrations | none | #218, built |
 | `users`, `sessions`, `login_links` | Accounts | `users.id`, `user_id` | #219, built |
+| `deleted_users` | Ids of deleted accounts | none | #220, built |
 | `proposals` | Saves waiting for Confirm | `user_id` | #221 |
 | `audit_log` | Who did what | `user_id`, may be null | #221 |
 | `jobs` | PDF jobs | `user_id` | #222 |

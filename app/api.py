@@ -12,7 +12,6 @@ from app.ask_notes import guard
 from app.ask_notes.best_search import warm_up
 from app.ask_notes.account_router import router as account_router
 from app.ask_notes.documents_router import UPLOAD_LIMIT
-from app.ask_notes.account_router import router as account_router
 from app.ask_notes.documents_router import router as documents_router
 from app.ask_notes.ingest_document import remove_leftover_temporary_files
 from app.ask_notes.router import router as ask_notes_router

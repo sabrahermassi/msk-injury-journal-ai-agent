@@ -1,11 +1,13 @@
 """Delete my account: nothing of this user stays, and nothing of another user goes."""
 
 import os
+import threading
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
@@ -116,6 +118,8 @@ def test_every_table_with_a_user_is_emptied_of_this_user_only(two: tuple[str, st
 
     assert not any(rows_of(a).values())
     assert rows_of(b) == before_b
+    conversations.get(a, "late")  # a request that was still running
+    assert conversations.find(a, "late") is None
     assert conversations.find(a, "chat") is None and conversations.find(b, "chat") is not None
     assert not ingest_document.final_path(OWN).exists()
     assert ingest_document.final_path(SHARED).exists()
@@ -170,3 +174,62 @@ def test_a_password_that_is_too_long_is_not_repeated() -> None:
     _, session = account()
     answer = delete(session, "x" * 3000)
     assert answer.status_code == 422 and "xxxx" not in answer.text
+
+def add_fact(user_id: str, conn: psycopg.Connection) -> None:
+    conn.execute("INSERT INTO memory_facts (user_id, fact, content_hash, embedding, embed_model)"
+                 " VALUES (%s, 'made up', %s, %s::vector, 'm')", (user_id, uuid.uuid4().hex, VECTOR))
+
+
+def test_a_save_after_the_delete_is_refused(two: tuple[str, str, str]) -> None:
+    a, session, _ = two
+    assert delete(session).status_code == 204
+    with pytest.raises(psycopg.errors.ForeignKeyViolation), connect(with_vectors=False) as conn:
+        add_fact(a, conn)
+    assert not any(rows_of(a).values())
+
+
+def test_a_delete_waits_for_a_save_under_way_and_takes_its_row_too(two: tuple[str, str, str]) -> None:
+    a, _, _ = two
+    with connect(with_vectors=False) as saving:
+        add_fact(a, saving)
+        deletion = threading.Thread(target=deleting.delete_account, args=(a, PASSWORD))
+        deletion.start()
+        deletion.join(1)
+        assert deletion.is_alive()
+    deletion.join(10)
+    assert not deletion.is_alive() and not any(rows_of(a).values())
+
+
+def test_a_save_that_arrives_during_a_delete_waits_and_is_refused(two: tuple[str, str, str]) -> None:
+    a, _, _ = two
+    refused: list[BaseException] = []
+
+    def save() -> None:
+        try:
+            with connect(with_vectors=False) as conn:
+                add_fact(a, conn)
+        except psycopg.Error as error:
+            refused.append(error)
+
+    with connect(with_vectors=False) as deletion:
+        deletion.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE", (a,))
+        deletion.execute("DELETE FROM users WHERE id = %s", (a,))
+        deletion.execute("INSERT INTO deleted_users (id) VALUES (%s)", (a,))
+        saving = threading.Thread(target=save)
+        saving.start()
+        saving.join(1)
+        assert saving.is_alive()
+    saving.join(10)
+    assert [type(error) for error in refused] == [psycopg.errors.ForeignKeyViolation]
+
+
+def test_every_table_with_a_user_refuses_a_deleted_one() -> None:
+    """A new table needs the trigger of 006, or a foreign key to users."""
+    with connect(with_vectors=False) as conn:
+        guarded = conn.execute(
+            "SELECT c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " WHERE t.tgname = 'refuse_deleted_user' AND n.nspname = 'public'"
+            " UNION SELECT c.relname FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid"
+            " JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " WHERE k.contype = 'f' AND k.confrelid = 'public.users'::regclass AND n.nspname = 'public'").fetchall()
+        assert set(accounts.tables_with_a_user(conn)) <= {str(row[0]) for row in guarded}

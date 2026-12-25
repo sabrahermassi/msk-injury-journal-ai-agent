@@ -34,6 +34,7 @@ def delete_account(user_id: str, password: str) -> None:
         for table in accounts.tables_with_a_user(conn):
             conn.execute(sql.SQL("DELETE FROM {} WHERE user_id = %s").format(sql.Identifier(table)), (user_id,))
         conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
+        conn.execute("INSERT INTO deleted_users (id) VALUES (%s)", (user_id,))  # refuses a save still running
         for sha in sorted({str(found[0]) for found in rows}):  # one order, so two deletes can't wait for each other
             lock_file(conn, sha)
             # Every user on purpose: the file is shared by all documents with this hash. Only whether one exists is read.

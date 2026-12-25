@@ -57,6 +57,7 @@ flowchart LR
 | `POST /api/auth/reset` | `{code, password}` | `204`, no cookie: log in with the new password | `400` `bad_link`, `422` `weak_password` |
 | `POST /api/auth/logout`, `/api/auth/logout-all` | none | `204`, and the cookie is cleared. No page calls `logout-all` | `401` `no_session` |
 | `GET /api/auth/me` | none | `200` `{email}` | `401` `no_session` |
+| `POST /api/account/delete` | `{password}` | `204`, the cookie is cleared, and the account and everything it saved are gone | `403` `wrong_password`, `503` `file_not_deleted` (nothing was deleted), `401` `no_session` |
 
 - **A refusal** is `{"error": <text for the user>, "code": ...}`. A body that fails the schema is a `400` that never repeats what was sent.
 - **The cookie** is `session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, 30 days, and `Secure`. Only a page on `http://localhost` or `http://127.0.0.1` gets it without `Secure`, because Safari would not keep it. So an `ALLOWED_ORIGINS` with another `http://` address can't log in: use HTTPS there.
@@ -459,7 +460,7 @@ The routes of #220 are built: see [`/api/auth/...`](#accounts-apiauth). #235 add
 | `GET /api/auth/me` | none | `200` `{email, demo, needs_consent}` | `401` | #239, #238 |
 | `POST /api/auth/invite` | `{code, email, password, agreed, version}` | `204` and the cookie | `400` `bad_link`, `409` `email_in_use`, `422` `weak_password`, `429` | #239, #235 |
 | `POST /api/auth/consent` | `{version}` | `204` | `401`, `422` | #239 |
-| `POST /api/account/delete` | `{password}` | `204` | `403` `wrong_password`, `429` | #220 |
+| `POST /api/account/delete` | `{password}` | as today | adds `429` | #235 |
 | `POST /api/account/export` | `{password}` | `200`, a zip as it is made | `403` `wrong_password`, `403` `demo`, `429` | #239 |
 | `GET /api/privacy` | none | `200` `{name, contact, version}` | | #239 |
 | `POST /api/demo` | none | `204` and the cookie | `429`, `503` `demo_off` | #238 |

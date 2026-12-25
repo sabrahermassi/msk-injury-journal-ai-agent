@@ -66,12 +66,15 @@ class Conversations:
     def __init__(self, limit: int = MAX_CONVERSATIONS) -> None:
         self.limit = limit
         self.items: OrderedDict[tuple[str, str], Conversation] = OrderedDict()  # (user, conversation id)
+        self.deleted: set[str] = set()  # accounts deleted since the start: a request still running keeps no chat
         self.lock = threading.Lock()
 
     def get(self, user_id: str, conversation_id: str) -> Conversation:
         """The conversation, made if new. The least recently used one is dropped past the limit."""
         key = (user_id, conversation_id)
         with self.lock:
+            if user_id in self.deleted:
+                return Conversation()
             conversation = self.items.pop(key, None) or Conversation()
             self.items[key] = conversation
             while len(self.items) > self.limit:
@@ -85,6 +88,7 @@ class Conversations:
     def drop_user(self, user_id: str) -> None:
         """A deleted account: its chats go, with their waiting saves."""
         with self.lock:
+            self.deleted.add(user_id)
             for key in [key for key in self.items if key[0] == user_id]:
                 del self.items[key]
 

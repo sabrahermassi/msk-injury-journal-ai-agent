@@ -531,6 +531,7 @@ reachable from the internet.
 
 - A session ends after 7 days without use, and after 30 days in any case.
 - A write with no `Origin` header is refused by the TS API, on top of `SameSite=Lax`.
+- **Delete my account** asks for the password again and deletes everything in one transaction. The account's id is kept in `deleted_users`, so a save still running is refused.
 - The terminal chat and MCP are the owner's tools on the owner's machine: they name the user in a setting.
 - `askDatabase` reads the `journal` view of the user set for that query (`SET LOCAL app.user_id`), and only the admin and the backup user can run `set_config` (`pg_dump` needs it).
 

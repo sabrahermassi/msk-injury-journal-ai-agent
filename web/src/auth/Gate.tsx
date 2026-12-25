@@ -72,11 +72,16 @@ export default function Gate() {
     leaveLink({ at: "checking" });
   }
 
+  function leaveApp(notice: string | null) {
+    tellTabs(null);
+    setState({ at: "login", notice });
+  }
+
   switch (state.at) {
     case "checking":
       return null;
     case "app":
-      return <App email={state.me.email} onLogOut={() => { tellTabs(null); setState({ at: "login", notice: null }); }} />;
+      return <App email={state.me.email} onLogOut={() => leaveApp(null)} onDeleted={() => leaveApp("Your account is deleted.")} />;
     case "login":
       return <LogInPage notice={state.notice} onDone={loggedIn} />;
     case "invite":

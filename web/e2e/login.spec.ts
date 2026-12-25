@@ -300,3 +300,30 @@ test("a tab still loading asks again when another account logs in meanwhile", as
   await expect(first.getByText("other@example.com")).toBeVisible();
   await expect(first.getByText(EMAIL)).toHaveCount(0);
 });
+
+test("deleting the account asks for the password, then leaves the app", async ({ page }) => {
+  await api(page, true);
+  const sent: unknown[] = [];
+  await page.route("**/api/account/delete", (route) => {
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    if (body.password !== PASSWORD) {
+      return route.fulfill({ status: 403, json: { error: "The password is wrong. Nothing was deleted.", code: "wrong_password" } });
+    }
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByText("Backups are kept 30 days.")).toBeVisible();
+
+  await page.getByLabel("Your password").fill("wrong");
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The password is wrong. Nothing was deleted.");
+  await expect(progress(page)).toBeVisible();
+
+  await page.getByLabel("Your password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await expect(logInPage(page)).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Your account is deleted.");
+  expect(sent).toEqual([{ password: "wrong" }, { password: PASSWORD }]);
+});

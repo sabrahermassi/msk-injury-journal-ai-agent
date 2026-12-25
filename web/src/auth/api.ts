@@ -22,6 +22,7 @@ async function send(path: string, body?: object): Promise<void> {
 export const logIn = (email: string, password: string) => send("/api/auth/login", { email, password });
 export const acceptInvite = (code: string, email: string, password: string) => send("/api/auth/invite", { code, email, password });
 export const resetPassword = (code: string, password: string) => send("/api/auth/reset", { code, password });
+export const deleteAccount = (password: string) => send("/api/account/delete", { password });
 export const logOut = () => send("/api/auth/logout");
 
 export type Me = { email: string | null };

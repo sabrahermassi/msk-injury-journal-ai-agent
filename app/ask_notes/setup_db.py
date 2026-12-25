@@ -25,7 +25,7 @@ def setup_db() -> None:
 
 # The tables the service reads and writes. A new table is added here, then setup_db is run again.
 WRITER_TABLES = ("notes", "chunks", "documents", "query_log", "memory_facts", "write_requests",
-                 "users", "sessions", "login_links")
+                 "users", "sessions", "login_links", "deleted_users")
 
 
 def user_of(url_name: str) -> tuple[str, str] | None:

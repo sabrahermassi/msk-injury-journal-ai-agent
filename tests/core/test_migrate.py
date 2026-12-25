@@ -218,7 +218,8 @@ def test_a_badly_named_file_is_refused_not_skipped(name: str, tmp_path: Path) ->
 def test_no_real_file_ends_its_own_transaction() -> None:
     """The runner opens it. A COMMIT inside a file would keep half of a failed migration."""
     own = re.compile(r"^\s*(BEGIN|START\s+TRANSACTION|COMMIT|END|ROLLBACK)\b[^;]*;", re.IGNORECASE | re.MULTILINE)
-    assert [m.name for m in read_migrations() if own.search(m.sql)] == []
+    # A function's body has its own BEGIN and END: they are not the transaction's.
+    assert [m.name for m in read_migrations() if own.search(re.sub(r"\$\$.*?\$\$", "", m.sql, flags=re.DOTALL))] == []
 
 
 def test_the_real_files_are_numbered_from_1_without_a_gap() -> None:

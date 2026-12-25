@@ -304,7 +304,7 @@ The AI service reads them from `.env`. The TS API does not read `.env`, so set t
 | `cd web && npm run test:e2e`                   | The browser test, with fake API answers   |
 | `scripts/check.sh`                             | All the checks above, and what failed     |
 
-**Accounts** are by invite only, and the app opens on Log in. To start: make an invite, open its link and choose a password. A link works once. Send it yourself, to its owner only:
+**Accounts** are by invite only, and the app opens on Log in. To start: make an invite, open its link and choose a password. A link works once. Send it yourself, to its owner only. A user can delete their account and everything in it from the link under Log out:
 
 | Command | What it does |
 | --- | --- |

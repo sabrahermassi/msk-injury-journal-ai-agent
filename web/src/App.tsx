@@ -5,11 +5,12 @@ import NewEntryPage, { type EntryKind } from "./journal/NewEntryPage";
 import { useUploads } from "./documents/useUploads";
 import SummaryPage from "./journal/SummaryPage";
 import TodayPage from "./journal/TodayPage";
+import DeletePage from "./auth/DeletePage";
 import LogOut from "./auth/LogOut";
 import Brand from "./Brand";
 import Icon from "./Icon";
 
-type Page = "today" | "agent" | "new" | "journal" | "summary";
+type Page = "today" | "agent" | "new" | "journal" | "summary" | "delete";
 
 const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] = [
   { id: "today", label: "Your progress", icon: <GridIcon /> },
@@ -18,7 +19,7 @@ const PAGES: { id: Page; label: string; tag?: string; icon: React.ReactNode }[] 
   { id: "summary", label: "Doctor summary", icon: <ClipboardIcon /> },
 ];
 
-function App({ email, onLogOut }: { email: string | null; onLogOut: () => void }) {
+function App({ email, onLogOut, onDeleted }: { email: string | null; onLogOut: () => void; onDeleted: () => void }) {
   const [page, setPage] = useState<Page>("today");
   const [menuOpen, setMenuOpen] = useState(false); // phone only: the sidebar slides in
   const [journalVisit, setJournalVisit] = useState(0); // goes up each time Search is opened: it reloads
@@ -95,6 +96,9 @@ function App({ email, onLogOut }: { email: string | null; onLogOut: () => void }
 
         <div className="sidebar-foot">
           <LogOut email={email} onDone={onLogOut} />
+          <button type="button" className="quiet" aria-current={page === "delete" ? "page" : undefined} onClick={() => go("delete")}>
+            Delete my account
+          </button>
           <p>Runs locally · your notes stay on this machine</p>
         </div>
       </aside>
@@ -122,6 +126,11 @@ function App({ email, onLogOut }: { email: string | null; onLogOut: () => void }
         <div className="page" hidden={page !== "summary"}>
           <SummaryPage visit={summaryVisit} />
         </div>
+        {page === "delete" && (
+          <div className="page">
+            <DeletePage onDeleted={onDeleted} onCancel={() => go("today")} />
+          </div>
+        )}
       </div>
     </div>
   );
