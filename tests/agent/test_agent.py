@@ -24,6 +24,7 @@ from app.agent.agent import (
     PendingWrite,
     code_reply,
     drops_a_body_part,
+    for_ask_notes,
     confirm_card,
     confirmation_text,
     ready_to_show,
@@ -1918,6 +1919,8 @@ def test_asknotes_keeps_the_body_part_the_user_named() -> None:
     ("This knee pain is killing me", "How bad was it?", True),
     ("What did my physio say about my knees?", "What did the physio say about my knee?", False),
     ("And what helped it?", "What helped my ankle?", False),
+    ("Did it come back?", "Did my ankle pain return?", False),
+    ("When did I go back?", "When did I resume running?", False),
 ])
 def test_a_rewording_that_drops_a_body_part(said: str, rewritten: str, lost: bool) -> None:
     assert drops_a_body_part(said, rewritten) is lost
@@ -1942,3 +1945,19 @@ def test_a_count_after_a_clarifying_reply_keeps_its_messages() -> None:
     result = run_agent("the knee", registry, chat=FakeModel(*[text("There are 3.")] * 4), history=history, resume=paused)
     assert [m["role"] for m in result.messages[:2]] == ["system", "user"]
     assert result.messages[1]["content"] == "How many notes are there?"
+
+
+def test_a_question_too_long_for_asknotes_keeps_the_body_part() -> None:
+    said = "I want to know something. " * 60 + "What did my physio say about my knee?"
+    short = for_ask_notes(said, "What did my physio say?")
+    assert short == "What did my physio say? (knee)"
+    assert len(AskNotesArgs(question=for_ask_notes(said)).question) == 1_000
+    assert for_ask_notes(said).endswith("(knee)")
+
+
+@pytest.mark.parametrize("question", ["What was the worst one?", "What was the highest?", "How many of those were bad?"])
+def test_a_follow_up_count_keeps_the_chat(question: str) -> None:
+    history = [{"role": "user", "content": "How many knee notes do I have?"}, {"role": "assistant", "content": "10 notes."}]
+    model = FakeModel(*[text("The worst was 8.")] * 4)
+    result = run_agent(question, ToolRegistry("tester"), chat=model, history=history)
+    assert result.messages[1]["content"] == history[0]["content"]

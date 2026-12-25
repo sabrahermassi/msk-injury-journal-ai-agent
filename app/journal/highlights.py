@@ -189,7 +189,7 @@ def check(picks: list[Pick], chunks: list[RetrievedChunk], key: str | None = Non
             continue
         chunk = chunks[quote.chunk_id - 1]
         assert chunk.note_id is not None
-        text = normalize(pick.quote)
+        text = normalize(quote.text)  # what passed the check, not the model's pick: a wrong date line is off
         if key and about_another_part(text, key):
             continue
         if (chunk.note_id, text) in seen:

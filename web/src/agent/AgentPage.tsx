@@ -130,6 +130,7 @@ function onlyTheWarning(turn: Turn): boolean {
 
 // Only for an answer that also passed the agent's checks.
 function resultLine(turn: Turn): string | null {
+  if (onlyTheWarning(turn)) return null;
   const check = turn.steps.findLast((step) => step.type === "check");
   const cited = citedKeys(turn);
   if (!settled(turn) || !check || check.problems.length > 0 || !cited.length) return null;

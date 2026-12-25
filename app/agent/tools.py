@@ -228,10 +228,13 @@ def search_notes_tool(user_id: str) -> Tool:
     )
 
 
+MAX_QUESTION_CHARS = 1_000
+
+
 class AskNotesArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    question: str = Field(min_length=1, max_length=1_000, description="The user's question, in their own words")
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS, description="The user's question, in their own words")
 
 
 # The checked quotes askNotes found during one run, so the page can link the answer to its notes.

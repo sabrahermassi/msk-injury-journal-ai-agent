@@ -1145,3 +1145,17 @@ def test_leaving_the_stream_marks_the_run_as_stopped(monkeypatch: pytest.MonkeyP
 def test_a_when_question_gets_the_quoted_note_date(question: str, answer: str, added: str) -> None:
     quoted = Citation(note_id=1, chunk_id=1, start=0, end=4, quote="Back", note_date=date(2022, 12, 13))
     assert with_note_dates(question, answer, [quoted]) == answer + added
+
+
+@pytest.mark.parametrize(("tools_run", "dated"), [(["askNotes"], True), (["askNotes", "askDatabase"], False)])
+def test_note_dates_are_added_only_when_asknotes_alone_ran(tools_run: list[str], dated: bool,
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    def agent(question: str, registry: ToolRegistry, **options: Any) -> AgentResult:
+        quoted = Citation(note_id=1, chunk_id=1, start=0, end=4, quote="Back", note_date=date(2022, 12, 13))
+        tools._citations.get().append(quoted)  # type: ignore[union-attr]
+        steps = [ToolStep(name, {}, "ok", "ran", 0.0) for name in tools_run]
+        return AgentResult("In winter.", "answered", 2, steps=steps)
+
+    monkeypatch.setattr(agent_router, "run_agent", agent)
+    answer = ask("When did it start?", str(uuid.uuid4()))[-1]["answer"]
+    assert ("December 13, 2022" in answer) is dated

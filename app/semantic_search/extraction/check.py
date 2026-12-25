@@ -151,7 +151,7 @@ def first_part(text: str) -> str | None:
     return None
 
 
-SHORT_SIDE = re.compile(r"^([lr])\.? (?!spine)")  # "L spine" is the lower spine, not the left
+SHORT_SIDE = re.compile(r"^([lr])\.? (?!spine|\d)")  # "L spine" and "L 4" are the lower spine, not the left
 
 
 def check_body_part(text: str, saved: str | None, hurts: bool) -> str | None:

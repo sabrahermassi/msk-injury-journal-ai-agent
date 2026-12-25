@@ -214,7 +214,9 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
             result.answer, result.stop_reason, result.citations = FAILED_CHECK, "failed_check", []
             remembered = for_memory(result.answer, result.stop_reason)
         if result.stop_reason == "answered":
-            result.answer = with_note_dates(question, result.answer, result.citations)
+            # after another lookup too, the quoted notes may not be what the answer rests on
+            if [s.tool for s in result.steps if s.status == "ran"] == ["askNotes"]:
+                result.answer = with_note_dates(question, result.answer, result.citations)
             remembered = with_sources(remembered, result.citations)
     except Exception:
         if paused is not None:  # the run failed, not the user: keep the question so a retry still answers it

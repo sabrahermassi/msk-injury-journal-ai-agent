@@ -424,6 +424,18 @@ test("a crisis message takes the whole width", async ({ page }) => {
   expect(await width(".desk .chat")).toBe(await width(".desk"));
 });
 
+test("under a medical warning, a hidden answer has no result line either", async ({ page }) => {
+  const answer = "I could not find that in your notes.";
+  const citations = [cite];
+  await start(page, [
+    { type: "check", round: 1, problems: [] },
+    done({ answer, citations, emergency: { level: "medical", message: "Made-up warning." } }),
+  ]);
+  await ask(page, "Made-up question");
+  await expect(page.getByText("Made-up warning.")).toBeVisible();
+  await expect(page.locator(".result-line")).toHaveCount(0);
+});
+
 test("under a medical warning, a search that found nothing shows only the warning", async ({ page }) => {
   const answer = "I could not find that in your notes.";
   await start(page, [done({ answer, emergency: { level: "medical", message: "Made-up warning." } })]);
