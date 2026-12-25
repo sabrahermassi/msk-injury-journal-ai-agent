@@ -79,6 +79,29 @@ def test_a_doctor_without_capitals_is_checked_too(answer: str, missing: list[str
     assert unsupported(answer, SOURCE) == missing
 
 
+@pytest.mark.parametrize(("answer", "source", "missing"), [
+    ("Your left knee is still sore.", "Right knee feels good, left still sore.", []),
+    ("Your left knee hurts.", "Pain in the left and right knee.", []),
+    ("Your left knee hurts.", "(L) knee pain", []), ("Your left knee hurts.", "L-knee pain", []), ("Your left knee hurts.", "Knee (L): pain", []),
+    ("Your left knee hurts.", "Knee (R): pain", ["left knee"]), ("Your left knee hurts.", "Right knee sore, left early.", ["left knee"]),
+    ("Your left upper back hurt.", "Your right upper back hurt.", ["left upper back"]),
+])
+def test_a_side_in_short_form_or_in_a_list(answer: str, source: str, missing: list[str]) -> None:
+    assert unsupported(answer, source) == missing
+
+
+@pytest.mark.parametrize(("answer", "source", "missing"), [
+    ("You saw Dr. Garc\u00eda.", "Saw Dr. Garc\u00eda.", []), ("You saw Dr. Garcia.", "Saw Dr. Garc\u00eda.", []),
+    ("You saw Dr. Garc\u00eda.", "Saw Dr. Garci\u0301a.", []),  # the accent as a separate character
+    ("You saw Dr. M\u00fcller.", "Saw Dr. Garc\u00eda.", ["Dr. M\u00fcller"]),
+    ("DR. NORA SMITH examined your knee.", "Dr. Nora Lambert examined your knee.", ["Dr. Smith"]),
+    ("DR. NORA LAMBERT examined your knee.", "Dr. Nora Lambert examined your knee.", []),
+    ("DR. LAMBERT TREATED YOUR KNEE.", "Dr. Nora Lambert examined your knee.", []),
+])
+def test_names_with_accents_or_in_capitals(answer: str, source: str, missing: list[str]) -> None:
+    assert unsupported(answer, source) == missing
+
+
 def test_right_as_a_plain_word_does_not_prove_a_side() -> None:
     assert unsupported("Your right knee is sore.", "My knee is sore right now.") == ["right knee"]
 
@@ -99,13 +122,18 @@ def test_right_as_a_plain_word_does_not_prove_a_side() -> None:
     ("On 1 April.", "Rest on 2-5 April 2024.", ["1 April"]),
     ("In the 2nd week.", "In the second week.", []),
     ("In the 3rd week.", "In the second week.", ["3"]),
+    ("Rest for twenty-five minutes.", "Rest for twenty-five minutes.", []),
+    ("Rest for twenty-five minutes.", "Rest for 20 minutes, 5 times.", ["twenty-five"]),
+    ("Your next visit is on June 19.", "Next visit 6/19.", []),
+    ("Your next visit is on 6/19.", "Next visit June 19.", []),
+    ("Your next visit is on June 20.", "Next visit 6/19.", ["June 20"]),
     ("On November 4, 2023.", "The MRI was in November 2023.", ["November 4, 2023"]),
 ])
 def test_other_ways_to_write_numbers_and_dates(answer: str, source: str, missing: list[str]) -> None:
     assert unsupported(answer, source) == missing
 
 
-@pytest.mark.parametrize("text", ["\n" * 20_000, "left" + " " * 20_000, "Dr. " + "Aa " * 7_000, "6" + " " * 20_000, "6 to " * 4_000, "1,111" * 4_000])
+@pytest.mark.parametrize("text", ["\n" * 20_000, "left" + " " * 20_000, "Dr. " + "Aa " * 7_000, "6" + " " * 20_000, "6 to " * 4_000, "1,111" * 4_000, "left and " * 3_000, "6/1 " * 5_000, "DR. " + "AA " * 7_000])
 def test_a_long_odd_text_does_not_freeze_the_check(text: str) -> None:
     started = time.perf_counter()
     unsupported(text, text)
@@ -159,6 +187,24 @@ def test_the_doctor_saved_with_the_pdf_counts_but_the_question_does_not(monkeypa
 def test_call_112_is_never_refused_for_its_number_under_the_medical_warning(monkeypatch: pytest.MonkeyPatch) -> None:
     answers(monkeypatch, "Call 112 now.")
     assert not answer_from_chunks("I have chest pain right now, what do my notes say?", [pdf()]).refused
+
+
+def test_call_112_before_a_semicolon_needs_no_source_and_the_rest_does(monkeypatch: pytest.MonkeyPatch) -> None:
+    question = "I have chest pain right now, what do my notes say?"
+    answers(monkeypatch, "Call 112 now; your note says rest for 7 days.")
+    assert not answer_from_chunks(question, [pdf()]).refused
+    wrong = "Call 112 now; your note says rest for 10 days."
+    answers(monkeypatch, wrong, wrong)
+    assert answer_from_chunks(question, [pdf()]).refused
+
+
+def test_the_page_of_a_quoted_passage_may_be_named_but_proves_no_other_number(monkeypatch: pytest.MonkeyPatch) -> None:
+    on_page_8 = pdf().model_copy(update={"page": 8})
+    answers(monkeypatch, "Rest for 7 days, on page 8.")
+    assert not answer_from_chunks("Where is it?", [on_page_8]).refused
+    for wrong in ("Rest for 7 days, on page 9.", "Rest for 8 days."):
+        answers(monkeypatch, wrong, wrong)
+        assert answer_from_chunks("Where is it?", [on_page_8]).refused
 
 
 def test_a_fact_from_a_passage_that_is_not_quoted_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:

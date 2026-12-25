@@ -282,7 +282,7 @@ def sends_to_help(part: str) -> bool:
 
 def without_help_lines(answer: str) -> str:
     """The answer without its "call 112" sentences: under the medical warning they need no source."""
-    return "\n".join(s for s in re.split(r"(?<=[.!?])\s+|\n", answer) if not sends_to_help(s))
+    return "\n".join(s for s in re.split(r"(?<=[.!?;])\s+|\n", answer) if not sends_to_help(s))
 
 
 def introduces(sentence: str, start: int, end: int, clause: re.Pattern[str] = ITS_CLAUSE) -> bool:

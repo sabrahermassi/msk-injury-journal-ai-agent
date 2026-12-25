@@ -69,6 +69,7 @@ flowchart LR
   - a negation ("did not hurt"), or a wrong value that is also somewhere in the quoted passage;
   - a unit: "7 weeks" passes when the passage says "7 days";
   - a month on its own ("in June"), the words "one" and thirteen or more, and a name after another title ("physio Smith").
+  - a wrong surname after a first name, in a sentence that is all capitals or all lowercase: only the first name is read.
   - It also refuses a count the passage doesn't write: "two exercises" when the passage only lists them.
 - **Dates**: each passage starts with its note's date, and the prompt says the newest date wins when notes
   disagree.

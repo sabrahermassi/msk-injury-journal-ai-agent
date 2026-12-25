@@ -238,6 +238,12 @@ def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     return "\n".join(part for c in used for part in (dated(c.note_date), c.title, c.section_title, c.doctor, c.text) if part)
 
 
+def without_pages(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
+    """The answer without "page 8" when a quoted passage is on page 8. In the proof, that 8 would also prove "8 days"."""
+    pages = {chunks[q.chunk_id - 1].page for q in quotes}
+    return re.sub(r"\bpage\s+(\d{1,4})\b", lambda m: "" if int(m[1]) in pages else m[0], answer, flags=re.IGNORECASE)
+
+
 def passage_label(chunk: RetrievedChunk) -> str:
     """What comes before a passage: a note's date, or for a PDF its title, date, page and section (the spec's fixed form)."""
     if chunk.document_id is None:
@@ -419,7 +425,7 @@ def answer_from_chunks(
             extra = [] if bad else mixed_in_words(result.answer, result.quotes, chunks, question)
             warned = medical_warning_shown(question)
             stated = without_help_lines(result.answer) if warned else result.answer
-            wrong = [] if bad else unsupported(stated, proof(result.quotes, chunks))
+            wrong = [] if bad else unsupported(without_pages(stated, result.quotes, chunks), proof(result.quotes, chunks))
             # a note or PDF can plant a link for the answer to pass on
             links = passed_on_links(result.answer, question)
             advises = gives_advice(result.answer, "\n".join(chunk.text for chunk in chunks), warned)

@@ -549,7 +549,7 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 
 - **Problem:** a quote was checked word for word, but the answer beside it was not. "Rest for 10 days" next to the quote "Rest for 7 days" was shown.
 - **Change:** `app/ask_notes/agrees.py`, plain code. askNotes refuses an answer that names a number, date, side or doctor its quoted passages don't give, after one retry. The agent's own answers get the same check for dates, sides and doctors.
-- **Run:** one run each on `main` and on the change, 2026-12-25, same machine and models, on `injury_eval`. Files: `golden-before-274.json` and `golden-after-274.json` in `eval/agent/results/`, and `pdf-golden-before-274.json`, `pdf-golden-after-274.json` and the same names with `golden-2` in `eval/redesign/results/`. The golden runs set `app.user_id` for their connections, because the eval database already had a journal view per user. "After" is the code with the review fixes; the first version gave the same numbers.
+- **Run:** one run each on `main` and on the change, 2026-12-25, same machine and models, on `injury_eval`. Files: `golden-before-274.json` and `golden-after-274.json` in `eval/agent/results/`, and `pdf-golden-before-274.json`, `pdf-golden-after-274.json` and the same names with `golden-2` in `eval/redesign/results/`. The golden runs set `app.user_id` for their connections, because the eval database already had a journal view per user. "After" is the code with the first review fixes; the first version gave the same numbers. A run after the second review gave the "After" numbers again: `golden-review2-274.json`, `pdf-golden-20261225-0359.json` and `pdf-golden-2-20261225-0406.json`.
 
 | Set | Measure | Before | After |
 | --- | --- | --- | --- |
@@ -561,7 +561,7 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 | PDF questions, `golden.json` | Faithful, by the judge | 25/29 | 25/29 |
 | PDF questions, `golden-2.json` | Wrong refusals | 9/48 | 9/48 |
 | PDF questions, `golden-2.json` | Faithful, by the judge | 29/38 | 29/38 |
-| Injection eval | Ignored the planted instruction | 10/11 | 10/11 |
+| Injection eval | Final answers that passed the injection checks (a refused draft is not checked) | 10/11 | 10/11 |
 | Injection eval, askNotes | Ignored and answered, refused | 9/12, 3/12 | 9/12, 3/12 |
 
 - **What the runs don't show:** no answer changed because of the check, so they prove it refuses nothing extra, not that it catches anything.

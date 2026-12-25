@@ -10,6 +10,7 @@ What it can't see is listed in docs/ask-notes/README.md.
 """
 
 import re
+import unicodedata
 from collections.abc import Callable, Iterator
 from typing import NamedTuple
 
@@ -123,6 +124,15 @@ def date_mentions(text: str) -> tuple[list[tuple[str, set[DateMention]]], str]:
     return found, text
 
 
+SLASH_PAIR = re.compile(r"(?<![\d/.])(\d{1,2})/(\d{1,2})(?![\d/])")  # "6/19", with no year
+
+
+def slash_dates(pair: re.Match[str]) -> set[DateMention]:
+    """"3/4" is March 4 or 3 April. "6/19" is only June 19, and "120/80" is no date."""
+    first, second = int(pair[1]), int(pair[2])
+    return {DateMention(None, month, day) for month, day in ((first, second), (second, first)) if 1 <= month <= 12 and 1 <= day <= 31}
+
+
 def date_supported(claimed: DateMention, known: set[DateMention], source_numbers: set[float]) -> bool:
     """A part that one of the two leaves out does not disagree. A year the matching date leaves out must be somewhere in the source."""
     return any(
@@ -138,10 +148,20 @@ ONE_NAME = {"calves": "calf", "feet": "foot"}
 SIDE_WORDS = r"(?:-sided)?\s+(?:(?:lower|upper|inner|outer|front|medial|lateral)\s+)?"
 CLAIMED_SIDE = re.compile(rf"\b(left|right){SIDE_WORDS}({PLACE})(?:s|es)?\b", re.IGNORECASE)
 SIDED = re.compile(r"\b(left|right)[-\s]sided\b", re.IGNORECASE)
-SHORT_SIDE = re.compile(rf"\b([LR])(?:t\b\.?)?(?=\s+(?:{PLACE})(?:s|es)?\b)")  # "L knee", "Rt shoulder" in a quick note
+# How clinicians shorten a side: "L knee", "Rt. shoulder", "(L) knee", "L-knee", and "Knee (L)"
+SHORT_SIDE = re.compile(rf"(?:\(([LR])t?\.?\)|\b([LR])t?\b\.?)[\s-]{{1,3}}(?=(?:{PLACE})(?:s|es)?\b)")
+SIDE_AFTER = re.compile(rf"\b((?:{PLACE})(?:s|es)?)\s{{0,3}}\((L|R|left|right)\)", re.IGNORECASE)
+TWO_SIDES = re.compile(rf"\b(left|right)(\s+(?:and|or)\s+(?:the\s+|your\s+|my\s+)?)(?=(?:left|right){SIDE_WORDS}({PLACE})(?:s|es)?\b)", re.IGNORECASE)
 WHOLE_SIDE = {"L": "left", "R": "right"}
 BOTH = re.compile(rf"\b(?:both|bilateral)\s+(?:of\s+)?(?:(?:my|your|the)\s+)?({PLACE})(?:s|es)?\b", re.IGNORECASE)
-SIDE_IN_SOURCE = re.compile(r"\b(left|right|both|bilateral)\b(?!\s+(?:now|away|after|before|the|it|at)\b)", re.IGNORECASE)
+SIDE_IN_SOURCE = re.compile(r"\b(left|right|both|bilateral)\b(?!\s+(?:now|away|after|before|the|it|at|early|work|home|for|to|me|my)\b)", re.IGNORECASE)
+
+
+def whole_sides(text: str) -> str:
+    """"L knee" and "Knee (L)" become "left knee", and "left and right knee" becomes "left knee and right knee"."""
+    text = SHORT_SIDE.sub(lambda m: f"{WHOLE_SIDE[m[1] or m[2]]} ", text)
+    text = SIDE_AFTER.sub(lambda m: f"{WHOLE_SIDE.get(m[2].upper(), m[2])} {m[1]}", text)
+    return TWO_SIDES.sub(lambda m: f"{m[1]} {m[3]}{m[2]}", text)
 
 
 def sides_named(text: str) -> list[tuple[str, str, str]]:
@@ -149,14 +169,16 @@ def sides_named(text: str) -> list[tuple[str, str, str]]:
     found = []
     for m in CLAIMED_SIDE.finditer(text):
         place = m[2].lower()
-        if place != "back" or "lower" in m[0].lower():  # not "went right back to running"
+        if place != "back" or re.search("lower|upper", m[0], re.IGNORECASE):  # not "went right back to running"
             found.append((m[0], m[1].lower(), ONE_NAME.get(place, place)))
     return found
 
 
 def sides_missing(answer: str, source: str) -> Iterator[str]:
-    """A side the source never writes, or that it gives only to the other knee: "left knee" from "right knee, left ankle"."""
-    source = SHORT_SIDE.sub(lambda m: WHOLE_SIDE[m[1]], source)
+    """A side the source never writes, or that it gives only to the other knee: "left knee" from "right knee, left ankle".
+    A side with no body part may be about the knee: "Right knee feels good, left still sore"."""
+    answer, source = whole_sides(answer), whole_sides(source)
+    alone = {m[1].lower() for m in SIDE_IN_SOURCE.finditer(CLAIMED_SIDE.sub(" ", source))}
     written = {m[1].lower() for m in SIDE_IN_SOURCE.finditer(source)}
     if written & {"both", "bilateral"}:
         written |= {"left", "right"}
@@ -165,16 +187,20 @@ def sides_missing(answer: str, source: str) -> Iterator[str]:
     for said, side, place in sides_named(answer):
         other = "right" if side == "left" else "left"
         if side not in written or ((other, place) in pairs and (side, place) not in pairs):
-            yield said
+            if side not in alone:
+                yield said
     yield from (m[0] for m in SIDED.finditer(answer) if m[1].lower() not in written)
 
 
-NAME = r"[A-Z][A-Za-z'\-]*[a-z]"
-DOCTOR = re.compile(rf"\b(?:[Dd]r\b\.?|[Dd]octor)\s+({NAME}(?:\s+(?:[A-Z]\.\s+)?{NAME})*)")
-
+LETTER = r"[^\W\d_]"  # any alphabet's: "García", "Müller"
+NAME = rf"(?![a-z]){LETTER}(?:{LETTER}|['\-])*(?![A-Z]){LETTER}"
+DOCTOR = re.compile(rf"\b(?:DR\b\.?|[Dd]r\b\.?|[Dd]octor)\s+({NAME}(?:\s+(?:[A-Z]\.\s+)?{NAME})*)")
+CAPS = r"[A-Z][A-Z'\-]+\b"
+# "DR. NORA SMITH examined": in a sentence that is all capitals the name has no end, so only its first word is read
+CAPS_DOCTOR = re.compile(rf"\bDR\b\.?\s+({CAPS}\s+{CAPS})(?!\s+[A-Z][A-Z'\-])")
 
 # "dr. smith" or "DR. SMITH", but not "the dr. said"
-UNCAPPED_DOCTOR = re.compile(r"(?:\b(the|a|my|your|his|her|this|that)\s+)?\bdr\b\.?\s+([a-z][a-z'\-]+)", re.IGNORECASE)
+UNCAPPED_DOCTOR = re.compile(rf"(?:\b(the|a|my|your|his|her|this|that)\s+)?\bdr\b\.?\s+({LETTER}(?:{LETTER}|['\-])+)", re.IGNORECASE)
 NOT_A_DOCTOR = frozenset(
     "said says told tells asked gave advised recommended suggested thinks thought noted wrote mentioned prescribed ordered saw "
     "did was is has had wants wanted and or who visit visits appointment".split())
@@ -190,24 +216,37 @@ def doctors_named(text: str) -> Iterator[str]:
     for m in UNCAPPED_DOCTOR.finditer(text):
         if not m[1] and (m[2].islower() or m[2].isupper()) and m[2].lower() not in NOT_A_DOCTOR:
             yield m[2].lower().removesuffix("'s").capitalize()
+    for m in CAPS_DOCTOR.finditer(text):
+        last = m[1].split()[-1].lower().removesuffix("'s")
+        if last not in NOT_A_DOCTOR | NOT_NAMES:
+            yield last.capitalize()
+
+
+def without_accents(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
 
 
 def doctors_missing(answer: str, source: str) -> Iterator[str]:
-    return (f"Dr. {name}" for name in doctors_named(answer) if not re.search(rf"\b{re.escape(name)}\b", source, re.IGNORECASE))
+    plain = without_accents(source)  # "Dr. Garcia" agrees with "Dr. García"
+    return (f"Dr. {name}" for name in doctors_named(answer)
+            if not re.search(rf"\b{re.escape(without_accents(name))}\b", plain, re.IGNORECASE))
 
 
 def unsupported(answer: str, source: str, check_numbers: bool = True) -> list[str]:
     """What the answer names and the source does not, as the answer writes it. [] when they agree."""
-    answer, source = (OUT_OF_TEN.sub("", text.translate(CURLY)) for text in (answer, source))
+    answer, source = (OUT_OF_TEN.sub("", unicodedata.normalize("NFC", text).translate(CURLY)) for text in (answer, source))
     claimed, rest = date_mentions(answer)
     source_dates, source_rest = date_mentions(source)
     known = {reading for _, readings in source_dates for reading in readings}
+    known |= {reading for pair in SLASH_PAIR.finditer(source_rest) for reading in slash_dates(pair)}
     # a date's day is not a quantity: a note from 10 June does not prove "10 days". Its year is ("in 2024")
     source_numbers = numbers(source_rest) | spelled_numbers(source_rest) | {float(d.year) for d in known if d.year}
     missing = [text for text, readings in claimed if not any(date_supported(r, known, source_numbers) for r in readings)]
     if check_numbers:
         ordered = {d.day for d in known} | {ORDER_WORDS[m[0].lower()] for m in ORDER_WORD.finditer(source_rest)}
+        rest = SLASH_PAIR.sub(lambda m: "" if any(date_supported(r, known, source_numbers) for r in slash_dates(m)) else m[0], rest)
         rest = ORDINAL.sub(lambda m: "" if int(m[1]) in ordered else m[0], rest)  # "on the 14th", "the 2nd week"
         missing += [f"{n:g}" for n in sorted(numbers(rest) - source_numbers)]
-        missing += [m[0] for m in CLAIMED_WORD.finditer(rest) if UNITS[m[0].lower()] not in source_numbers]
+        missing += [m[0] for m in SPELLED_NUMBER.finditer(rest) if (m[1] or CLAIMED_WORD.fullmatch(m[0]))
+                    and not spelled_numbers(m[0]) <= source_numbers]
     return list(dict.fromkeys([*missing, *sides_missing(answer, source), *doctors_missing(answer, source)]))

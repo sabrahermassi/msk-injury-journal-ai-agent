@@ -714,6 +714,14 @@ def test_a_side_doctor_or_date_only_the_question_names_is_not_proven(answer: str
     "I don't see anything about your left knee.",
     "Your notes only mention the right knee, not the left knee.",
     "Do you mean your left knee?",
+    "For your left knee, do you want the older notes?",
+    "Your notes do not contain anything about your left knee.",
+    "There is nothing recorded for your left knee.",
+    "You haven't written about your left knee.",
+    "There are no entries about Dr. Smith.",
+    "No notes so far mention your left knee.",
+    "No notes were found for your left knee and Dr. Smith.",
+    "Your left knee is not mentioned in your notes.",
     "That's right.",
 ])
 def test_a_proven_side_doctor_and_date_pass(answer: str) -> None:
@@ -722,6 +730,25 @@ def test_a_proven_side_doctor_and_date_pass(answer: str) -> None:
     said = "Did Dr. Smith see my left knee?"
     result = "note 12, date 2025-03-05: Dr. Lambert looked at the right knee"
     assert check_answer(answer, f"{said}\n{result} 5", user_text=said, sources=result, proof=result) == []
+
+
+@pytest.mark.parametrize(("sql", "rows", "months"), [
+    ("SELECT extract(month FROM note_date) AS month, count(*) FROM journal WHERE note_date >= '2025-01-01' AND note_date < '2026-01-01'",
+     "month | count\n6 | 5", "2025-06"),
+    ("SELECT extract(month FROM note_date) AS month FROM journal WHERE note_date >= '2020-01-01' AND note_date < '2026-01-01'",
+     "month\n6", ""),  # more than one year: the month's year is not known
+    ("SELECT count(*) AS count FROM journal WHERE note_date >= '2025-01-01' AND note_date < '2026-01-01'", "count\n6", ""),
+])
+def test_a_month_column_gets_its_year_from_the_query(sql: str, rows: str, months: str) -> None:
+    from app.agent.agent import months_counted
+
+    assert months_counted(f"SQL: {sql}\n1 row:\n{rows}") == months
+
+
+def test_every_clarifying_reply_counts_not_only_the_last() -> None:
+    first = run_agent("What did I tell you?", TOOLS, chat=FakeModel(tool_call("askUser", question="Which injury?")))
+    second = run_agent("My left knee.", TOOLS, chat=FakeModel(tool_call("askUser", question="When?")), resume=first.paused)
+    assert second.paused is not None and "left knee" in second.paused.replies and "What did I" not in second.paused.replies
 
 
 def test_a_calculator_number_is_still_accepted() -> None:
@@ -733,6 +760,14 @@ def test_a_calculator_number_is_still_accepted() -> None:
 @pytest.mark.parametrize("answer", [
     "No notes were found, but your left knee was injured.",  # a claim after the "nothing found" part
     "You don't have pain in your left knee.",  # says something about the knee, not about the notes
+    "Dr. Smith found nothing wrong with your left knee.",
+    "Dr. Smith did not see any problem in your left knee.",
+    "Dr. Smith said your left knee is torn, do you want more details?",
+    "No notes were found; Dr. Smith treated your left knee.",
+    "No notes were found, and Dr. Smith treated your left knee.",
+    "I found no notes and your left knee is torn.",
+    "No notes were found, so Dr. Smith treated your left knee.",
+    "No notes were found because Dr. Smith treated your left knee.",
 ])
 def test_a_claim_beside_a_negative_is_still_checked(answer: str) -> None:
     from app.agent.agent import check_answer
@@ -740,7 +775,7 @@ def test_a_claim_beside_a_negative_is_still_checked(answer: str) -> None:
     assert any("left knee" in problem for problem in check_answer(answer, "", user_text="And my left knee?", proof=""))
 
 
-@pytest.mark.parametrize("answer", ["\n" * 20_000, "left knee. " * 2_000, "a" + " " * 20_000 + "b"])
+@pytest.mark.parametrize("answer", ["\n" * 20_000, "left knee. " * 2_000, "a" + " " * 20_000 + "b", "and " * 5_000, ", do " * 5_000, "notes about " * 2_000])
 def test_a_long_odd_answer_does_not_freeze_the_check(answer: str) -> None:
     from app.agent.agent import unproven
 

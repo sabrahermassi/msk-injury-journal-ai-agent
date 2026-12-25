@@ -342,15 +342,50 @@ KEEPS_WARNING = (
 )
 
 
-# also at "but" and ", not": "No notes were found, but your left knee was injured" makes a claim after it says nothing was found
-CLAUSE_END = re.compile(r"(?<![Dd]r\.)(?<=[.!?])\s+|\n|(?<=\S)\s+(?:but|however|although)\s+|,\s+(?=not\b)", re.IGNORECASE)
-# "I found no notes about your left knee" and "Do you mean your left knee?" may repeat the question: neither says it is so
-CLAIMS_NOTHING = re.compile(
-    r"\?\s*$|\b(?:couldn't|could not|can't|cannot|can not|didn't|did not) find\b|\bfound (?:no|nothing)\b"
-    r"|\b(?:no|0|zero|any) (?:matching )?(?:notes?|mentions?|records?|information)\b|\bnothing (?:in|about|on|mentions)\b"
-    r"|\b(?:don't|do not|doesn't|does not|didn't|did not) (?:say|mention|see (?:any|anything))\b|^not (?:the|your)\b",
+# Also at "but", "so", ";" and "and": "No notes were found, but your left knee was injured" claims something after all
+CLAUSE_END = re.compile(
+    r"(?<![Dd]r\.)(?<=[.!?;])\s+|\n|(?<=\S)\s+(?:but|however|although|because|so(?!\s+far\b))\s+|,\s+(?=not\b)"
+    r"|(?<=\S)\s+and\s+(?=(?:[\w'.]+\s+){1,5}?(?:is|are|was|were|has|had|hurts?|said|saw|told|"
+    r"(?!recorded|mentioned|logged|saved|listed|described)\w+ed)\b(?!\s+(?:left|right)\b))"
+    # "Dr. Smith said it is torn, do you want more?": only the last part is a question
+    r"|,\s+(?=(?:do|did|does|is|are|was|were|would|could|can|should|shall|which|what|when|where|who|how)\b[^,.?!\n]{0,200}\?)",
     re.IGNORECASE,
 )
+RECORD = r"(?:notes?|mentions?|records?|entries|entry|information|documents?|results?)"
+NOTHING_WRITTEN = r"(?:don't|do not|doesn't|does not|didn't|did not)"
+# These may repeat the question, as they say what the search found: "I found no notes about your left knee".
+# What someone else found is a claim: "Dr. Smith found nothing wrong with your left knee".
+CLAIMS_NOTHING = re.compile(
+    r"^(?:and |or |so )?(?:do|did|does|is|are|was|were|would|could|can|should|shall|which|what|when|where|who|how|your|the)\b.*\?\s*$"
+    r"|^(?:for|about|regarding) (?:your|the) [\w ]{1,30}$|^not (?:the|your)\b"
+    r"|\b(?:i|we) (?:couldn't|could not|can't|cannot|can not|didn't|did not|don't|do not) (?:find|see|have)\b"
+    rf"|^(?:couldn't|could not) find (?:any|a) (?:\w+ )?{RECORD}\b"
+    r"|\bi(?:'ve| have)? found (?:no|nothing)\b"
+    rf"|(?<!found )(?<!find )(?<!saw )\b(?:no|0|zero|any) (?:\w+ )?{RECORD}\b"
+    r"|(?:^|\bthere(?:'s| is| was) |\bnotes? (?:say|have|contain|hold|mention) |\bi (?:see|have) )nothing\b"
+    rf"|\b(?:notes?|records?|documents?|pdfs?|journal|entries|entry|tools?|results?) (?:(?:about|on|from|for) [^,;]{{1,40}}? )?(?:only |also |currently )?"
+    rf"{NOTHING_WRITTEN} (?:say|mention|contain|include|have|describe|name|specify|record|give)\b"
+    r"|\byou (?:haven't|have not|didn't|did not) (?:written?|mention(?:ed)?|record(?:ed)?|log(?:ged)?|saved?)\b"
+    r"|\b(?:isn't|aren't|wasn't|weren't|(?:is|are|was|were) not) (?:mentioned|recorded|listed|in (?:your|the|any) (?:notes?|documents?|journal))\b",
+    re.IGNORECASE,
+)
+ONE_YEAR = re.compile(r">=\s*'(\d{4})-01-01'.{0,80}?<\s*'(\d{4})-01-01'|>=\s*'(\d{4})-01-01'.{0,80}?<=\s*'(\d{4})-12-31'"
+                      r"|extract\(year from \w+\)\s*=\s*(\d{4})", re.IGNORECASE)
+
+
+def months_counted(results: str) -> str:
+    """The rows of "SELECT extract(month ...) AS month" as "2025-06": the row holds only 6, and the year is in the SQL."""
+    months: list[str] = []
+    for block in re.split(r"^SQL: ", results, flags=re.MULTILINE)[1:]:
+        lines = [[cell.strip().lower() for cell in line.split(" | ")] for line in block.split("\n")]
+        header = next((n for n, cells in enumerate(lines) if n and "month" in cells), None)
+        year = ONE_YEAR.search(block)
+        if header is None or not year or (year[1] and int(year[2]) != int(year[1]) + 1) or (year[3] and year[3] != year[4]):
+            continue
+        column = lines[header].index("month")
+        months += [f"{year[1] or year[3] or year[5]}-{int(cells[column]):02}" for cells in lines[header + 1:]
+                   if len(cells) > column and re.fullmatch(r"\d{1,2}", cells[column])]
+    return "\n".join(months)
 
 
 def unproven(answer: str, proof: str, user_text: str) -> list[str]:
@@ -434,6 +469,7 @@ class PausedRun:
     at: float = field(default_factory=time.monotonic)  # when the question was asked, for PAUSE_SECONDS
     by_code: bool = False  # our code asked (a refused made-up note), not the model's askUser call
     ran: str = ""  # results of the tools that ran before the pause, so a note can still use them
+    replies: str = ""  # the user's answers to the clarifying questions before this one
     history: str = ""  # the memory the run started with: numbers from it are not made up
     medical: bool = False  # the run started under a medical warning: the reply ("Today") keeps it
     notes_failed: bool = False  # a notes tool failed before the pause
@@ -795,10 +831,11 @@ def run_agent(
         said = f"{resume.question}\n{question}" if is_answer(question) else question
         asked = resume.asked
         remembered = resume.history
+        replies = f"{resume.replies}\n{question}"
     else:
         messages = [{"role": "system", "content": SYSTEM_PROMPT}, *[dict(m) for m in history],
                     {"role": "user", "content": question}]
-        said, asked = question, 0
+        said, asked, replies = question, 0, ""
         remembered = "\n".join(str(m.get("content") or "") for m in history)
     result = AgentResult(answer=GAVE_UP, stop_reason="max_steps", model_calls=0, messages=messages)
     notes_failed = notes_failed or (resume is not None and resume.notes_failed)
@@ -862,7 +899,7 @@ def run_agent(
 
     def pause(by_code: bool = False) -> PausedRun:
         tried = [s for s in result.steps if s.tool in NOTES_TOOLS]
-        return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), history=remembered,
+        return PausedRun(said, list(result.messages), asked + 1, by_code=by_code, ran=ran_so_far(), replies=replies, history=remembered,
                          medical=under_warning, notes_failed=broke(), notes_ran=notes_ran or any(s.status == "ran" for s in tried),
                          notes_refused=notes_refused or any(s.refused for s in tried))
 
@@ -975,7 +1012,7 @@ def run_agent(
                 result.stop_reason = "answered"
                 return result
             # a reply to our clarifying question tells which injury is meant ("the left one"); a question tells nothing
-            proof = "\n".join([remembered, ran_so_far(), question if resume is not None else ""])
+            proof = "\n".join([remembered, ran_so_far(), months_counted(ran_so_far()), replies])
             # not our own REPAIR or nudge messages: a number we quote back must not count as grounded
             problems = check_answer(draft, "\n".join([said, remembered, ran_so_far(), filters_chosen()]),
                                     user_text=said, sources=ran_so_far(), warned=warned, proof=proof)
