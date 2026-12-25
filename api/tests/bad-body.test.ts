@@ -1,12 +1,12 @@
-import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
+import { fromPage } from "./from-page.js";
 
 afterEach(() => vi.restoreAllMocks());
 
 const askNotes = { note: vi.fn(), save: vi.fn(), fixFields: vi.fn(), remove: vi.fn() };
 
-const send = (body: string) => request(createApp({ askNotes })).post("/api/notes").set("Content-Type", "application/json").send(body);
+const send = (body: string) => fromPage(createApp({ askNotes })).post("/api/notes").set("Content-Type", "application/json").send(body);
 
 describe("A body the API can't read", () => {
   it("answers broken JSON with a JSON 400, and never logs the body", async () => {

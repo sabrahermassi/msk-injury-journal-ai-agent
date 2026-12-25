@@ -6,7 +6,7 @@ import { z } from "zod";
 // Python decides whether the session is good and whose it is: this API never names a user.
 
 const PYTHON_URL = process.env.PYTHON_URL ?? "http://localhost:8000";
-const SESSION_COOKIE = "session";
+export const SESSION_COOKIE = "session";
 const SESSION_ID = /^[\w-]{1,200}$/;
 
 const NoSessionBody = z.object({ detail: z.object({ code: z.literal("no_session"), message: z.string() }) });

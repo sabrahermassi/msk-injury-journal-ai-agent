@@ -10,7 +10,6 @@ function startStream(res: Response): void {
   if (res.headersSent) return;
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache",
     Connection: "keep-alive",
   });
 }

@@ -157,7 +157,6 @@ export function documentsRoutes(python: DocumentsClient): Router {
         .set({
           "Content-Type": "application/pdf",
           "Content-Disposition": `inline; filename="document-${id}.pdf"`,
-          "X-Content-Type-Options": "nosniff",
         })
         .send(Buffer.from(file.bytes));
     } catch (error) {

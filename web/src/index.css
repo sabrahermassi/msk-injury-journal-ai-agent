@@ -145,6 +145,30 @@ button.nav-item[aria-current="page"]:hover:not(:disabled) {
   font-size: var(--text-small);
 }
 
+.sidebar-foot p {
+  margin: 12px 0 0;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text);
+}
+
+.who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who button {
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+}
+
 .topbar,
 .scrim {
   display: none;

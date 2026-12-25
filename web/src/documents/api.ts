@@ -1,5 +1,6 @@
 // Project 4.2, Medical PDFs: the shapes the TS API sends back, and the calls the Upload page makes.
 
+import { callApi } from "../call-api";
 import { failure } from "../server-message";
 
 export type DocType = "report" | "letter" | "lab_result";
@@ -51,7 +52,7 @@ export async function uploadDocument(file: File): Promise<UploadResult> {
   form.append("file", file);
   let response: Response;
   try {
-    response = await fetch("/api/documents", { method: "POST", body: form });
+    response = await callApi("/api/documents", { method: "POST", body: form });
   } catch {
     throw new UploadFailed(UPLOAD_FALLBACK, true);
   }
@@ -64,7 +65,7 @@ export async function uploadDocument(file: File): Promise<UploadResult> {
 }
 
 export async function fetchDocuments(): Promise<SavedDocument[]> {
-  const response = await fetch("/api/documents");
+  const response = await callApi("/api/documents");
   if (!response.ok) throw await failure(response, "Could not load the documents");
   return (await response.json()).documents;
 }
@@ -74,7 +75,7 @@ export class FixRefused extends Error {}
 
 // All 8 fields are sent; null means unknown.
 export async function fixDocumentFields(id: number, fields: DocumentFields): Promise<SavedDocument> {
-  const response = await fetch(`/api/documents/${id}/fields`, {
+  const response = await callApi(`/api/documents/${id}/fields`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(fields),

@@ -219,6 +219,33 @@
     "title": "HighlightsRequest",
     "type": "object"
   },
+  "InviteRequest": {
+    "additionalProperties": false,
+    "properties": {
+      "code": {
+        "maxLength": 2000,
+        "title": "Code",
+        "type": "string"
+      },
+      "email": {
+        "maxLength": 2000,
+        "title": "Email",
+        "type": "string"
+      },
+      "password": {
+        "maxLength": 2000,
+        "title": "Password",
+        "type": "string"
+      }
+    },
+    "required": [
+      "code",
+      "email",
+      "password"
+    ],
+    "title": "InviteRequest",
+    "type": "object"
+  },
   "JournalRequest": {
     "$defs": {
       "SearchFilters": {
@@ -312,6 +339,27 @@
     "title": "JournalRequest",
     "type": "object"
   },
+  "LogInRequest": {
+    "additionalProperties": false,
+    "properties": {
+      "email": {
+        "maxLength": 2000,
+        "title": "Email",
+        "type": "string"
+      },
+      "password": {
+        "maxLength": 2000,
+        "title": "Password",
+        "type": "string"
+      }
+    },
+    "required": [
+      "email",
+      "password"
+    ],
+    "title": "LogInRequest",
+    "type": "object"
+  },
   "NoteFieldsRequest": {
     "additionalProperties": false,
     "description": "The corrected fields. All three are required (a missing one would clear it); null means unknown.",
@@ -377,6 +425,27 @@
       "text"
     ],
     "title": "NoteRequest",
+    "type": "object"
+  },
+  "ResetRequest": {
+    "additionalProperties": false,
+    "properties": {
+      "code": {
+        "maxLength": 2000,
+        "title": "Code",
+        "type": "string"
+      },
+      "password": {
+        "maxLength": 2000,
+        "title": "Password",
+        "type": "string"
+      }
+    },
+    "required": [
+      "code",
+      "password"
+    ],
+    "title": "ResetRequest",
     "type": "object"
   }
 }

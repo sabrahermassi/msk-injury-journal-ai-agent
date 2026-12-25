@@ -521,7 +521,7 @@ issue that builds it. Tables are in the [data model](data-model.md#planned-for-p
 
 1. **Log in:** the page sends email and password to the TS API, which passes them to Python.
 2. Python checks the Argon2id hash, makes a random 32-byte session id, and saves only its SHA-256.
-3. The TS API puts the id in a cookie (`httpOnly`, `Secure`, `SameSite=Lax`). The page never reads it.
+3. The TS API puts the id in a cookie (`httpOnly`, `Secure`, `SameSite=Lax`; no `Secure` on this computer's own `http://localhost` page). The page never reads it.
 4. **Every later call:** the TS API sends the cookie's value to Python in one header, `X-Session-Id`, and drops any such header the browser sent.
 5. Python hashes it, finds the session, and takes the user id from that row. No row, or an ended one: `401`.
 
