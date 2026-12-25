@@ -21,11 +21,11 @@ function byDate(a: Entry, b: Entry): number {
 }
 
 // One note. Its edit fields or its delete question open below it, never both, so the two buttons stay where they are.
-function NoteRow({ note, onEditing, onDeleted, onEdited }: { note: JournalNote; onEditing: (editing: boolean) => void; onDeleted: () => void; onEdited: () => void }) {
+function NoteRow({ note, onOpen, onDeleted, onEdited }: { note: JournalNote; onOpen: (open: boolean) => void; onDeleted: () => void; onEdited: () => void }) {
   const [open, setOpened] = useState<"edit" | "delete" | null>(null);
   const setOpen = (next: "edit" | "delete" | null) => {
     setOpened(next);
-    onEditing(next === "edit");
+    onOpen(next !== null);
   };
   const [deleting, setDeleting] = useState(false);
   const [lost, setLost] = useState(""); // why a save failed after its form was closed
@@ -103,13 +103,13 @@ export default function NoteList({
   onEdited: (noteId: number) => void;
 }) {
   const [shown, setShown] = useState(step);
-  const [editing, setEditing] = useState<ReadonlySet<number>>(new Set()); // a newer note must not push an open form out of view
+  const [opened, setOpened] = useState<ReadonlySet<number>>(new Set()); // a newer note must not push an open row out of view
   const entries: Entry[] = [
     ...notes.map((note): Entry => ({ kind: "note", note })),
     ...documents.map((document): Entry => ({ kind: "document", document })),
   ];
   if (documents.length > 0) entries.sort(byDate);
-  const visible = entries.filter((entry, at) => at < shown || (entry.kind === "note" && editing.has(entry.note.id)));
+  const visible = entries.filter((entry, at) => at < shown || (entry.kind === "note" && opened.has(entry.note.id)));
   return (
     <>
       <ul className="results">
@@ -118,8 +118,8 @@ export default function NoteList({
             <NoteRow
               key={`note-${entry.note.id}`}
               note={entry.note}
-              onEditing={(open) =>
-                setEditing((ids) => {
+              onOpen={(open) =>
+                setOpened((ids) => {
                   const next = new Set(ids);
                   if (open) next.add(entry.note.id);
                   else next.delete(entry.note.id);

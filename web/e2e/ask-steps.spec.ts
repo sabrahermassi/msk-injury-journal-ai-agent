@@ -178,6 +178,19 @@ test("a stopped question keeps no file it opened by itself, even after a pick el
   await expect(page.getByRole("complementary", { name: "Sources" })).toHaveCount(0);
 });
 
+test("an answer you went back to wait for opens its quote, after a pick elsewhere", async ({ page }) => {
+  const found = { type: "found", items: [{ kind: "note", note_id: 7, note_date: "2024-03-11", body_part: "left calf" }] };
+  await start(page, [found, done()], [{ type: "hold" }, done({ citations: [cite] })]);
+  await ask(page, "First?");
+  await page.getByRole("button", { name: /left calf/i }).first().click();
+  await ask(page, "Second?");
+  await page.getByRole("button", { name: /First\\?/ }).click();
+  await page.getByRole("button", { name: /left calf/i }).first().click();
+  await page.getByRole("button", { name: /Second\\?/ }).click();
+  await finish(page);
+  await expect(page.locator(".note mark")).toHaveText(QUOTE);
+});
+
 test("a PDF source shows its quote and links to its page", async ({ page }) => {
   const pdf = { document_id: 3, chunk_id: 9, page: 2, section_title: "Plan", title: "Made-up report", doc_date: null, quote: QUOTE };
   await start(page, [done({ citations: [pdf] })]);

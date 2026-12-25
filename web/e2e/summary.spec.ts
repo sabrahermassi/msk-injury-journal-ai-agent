@@ -123,6 +123,11 @@ test("you can remove a line, and paper has the quick facts and no buttons", asyn
   await expect(page.getByRole("button", { name: "Undo remove" })).toHaveCount(0);
   const cross = await page.getByRole("button", { name: /^Remove: Right side/ }).boundingBox();
   expect(Math.min(cross!.width, cross!.height)).toBeGreaterThanOrEqual(24);
+  await page.setViewportSize({ width: 390, height: 800 });
+  const boxes = await page.getByRole("button", { name: /^Remove:/ }).evaluateAll((all) => all.map((b) => b.getBoundingClientRect().toJSON()));
+  expect(boxes.every((box) => box.width >= 44 && box.height >= 44)).toBe(true);
+  expect(boxes.every((box, at) => at === 0 || box.top >= boxes[at - 1].bottom)).toBe(true); // no target covers the next
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole("button", { name: /^Remove: Right side/ }).click();
   await page.emulateMedia({ media: "print" });
   await expect(part(page, "Where it hurts")).toBeHidden(); // its only line was removed, so no empty heading on paper
