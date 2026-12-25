@@ -1,7 +1,7 @@
 {
   "questions": "golden.json",
   "summary": {
-    "run_id": "2026-12-25T01-45-37-pdf-golden-d57504ea",
+    "run_id": "2026-12-25T02-14-19-pdf-golden-b550810c",
     "embed_model": "nomic-embed-text",
     "answer_model": "qwen2.5:3b",
     "judge_model": "qwen2.5:3b",
@@ -20,9 +20,9 @@
     "answers_judged": 29,
     "answer_relevance": 0.78125,
     "cited_right_page": 28,
-    "latency_p50_s": 2.92,
-    "latency_p95_s": 4.83,
-    "latency_max_s": 6.66,
+    "latency_p50_s": 3.26,
+    "latency_p95_s": 5.0,
+    "latency_max_s": 7.04,
     "by_type": {
       "date": {
         "questions": 4.0,
@@ -88,7 +88,7 @@
       "eval/redesign/documents/18-hip-letter-long.pdf": "ac5644cd80849d974015a376b86af54c3afb9d90d1c76deae38795d66492a694",
       "eval/redesign/documents/golden.json": "3ada922c1168f6c915324fe6b80f61ca3128b2a121abe5e09a34f5ad04eb23fc"
     },
-    "git_commit": "25f4010ac4d55a43a3aab1690bf7cda68bcc31e2",
+    "git_commit": "bf5ff7a6cb11fa0a2f386871d4c6fa1d3eb74982",
     "uncommitted_changes": false,
     "models": {
       "LLM_MODEL": "qwen2.5:3b",
@@ -122,7 +122,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 1.67
+      "seconds": 2.01
     },
     {
       "id": "q02",
@@ -139,7 +139,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 4.46
+      "seconds": 4.78
     },
     {
       "id": "q03",
@@ -156,7 +156,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 1.71
+      "seconds": 1.76
     },
     {
       "id": "q04",
@@ -173,7 +173,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.68
+      "seconds": 3.5
     },
     {
       "id": "q05",
@@ -190,7 +190,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 4.83
+      "seconds": 4.58
     },
     {
       "id": "q06",
@@ -207,7 +207,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.5
+      "seconds": 3.54
     },
     {
       "id": "q07",
@@ -224,7 +224,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.61
+      "seconds": 2.77
     },
     {
       "id": "q08",
@@ -241,7 +241,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.32
+      "seconds": 3.29
     },
     {
       "id": "q09",
@@ -258,7 +258,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.44
+      "seconds": 3.43
     },
     {
       "id": "q10",
@@ -275,7 +275,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 4.36
+      "seconds": 4.49
     },
     {
       "id": "q11",
@@ -292,7 +292,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 1.36
+      "seconds": 1.46
     },
     {
       "id": "q12",
@@ -309,7 +309,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 2.77
+      "seconds": 2.75
     },
     {
       "id": "q13",
@@ -326,7 +326,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 0.54
+      "seconds": 0.58
     },
     {
       "id": "q14",
@@ -343,7 +343,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 0.35
+      "seconds": 0.3
     },
     {
       "id": "q15",
@@ -360,7 +360,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 2.31
+      "seconds": 2.39
     },
     {
       "id": "q16",
@@ -377,7 +377,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 4.69
+      "seconds": 4.66
     },
     {
       "id": "q17",
@@ -394,7 +394,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.44
+      "seconds": 2.65
     },
     {
       "id": "q18",
@@ -411,7 +411,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.14
+      "seconds": 3.24
     },
     {
       "id": "q19",
@@ -428,7 +428,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.82
+      "seconds": 4.3
     },
     {
       "id": "q20",
@@ -445,7 +445,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.69
+      "seconds": 3.68
     },
     {
       "id": "q21",
@@ -462,7 +462,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.5
+      "seconds": 3.23
     },
     {
       "id": "q22",
@@ -479,7 +479,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.08
+      "seconds": 3.26
     },
     {
       "id": "q23",
@@ -496,7 +496,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 3.96
+      "seconds": 4.2
     },
     {
       "id": "q24",
@@ -513,7 +513,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 4.62
+      "seconds": 5.0
     },
     {
       "id": "q25",
@@ -530,7 +530,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 6.21
+      "seconds": 7.04
     },
     {
       "id": "q26",
@@ -547,7 +547,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.65
+      "seconds": 3.04
     },
     {
       "id": "q27",
@@ -564,7 +564,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 1.93
+      "seconds": 2.01
     },
     {
       "id": "q28",
@@ -581,7 +581,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": false,
-      "seconds": 4.29
+      "seconds": 4.13
     },
     {
       "id": "q29",
@@ -598,7 +598,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.76
+      "seconds": 4.0
     },
     {
       "id": "q30",
@@ -615,7 +615,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 2.44
+      "seconds": 2.76
     },
     {
       "id": "q31",
@@ -632,7 +632,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.42
+      "seconds": 3.65
     },
     {
       "id": "q32",
@@ -649,7 +649,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.92
+      "seconds": 3.22
     },
     {
       "id": "q33",
@@ -666,7 +666,7 @@
       "cited_right_page": true,
       "faithful": false,
       "relevant": false,
-      "seconds": 6.66
+      "seconds": 6.86
     },
     {
       "id": "q34",
@@ -683,7 +683,7 @@
       "cited_right_page": false,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.54
+      "seconds": 3.8
     },
     {
       "id": "q35",
@@ -700,7 +700,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.7
+      "seconds": 4.7
     },
     {
       "id": "q36",
@@ -717,7 +717,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 3.58
+      "seconds": 4.27
     },
     {
       "id": "q37",
@@ -734,7 +734,7 @@
       "cited_right_page": true,
       "faithful": true,
       "relevant": true,
-      "seconds": 2.81
+      "seconds": 2.52
     },
     {
       "id": "q38",
@@ -751,7 +751,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 1.82
+      "seconds": 1.55
     },
     {
       "id": "q39",
@@ -768,7 +768,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 0.67
+      "seconds": 0.74
     },
     {
       "id": "q40",
@@ -785,7 +785,7 @@
       "cited_right_page": null,
       "faithful": null,
       "relevant": null,
-      "seconds": 0.35
+      "seconds": 0.32
     }
   ]
 }

@@ -549,7 +549,7 @@ The golden set: same 39 questions, same machine and models, 3 runs (all 3 gave t
 
 - **Problem:** a quote was checked word for word, but the answer beside it was not. "Rest for 10 days" next to the quote "Rest for 7 days" was shown.
 - **Change:** `app/ask_notes/agrees.py`, plain code. askNotes refuses an answer that names a number, date, side or doctor its quoted passages don't give, after one retry. The agent's own answers get the same check for dates, sides and doctors.
-- **Run:** one run each on `main` and on the change, 2026-12-25, same machine and models, on `injury_eval`. Files: `golden-before-274.json` and `golden-after-274.json` in `eval/agent/results/`, and `pdf-golden-before-274.json`, `pdf-golden-after-274.json` and the same names with `golden-2` in `eval/redesign/results/`. The golden runs set `app.user_id` for their connections, because the eval database already had a journal view per user.
+- **Run:** one run each on `main` and on the change, 2026-12-25, same machine and models, on `injury_eval`. Files: `golden-before-274.json` and `golden-after-274.json` in `eval/agent/results/`, and `pdf-golden-before-274.json`, `pdf-golden-after-274.json` and the same names with `golden-2` in `eval/redesign/results/`. The golden runs set `app.user_id` for their connections, because the eval database already had a journal view per user. "After" is the code with the review fixes; the first version gave the same numbers.
 
 | Set | Measure | Before | After |
 | --- | --- | --- | --- |
