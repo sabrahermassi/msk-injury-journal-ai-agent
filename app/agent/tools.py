@@ -10,6 +10,7 @@ Our code checks the arguments and runs the function.
 
 import json
 import math
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -194,6 +195,7 @@ def search_notes(args: SearchNotesArgs, user_id: str) -> str:
     notes = list(best_per_note.values())[:MAX_NOTES]
     if not notes:
         return "No matching notes."
+    report_found(notes)
     found = _citations.get()
     if found is not None:  # the notes it listed become the answer's Sources, like askNotes quotes (#14)
         found.extend(source(chunk) for chunk in notes)
@@ -257,6 +259,52 @@ def streaming_answer(stream: AnswerStream) -> Iterator[None]:
         _answer_stream.reset(token)
 
 
+_reads: ContextVar[Callable[[list[dict[str, Any]]], None] | None] = ContextVar("reads", default=None)
+
+
+@contextmanager
+def reporting_reads(report: Callable[[list[dict[str, Any]]], None] | None) -> Iterator[None]:
+    """Inside this block, the note tools say which notes and PDF pages their search found: never their text."""
+    token = _reads.set(report)
+    try:
+        yield
+    finally:
+        _reads.reset(token)
+
+
+def report_found(chunks: list[RetrievedChunk]) -> None:
+    report = _reads.get()
+    if report is None:
+        return
+    found: dict[tuple[str, int | None, int | None], dict[str, Any]] = {}
+    for chunk in chunks:  # one entry for a note, and one for each page of a PDF
+        day = chunk.note_date.isoformat() if chunk.note_date else None
+        if chunk.note_id is not None:
+            found.setdefault(("note", chunk.note_id, None),
+                             {"kind": "note", "note_id": chunk.note_id, "date": day, "body_part": chunk.body_part})
+        else:
+            found.setdefault(("pdf", chunk.document_id, chunk.page),
+                             {"kind": "pdf", "document_id": chunk.document_id, "page": chunk.page, "title": chunk.title or "PDF", "date": day})
+    report(list(found.values()))
+
+
+class ReadsGate:
+    """One tool call's reports. Closed when the call is over, so a thread that ran out of time sends nothing late."""
+
+    def __init__(self) -> None:
+        self.report = _reads.get()
+        self.lock = threading.Lock()
+
+    def send(self, found: list[dict[str, Any]]) -> None:
+        with self.lock:
+            if self.report:
+                self.report(found)
+
+    def close(self) -> None:
+        with self.lock:
+            self.report = None
+
+
 def keep_citations(found: list[Citation]) -> None:
     """Add one accepted tool call's quotes to the run's list, if a run is collecting.
 
@@ -299,7 +347,7 @@ def ask_notes(args: AskNotesArgs, user_id: str) -> str:
     """Project 2's Ask My Notes: input check, retrieval, answer, quote check (the same ask() code)."""
     stream = _answer_stream.get()
     model = require_env("EMBED_MODEL")
-    result = ask(args.question, model, user_id=user_id, stream=stream)
+    result = ask(args.question, model, user_id=user_id, stream=stream, on_found=report_found)
     if result.refused:
         return f"{NOT_ANSWERED}{result.answer}"
     found = _citations.get()

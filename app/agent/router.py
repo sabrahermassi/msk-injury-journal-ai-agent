@@ -50,7 +50,7 @@ from app.agent.conversations import Conversation, Conversations, Proposal
 from app.agent.facts import Fact, forget_fact, list_facts
 from app.agent.hybrid import run_hybrid
 from app.agent.memory import CANCELLED, NOTES_UNSEARCHED, for_memory
-from app.agent.tools import collecting_citations, default_registry
+from app.agent.tools import collecting_citations, default_registry, reporting_reads
 from app.agent.writes import confirm_write
 from app.ask_notes.answer import NOT_FOUND, REFUSAL, Citation
 from app.ask_notes.input_check import (
@@ -185,7 +185,10 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str) -
         emit({"type": "emergency", "level": level, "message": emergency_message(level)})
     registry = default_registry(user_id)
     try:
-        with after_medical_warning(warned), collecting_citations() as found:
+        def reads(items: list[dict[str, Any]]) -> None:
+            emit({"type": "found", "items": items})
+
+        with after_medical_warning(warned), reporting_reads(reads), collecting_citations() as found:
             if paused is None and use_hybrid():  # an answer to a clarifying question always goes back to its run
                 routed = run_hybrid(question, None, registry, history=history, on_event=emit, stream=llm.chat_with_tools_stream)
                 result, remembered = routed.result, routed.remembered()  # a direct answer: ids only, no note text

@@ -122,6 +122,7 @@ Newsreader serif for headings, Figtree for everything read or pressed. The sizes
 
 - A 256px sidebar beside the page; the page is at most 1200px wide.
 - A main column with a 365px side column, which drops below at 1100px.
+- Ask fills the window after the first question: the chat, what is being read (only when there is something; its × closes it until you press a source) and a 360px agent history, each scrolling on its own.
 - At 760px the sidebar becomes a menu and rows stack.
 - Spacing is 8, 12, 16 or 24px: 8 inside a pair, 16 between boxes, 24 around a panel's edge and between sections.
 - The page's own padding is `--page-top`, `--page-side` and `--page-bottom`, smaller on a phone.

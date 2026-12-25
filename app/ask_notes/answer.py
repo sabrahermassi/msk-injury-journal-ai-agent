@@ -2,6 +2,7 @@
 
 import logging
 import re
+from collections.abc import Callable
 from datetime import date
 from typing import Any
 
@@ -368,6 +369,7 @@ def ask(
     user_id: str,
     stream: AnswerStream | None = None,
     model: str | None = None,
+    on_found: Callable[[list[RetrievedChunk]], None] | None = None,
 ) -> AskResult:
     """Check the question, retrieve passages, ask the model, check every quote. Retry once, then refuse.
 
@@ -378,6 +380,8 @@ def ask(
         return log_result(AskResult(answer=scope_message(scope), citations=[], refused=True, scope=logged_scope(scope)))
     if not chunks:
         return log_result(AskResult(answer=NOT_FOUND, citations=[], refused=True))
+    if on_found:  # before the model writes: the page can say what is being read
+        on_found(chunks)
     return answer_from_chunks(question, chunks, stream, model)
 
 

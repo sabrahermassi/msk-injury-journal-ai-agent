@@ -402,15 +402,14 @@ test("an empty search hands its words to the agent without sending them", async 
 
 test("sources sit beside the answer on a computer and under it on a phone", async ({ page }) => {
   await fakes(page);
-  await answer(page, done({ answer: "Made-up answer." }));
+  const quote = { note_id: 7, chunk_id: 1, start: 0, end: 4, quote: "Made" };
+  await answer(page, done({ answer: "Made-up answer.", citations: [quote] }));
   await page.setViewportSize({ width: 1280, height: 800 });
   await ask(page);
   const sources = page.getByRole("complementary", { name: "Sources" });
   const turn = page.locator(".turn");
-  const memory = page.locator(".facts");
   const box = async (of: typeof sources) => (await of.boundingBox())!;
   expect((await box(sources)).x).toBeGreaterThan((await box(turn)).x + (await box(turn)).width);
   await page.setViewportSize({ width: 390, height: 800 });
   expect((await box(sources)).y).toBeGreaterThan((await box(turn)).y);
-  expect((await box(memory)).y).toBeGreaterThan((await box(sources)).y);
 });

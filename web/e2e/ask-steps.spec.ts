@@ -17,6 +17,7 @@ const pending = done({
 });
 
 // Each question gets the next list of events. A list with no "done" stays open, as a run still going.
+// What follows a "hold" is sent when the test calls window.finish().
 async function start(page: Page, ...runs: object[][]) {
   await page.route("**/api/**", (route) => route.abort());
   await answerToday(page);
@@ -28,11 +29,16 @@ async function start(page: Page, ...runs: object[][]) {
     window.fetch = (input, init) => {
       if (input !== "/api/agent/stream") return real(input, init);
       const events = (queue.shift() ?? []) as { type: string }[];
-      const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
+      const hold = events.findIndex((event) => event.type === "hold");
       const body = new ReadableStream({
         start(stream) {
-          stream.enqueue(new TextEncoder().encode(text));
-          if (events.some((event) => event.type === "done")) stream.close();
+          const send = (some: { type: string }[]) => {
+            stream.enqueue(new TextEncoder().encode(some.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")));
+            if (some.some((event) => event.type === "done")) stream.close();
+          };
+          if (hold < 0) return send(events);
+          send(events.slice(0, hold));
+          Object.assign(window, { finish: () => send(events.slice(hold + 1)) });
         },
       });
       return Promise.resolve(new Response(body));
@@ -47,32 +53,33 @@ async function ask(page: Page, question = "Made-up question?") {
   await box.press("Enter");
 }
 
-const rows = (page: Page) => page.getByRole("list", { name: "What the agent did" }).last().getByRole("listitem");
+// The steps of the open question: a list inside a step is not a step.
+const rows = (page: Page) => page.getByRole("list", { name: "What the agent did" }).locator(":scope > li");
 
 test("the current step names the tool that is running", async ({ page }) => {
   await start(page, [model("searchNotes"), tool("searchNotes"), model("askNotes")]);
   await ask(page);
-  await expect(rows(page)).toHaveText([/Searched your notes/, "Reading your notes…"]);
+  await expect(rows(page)).toHaveText([/Checked for emergency signs/, /Chose to search your notes/, /Searched your notes/, "Reading your notes and PDFs…"]);
 });
 
 test("after a tool has finished, the agent is thinking, not running it again", async ({ page }) => {
   await start(page, [tool("searchNotes")]);
   await ask(page);
-  await expect(rows(page)).toHaveText([/Searched your notes/, "Thinking…"]);
+  await expect(rows(page)).toHaveText([/Checked for emergency signs/, /Searched your notes/, "Thinking…"]);
 });
 
 test("a failed step says so, and a check the agent recovered from is a retry", async ({ page }) => {
   await start(page, [tool("askDatabase", "error"), tool("searchNotes", "timed_out"), check("made up"), check(), done()]);
   await ask(page);
   await expect(rows(page)).toHaveText([
-    /Looking through your journal: failed/, /Searching your notes: took too long/, /Trying again/, /Checked the answer/,
+    /Checked for emergency signs/, /Wrote a database query/, /Looking through your journal: failed/, /Searching your notes: took too long/, /Trying again/, /Checked the answer/,
   ]);
 });
 
 test("the check that ended the run is shown as failed", async ({ page }) => {
   await start(page, [check("made up"), check("made up"), done({ stop_reason: "failed_check" })]);
   await ask(page);
-  await expect(rows(page)).toHaveText([/Trying again/, /did not pass a check/]);
+  await expect(rows(page)).toHaveText([/Checked for emergency signs/, /Trying again/, /did not pass a check/]);
 });
 
 for (const [button, outcome, label, state] of [
@@ -127,11 +134,40 @@ test("a note that fails to load does not leave the one before it open", async ({
   await expect(page.locator(".note")).toHaveCount(0);
 });
 
-test("a PDF source links to its page", async ({ page }) => {
+test("a PDF source shows its quote and links to its page", async ({ page }) => {
   const pdf = { document_id: 3, chunk_id: 9, page: 2, section_title: "Plan", title: "Made-up report", doc_date: null, quote: QUOTE };
   await start(page, [done({ citations: [pdf] })]);
   await ask(page);
-  await expect(page.getByRole("link", { name: /Made-up report · page 2 · Plan/ })).toHaveAttribute("href", "/api/documents/3/file#page=2");
+  const reading = page.getByRole("complementary", { name: "Sources" });
+  await expect(reading).toContainText("Made-up reportPDF · page 2 · Plan");
+  await expect(reading.locator("mark")).toHaveText(QUOTE);
+  await expect(reading.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", "/api/documents/3/file#page=2");
+});
+
+test("the X closes the source, and only a press on a source opens it again", async ({ page }) => {
+  await start(page, [done({ citations: [cite] })], [done()]);
+  await ask(page, "First?");
+  const reading = page.getByRole("complementary", { name: "Sources" });
+  await reading.getByRole("button", { name: "Close the source" }).click();
+  await expect(reading).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Agent history" })).toBeFocused();
+  await ask(page, "Second?");
+  await page.getByRole("region", { name: "Agent history" }).getByRole("button", { name: /First\?/ }).click();
+  await expect(rows(page).first()).toBeVisible();
+  await expect(reading).toHaveCount(0);
+  await page.getByRole("list", { name: "Quotes from your notes" }).getByRole("button").click();
+  await expect(reading.locator("mark")).toHaveText(QUOTE);
+});
+
+test("on a phone, a PDF source opened again after the X is brought into view", async ({ page }) => {
+  const pdf = { document_id: 3, chunk_id: 9, page: 2, section_title: "Plan", title: "Made-up report", doc_date: null, quote: QUOTE };
+  await start(page, [done({ citations: [pdf] })]);
+  await page.setViewportSize({ width: 390, height: 500 });
+  await ask(page);
+  const reading = page.getByRole("complementary", { name: "Sources" });
+  await reading.getByRole("button", { name: "Close the source" }).click();
+  await page.getByRole("list", { name: "Quotes from your notes" }).getByRole("button").click();
+  await expect(reading.locator("mark")).toBeInViewport();
 });
 
 test("picking a source far down the list brings its highlighted words into view", async ({ page }) => {
@@ -151,16 +187,118 @@ test("a follow-up question is brought into view", async ({ page }) => {
   await expect(rows(page).last()).toBeInViewport();
 });
 
-test("on a phone, Show sources moves to the sources and keeps your place", async ({ page }) => {
+test("on a phone, an earlier question of the history opens its steps and its note again", async ({ page }) => {
   const long = done({ answer: "Made-up answer. ".repeat(40), citations: [cite] });
   await start(page, [long], [long]);
   await page.setViewportSize({ width: 390, height: 700 });
   await ask(page, "First?");
   await ask(page, "Second?");
-  await page.getByRole("button", { name: "Show sources" }).press("Enter");
-  const panel = page.getByRole("complementary", { name: "Sources" });
-  await expect(panel).toBeFocused();
-  await expect(panel.locator("mark")).toBeInViewport();
-  await panel.getByRole("button", { name: "Close" }).press("Enter");
-  await expect(panel.getByRole("button", { name: QUOTE })).toBeFocused();
+  const history = page.getByRole("region", { name: "Agent history" });
+  const first = history.getByRole("button", { name: /First\?/ });
+  await expect(first).toHaveAttribute("aria-expanded", "false");
+  await first.press("Enter");
+  await expect(first).toHaveAttribute("aria-expanded", "true");
+  await expect(first).toBeFocused();
+  await expect(page.locator(".note mark")).toHaveText(QUOTE);
+  await first.press("Enter");
+  await expect(first).toHaveAttribute("aria-expanded", "false");
+  await expect(rows(page)).toHaveCount(0);
+});
+
+const found = {
+  type: "found",
+  items: [
+    { kind: "note", note_id: 7, date: "2024-03-11", body_part: "left calf" },
+    { kind: "note", note_id: 8, date: "2024-03-01", body_part: "left calf" },
+    { kind: "pdf", document_id: 9, page: 3, title: "Knee MRI", date: null },
+  ],
+};
+
+test("every step and file stays shown, while the agent works and after", async ({ page }) => {
+  const finished = done({ citations: [cite] });
+  await start(page, [model("askNotes"), found], [model("askNotes"), found, tool("askNotes"), check(), finished]);
+  await ask(page);
+  const history = page.getByRole("region", { name: "Agent history" });
+  await expect(history.getByRole("list", { name: "Found" }).getByRole("listitem")).toHaveCount(3);
+  await expect(page.locator(".result-line")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Stop" }).click();
+  await ask(page);
+  await expect(rows(page)).toHaveText([
+    /Checked for emergency signs/, /Chose to read your notes/, /Searched your journal/, /Found 2 notes and 1 PDF page/,
+    /Read them together and wrote the answer/, /Used 1 of 3/, /Checked the answer/,
+  ]);
+  await expect(history.getByRole("list", { name: "Quotes from your notes" }).getByRole("button")).toHaveAttribute("aria-current", "true");
+  await expect(history.getByRole("list", { name: "Read, not used" }).getByRole("listitem")).toHaveCount(2);
+  await expect(page.locator(".result-line")).toHaveText(/Passed the checks Quoted from 1 note · 1\.0 s/);
+
+  await history.getByRole("button", { name: /Knee MRI/ }).click();
+  const reading = page.getByRole("complementary", { name: "Sources" });
+  await expect(reading.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", "/api/documents/9/file#page=3");
+});
+
+test("a database query and its rows are steps, before and after your OK", async ({ page }) => {
+  const sql = "SELECT note_date FROM journal LIMIT 1";
+  const pending = { key: "22222222-2222-4222-8222-222222222222", tool: "askDatabase", arguments: { sql }, card: { title: "Look up your notes?", text: sql, action: "Run" } };
+  await start(page, [done({ stop_reason: "needs_confirmation", pending })]);
+  await page.route("**/api/agent/confirm", (route) =>
+    route.fulfill({ json: { message: "Note date: 2026-04-02", outcome: "ran", details: `SQL: ${sql}\n1 row:\nnote_date\n2026-04-02` } }),
+  );
+  await ask(page);
+  const history = page.getByRole("region", { name: "Agent history" });
+  await expect(history).toContainText(sql);
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(rows(page)).toHaveText([
+    /Checked for emergency signs/, /Wrote a database query/, /Done after your OK/, /Ran it: 1 row/, /Answered/,
+  ]);
+  await expect(history.getByRole("cell", { name: "2026-04-02" })).toBeVisible();
+  await expect(page.locator(".confirm-card")).not.toContainText("SELECT");
+});
+
+test("an answer with no passed check has no result line", async ({ page }) => {
+  await start(page, [tool("askNotes"), done({ citations: [cite] })]);
+  await ask(page);
+  await expect(page.getByText("Made-up answer.")).toBeVisible();
+  await expect(page.locator(".result-line")).toHaveCount(0);
+});
+
+test("on a phone, the steps come before what is being read", async ({ page }) => {
+  await start(page, [model("askNotes"), found]);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await ask(page);
+  const steps = page.getByRole("region", { name: "Agent history" });
+  await expect(steps).toContainText("Found 2 notes and 1 PDF page");
+  const top = async (of: typeof steps) => (await of.boundingBox())!.y;
+  expect(await top(page.getByRole("complementary", { name: "Sources" }))).toBeGreaterThan(await top(steps));
+});
+
+test("two searches each list what they found", async ({ page }) => {
+  const note = (id: number) => ({ type: "found", items: [{ kind: "note", note_id: id, date: null, body_part: `part ${id}` }] });
+  await start(page, [note(7), tool("searchNotes"), note(8)]);
+  await ask(page);
+  const lists = page.getByRole("list", { name: "Found" });
+  await expect(lists.first()).toHaveText("Part 7Note");
+  await expect(lists.last()).toHaveText("Part 8Note");
+});
+
+test("a crisis message takes the whole width", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await start(page, [done({ answer: "", emergency: { level: "crisis", message: "Made-up crisis message." } })]);
+  await ask(page);
+  await expect(page.getByRole("region", { name: "Agent history" })).toHaveCount(0);
+  const width = async (selector: string) => (await page.locator(selector).boundingBox())!.width;
+  expect(await width(".desk .chat")).toBe(await width(".desk"));
+});
+
+test("a file shown during a run does not stay once it ends, after you looked at another question", async ({ page }) => {
+  const file = { type: "found", items: [{ kind: "pdf", document_id: 9, page: 3, title: "Knee MRI", date: null }] };
+  await start(page, [done({ citations: [cite] })], [file, { type: "hold" }, done()]);
+  await ask(page, "First?");
+  await ask(page, "Second?");
+  const history = page.getByRole("region", { name: "Agent history" });
+  await history.getByRole("button", { name: /First\?/ }).click();
+  await page.evaluate(() => (window as unknown as { finish: () => void }).finish());
+  await expect(page.getByRole("status").first()).toHaveText("Answer ready.");
+  await history.getByRole("button", { name: /Second\?/ }).click();
+  await expect(page.getByRole("complementary", { name: "Sources" })).toHaveCount(0);
 });

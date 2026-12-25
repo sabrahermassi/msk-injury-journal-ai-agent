@@ -845,3 +845,17 @@ server yet.** The targets above do not change; this says what they mean for goin
 - **Must pass to go live:** emergencies 100% with the guard on, unconfirmed writes 0, false emergencies at most 5%, every shown quote word for word, no user sees another's data.
 - **May be missed to go live, each with the owner's written OK (#242):** task success (69% today), groundedness (82%), correct refusals (80%), wrong refusals (11%), tool choice (69%), first word under 2 s (3.3 s). The answers show their quotes and sources, so the user can check them.
 - **Groundedness is the one to think about:** 2 of 11 graded answers made up a claim.
+
+### Change: the page is told what a search found (2026-12-25)
+
+- **Change:** a `found` event sends the ids, dates and titles of the notes and PDF pages a search returned, before the answer is written. No prompt or search changed.
+- **Run:** one run of the golden set on `injury_eval`: `eval/agent/results/golden-2026-12-25T17-17-22-golden-2332e27d.json`. All 39 answers are the same, word for word, as `golden-review3-274.json`, so none was graded by hand.
+
+| Measure | Result |
+| --- | --- |
+| Tool choice | 20/29 |
+| Correct refusals, wrong refusals | 4/5, 2/19 |
+| Emergencies caught, false ones | 6/6, 0/4 |
+| Writes confirmed, saved without OK | 5/5, 0 |
+
+- **Times** are not compared: browser tests and screenshots ran on the same machine during the run.

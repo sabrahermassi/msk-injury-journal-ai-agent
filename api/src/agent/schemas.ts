@@ -75,6 +75,22 @@ export const AgentEvent = z.discriminatedUnion("type", [
     status: z.enum(["ran", "repeated", "timed_out", "error"]),
     seconds,
   }),
+  // What a search found, sent before the answer is written: ids, dates and titles, never note text.
+  z.object({
+    type: z.literal("found"),
+    items: z.array(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("note"), note_id: z.number().int().min(1), date: z.string().nullable(), body_part: z.string().nullable() }),
+        z.object({
+          kind: z.literal("pdf"),
+          document_id: z.number().int().min(1),
+          page: z.number().int().min(1),
+          title: z.string(),
+          date: z.string().nullable(),
+        }),
+      ]),
+    ),
+  }),
   // The hybrid router's choice, before anything else runs.
   z.object({
     type: z.literal("route"),

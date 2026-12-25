@@ -42,11 +42,10 @@ test("a question gets an answer with its source, and the source opens the note",
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
   await expect(page.locator(".answer").getByText(ANSWER)).toBeVisible();
-  await expect(page.getByRole("list", { name: "What the agent did" })).toContainText("Read your notes");
+  await expect(page.getByRole("list", { name: "What the agent did" })).toContainText("Read your notes and PDFs");
   const sources = page.getByRole("list", { name: "Quotes from your notes" });
   await expect(sources.getByRole("listitem")).toHaveCount(1);
   await expect(page.locator(".note mark")).toHaveText(QUOTE); // the first source's note is already open
-  await page.getByRole("button", { name: "Close" }).click();
   await sources.getByRole("button", { name: QUOTE }).click();
   await expect(page.locator(".note mark")).toHaveText(QUOTE);
   await expect(page.getByPlaceholder("Ask about your injuries")).toHaveValue("");
@@ -86,8 +85,8 @@ test("each source opens its note, and an earlier answer's sources can be shown a
 
   await box.fill("And my knee?");
   await ask.click();
-  await expect(page.getByText("None for this one.")).toBeVisible();
-  await page.getByRole("button", { name: "Show sources" }).click();
+  await expect(page.getByRole("complementary", { name: "Sources" })).toHaveCount(0); // nothing to read: no empty column
+  await page.getByRole("button", { name: /How was my calf\?/ }).click();
   await expect(sources.getByRole("listitem")).toHaveCount(2);
   await expect(page.locator(".note mark")).toHaveText(second);
 });

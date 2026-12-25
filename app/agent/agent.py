@@ -86,7 +86,16 @@ from app.ask_notes.input_check import (
     undoes_warning,
 )
 from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED
-from app.agent.tools import NOT_ANSWERED, ToolRegistry, UnknownToolError, collecting_citations, default_registry, keep_citations
+from app.agent.tools import (
+    NOT_ANSWERED,
+    ReadsGate,
+    ToolRegistry,
+    UnknownToolError,
+    collecting_citations,
+    default_registry,
+    keep_citations,
+    reporting_reads,
+)
 from app.core import llm, query_log
 from app.core.accounts import terminal_user
 from app.core.data_label import DATA_LABEL
@@ -719,14 +728,17 @@ def run_with_timeout(run: Callable[[], str], seconds: float) -> str:
     a late thread must not add sources the agent never saw.
     """
 
+    reads = ReadsGate()
+
     def call() -> tuple[str, list[Citation]]:
-        with collecting_citations() as found:  # this call's own list, not the run's
+        with reporting_reads(reads.send), collecting_citations() as found:  # this call's own list, not the run's
             return run(), found
 
     pool = ThreadPoolExecutor(max_workers=1)
     try:
         content, found = pool.submit(contextvars.copy_context().run, call).result(timeout=seconds)
     finally:
+        reads.close()
         pool.shutdown(wait=False, cancel_futures=True)
     keep_citations(found)  # the result is accepted: its quotes count
     return content

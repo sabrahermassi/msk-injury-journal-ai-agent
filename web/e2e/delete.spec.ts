@@ -134,7 +134,7 @@ test("opening a quote of a deleted note says it was not found", async ({ page })
   await openAsk(page);
   await page.getByPlaceholder(/Ask about/).fill("How was my knee?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await page.locator("button.cite").click();
+  await page.getByRole("list", { name: "Quotes from your notes" }).getByRole("button").click();
   await expect(page.getByRole("alert")).toHaveText("This note was not found. It may have been deleted.");
 });
 

@@ -80,6 +80,7 @@ flowchart LR
 | `emergency` | First, if the question has a medical emergency word | `level` (`crisis` or `medical`), `message` |
 | `route` | The router's choice, before anything runs | `route` (`searchNotes`, `askNotes`, `agent`, `code`), `reason`, `seconds` |
 | `model_call` | Each call to the model | `n`, `seconds`, `tools`, optional `empty` |
+| `found` | After a search for notes, before the answer is written | `items`: each a note (`kind` `note`, `note_id`, `date`, `body_part`) or a PDF page (`kind` `pdf`, `document_id`, `page`, `title`, `date`). Never any text |
 | `tool` | Each tool run | `tool`, `arguments`, `result` (cut at a set length), `status` (`ran`, `repeated`, `timed_out`, `error`), `seconds` |
 | `text` | The answer as it is written, not checked yet | `text` (append to what came before) |
 | `reset` | The text sent so far was not the answer | none: clear it |

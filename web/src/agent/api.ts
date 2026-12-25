@@ -85,7 +85,14 @@ export type DoneEvent = {
   emergency?: Emergency | null;
 };
 
+// What a search found, sent before the answer is written: never note text.
+export type Found =
+  | { kind: "note"; note_id: number; date: string | null; body_part: string | null }
+  | { kind: "pdf"; document_id: number; page: number; title: string; date: string | null };
+export type FoundEvent = { type: "found"; items: Found[] };
+
 export type TraceEvent =
+  | FoundEvent
   | ModelCallEvent
   | ToolEvent
   | CheckEvent
