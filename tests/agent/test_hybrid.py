@@ -4,8 +4,11 @@ import math
 from typing import Any
 
 import pytest
+from ollama import Message  # noqa: TID251 - the type of a message
 
 from app.agent import hybrid, tools
+from app.agent.agent import run_agent
+from app.agent.memory import NOTES_UNSEARCHED
 from app.agent.agent import AgentResult
 from app.agent.hybrid import (Calibration, Decision, Label, Router, body_part_in, calibrate, neutral, rule, run_hybrid,
                                   shown_answer,
@@ -403,3 +406,23 @@ def test_the_body_parts_are_those_of_the_user_who_asks(monkeypatch: pytest.Monke
     tools = registry([])
     run_hybrid("show wrist notes", router_for({"show wrist notes": 5}), tools, fake_agent([]))
     assert asked_for == [tools.user_id]
+
+
+def test_a_failed_direct_route_tells_the_agent_that_the_notes_search_failed() -> None:
+    given: dict[str, Any] = {}
+
+    def agent(question: str, registry: ToolRegistry, **options: Any) -> AgentResult:
+        given.update(options)
+        return AgentResult("from the agent", "answered", 1)
+
+    run_hybrid("show wrist notes", router_for({"show wrist notes": 5}), registry([], fail=True), agent)
+    assert given["notes_failed"] is True
+
+
+def test_the_agent_that_calls_no_tool_after_a_failed_direct_route_gives_the_fixed_message() -> None:
+    def agent(question: str, tools: ToolRegistry, **options: Any) -> AgentResult:
+        return run_agent(question, tools, chat=lambda messages, schemas: Message(role="assistant", content="Fine."),
+                         **options)
+
+    routed = run_hybrid("show wrist notes", router_for({"show wrist notes": 5}), registry([], fail=True), agent)
+    assert routed.result.answer == NOTES_UNSEARCHED

@@ -41,12 +41,14 @@ MEMORY_END = "[End of memory]"
 # "Delete all my notes"), and after "Try asking again" it answers the old question instead of the new one.
 NOT_ANSWERED = "(This question got no answer. It is done: answer only the user's newest message.)"
 CANCELLED = "(The user pressed Cancel, so nothing was saved or run. It is done: answer only the user's newest message.)"
+# Shown when no notes tool worked. Its stop reason is "answered", so for_memory checks the text too.
+NOTES_UNSEARCHED = "I couldn't search your notes just now, so I can't answer. Try again in a moment."
 NO_ANSWER_STOPS = frozenset({"failed_check", "max_steps", "time_budget", "empty_reply"})
 
 
 def for_memory(answer: str, stop_reason: str) -> str:
     """What memory keeps as the answer: the answer itself, or a note when the run gave none."""
-    return NOT_ANSWERED if stop_reason in NO_ANSWER_STOPS else answer
+    return NOT_ANSWERED if stop_reason in NO_ANSWER_STOPS or answer == NOTES_UNSEARCHED else answer
 
 
 LEADING_LABEL = re.compile(r"^\s*(updated\s+)?summary(\s+so\s+far)?\s*:\s*", re.IGNORECASE)
