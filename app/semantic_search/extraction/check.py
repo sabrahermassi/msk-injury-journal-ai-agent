@@ -49,7 +49,7 @@ PAIN = re.compile(
 )
 # Words that are also body parts: "came back from a run", "on the other hand", "on foot".
 BACK_AFTER = re.compile(
-    r"\s+(?:from|to|home|on|in|at|up|off|with|after|again|into|out|over|down|soon)\b", re.IGNORECASE)
+    r"(?:from|to|home|on|in|at|up|off|with|after|again|into|out|over|down|soon)\b", re.IGNORECASE)
 BACK_BEFORE = re.compile(
     r"\b(?:came|come|comes|coming|get|got|getting|go|going|went|bring|brought|put|take|took|call|called|looking|"
     r"looked|bounce|bounced|bouncing|set|setting|fall|fell|fight|fought)$", re.IGNORECASE)
@@ -134,11 +134,16 @@ def follows(words: re.Pattern[str], before: str) -> bool:
     return before[-1:].isspace() and words.search(before.rstrip()) is not None
 
 
+def precedes(words: re.Pattern[str], after: str) -> bool:
+    """`after` is space, then one of the words."""
+    return after[:1].isspace() and words.match(after.lstrip()) is not None
+
+
 def first_part(text: str) -> str | None:
     """The first body part the text names as a body part."""
     for m in PART_WORD.finditer(text):
         part, before, after = plain(m[1]), text[:m.start()], text[m.end():]
-        if part == "back" and (BACK_AFTER.match(after) or follows(BACK_BEFORE, before)):
+        if part == "back" and (precedes(BACK_AFTER, after) or follows(BACK_BEFORE, before)):
             continue
         if part in ("hand", "foot") and follows(HAND_FOOT_BEFORE, before):
             continue
