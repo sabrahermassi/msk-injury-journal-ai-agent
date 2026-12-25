@@ -223,10 +223,14 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
         if paused is not None:
             conversation.keep_question(paused, turn)
         return result
+    def keep_reply() -> None:
+        with conversation.lock:
+            if stopped is None or not stopped.is_set():  # the page can leave while this waits for the lock
+                conversation.memory.add(question, remembered)
+
     if result.paused is not None:
         conversation.keep_question(result.paused, turn)  # an older run never overwrites a newer one's question
-        with conversation.lock:
-            conversation.memory.add(question, remembered)
+        keep_reply()
     elif result.pending is not None:
         try:
             proposals.save(user_id, conversation_id, result.pending.key, result.pending.tool, result.pending.arguments,
@@ -236,8 +240,7 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
                 conversation.keep_question(paused, turn)
             raise
     else:
-        with conversation.lock:
-            conversation.memory.add(question, remembered)
+        keep_reply()
     return result
 
 

@@ -149,6 +149,35 @@ test("going back to a question opens the found note you picked there", async ({ 
   await expect(page.locator(".note")).toContainText(QUOTE);
 });
 
+test("a running question leaves alone the found note you went back to", async ({ page }) => {
+  const found = { type: "found", items: [{ kind: "note", note_id: 7, note_date: "2024-03-11", body_part: "left calf" }] };
+  await start(page, [found, done()], [{ type: "hold" }, done()]);
+  await ask(page, "First?");
+  await page.getByRole("button", { name: /left calf/i }).first().click();
+  await ask(page, "Second?");
+  await page.getByRole("button", { name: /First\?/ }).click();
+  await expect(page.locator(".note")).toContainText(QUOTE);
+  await finish(page);
+  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
+  await expect(page.locator(".note")).toContainText(QUOTE);
+});
+
+test("a stopped question keeps no file it opened by itself, even after a pick elsewhere", async ({ page }) => {
+  const found = { type: "found", items: [{ kind: "note", note_id: 7, note_date: "2024-03-11", body_part: "left calf" }] };
+  await start(page, [found, done()], [found]);
+  await ask(page, "First?");
+  await page.getByRole("button", { name: /left calf/i }).first().click();
+  await ask(page, "Second?");
+  await expect(page.locator(".note")).toContainText(QUOTE);
+  await page.getByRole("button", { name: /First\?/ }).click();
+  await page.getByRole("button", { name: /left calf/i }).first().click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  const second = page.getByRole("button", { name: /Second\?/ });
+  await second.click();
+  await expect(second).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("complementary", { name: "Sources" })).toHaveCount(0);
+});
+
 test("a PDF source shows its quote and links to its page", async ({ page }) => {
   const pdf = { document_id: 3, chunk_id: 9, page: 2, section_title: "Plan", title: "Made-up report", doc_date: null, quote: QUOTE };
   await start(page, [done({ citations: [pdf] })]);

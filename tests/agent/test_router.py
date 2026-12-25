@@ -1036,6 +1036,27 @@ def test_a_reply_nobody_saw_is_not_kept_in_the_chat(left: bool, monkeypatch: pyt
     assert (conversation.memory.context() == []) is left
 
 
+def test_a_reply_stopped_while_waiting_for_the_chat_is_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    use(monkeypatch, FakeAgent())
+    conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))
+    stopped = threading.Event()
+
+    class LeavesOnSecondWait:
+        waits = 0
+
+        def __enter__(self) -> None:
+            self.waits += 1
+            if self.waits == 2:  # the first wait starts the run, the second keeps its reply
+                stopped.set()
+
+        def __exit__(self, *error: object) -> None:
+            pass
+
+    monkeypatch.setattr(conversation, "lock", LeavesOnSecondWait())
+    agent_router.answer("40 + 2", conversation, lambda event: None, TEST_USER, "chat", stopped)
+    assert stopped.is_set() and conversation.memory.context() == []
+
+
 def test_a_stopped_reply_to_a_question_leaves_the_question_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(agent_router, "run_agent", asking_agent([], []))
     conversation = agent_router.conversations.get(TEST_USER, str(uuid.uuid4()))

@@ -232,7 +232,7 @@ function table(result: string): { label: string; columns: string[]; rows: string
   const columns = (lines[at + 1] ?? "").split(" | ");
   const rows = lines.slice(at + 2).map((line) => line.split(" | "));
   // a cell with a line break, or a result that was cut: shown as the text it is instead
-  return rows.length === parseInt(lines[at], 10) && rows.every((row) => row.length === columns.length) ? { label: lines[at].slice(0, -1), columns, rows } : null;
+  return rows.length === Number.parseInt(lines[at], 10) && rows.every((row) => row.length === columns.length) ? { label: lines[at].slice(0, -1), columns, rows } : null;
 }
 
 const ranRow = (result: string, time?: string): Row => {
@@ -484,6 +484,8 @@ export default function AgentPage({ askFor, onSearch }: {
     setSourcesOf(index);
     const { file, done, shownQuote } = turns[index];
     const citation = done?.citations[shownQuote];
+    // A file of a finished question is one you picked; the running question's file may be its own.
+    if (file && !(running && index === turns.length - 1)) picked.current = index;
     if (file?.kind === "note") void openNote(index, file.note_id, null); // a found file picked over the quotes
     else if (!file && citation) readSource(index, shownQuote, citation);
     else closeNote();
@@ -509,11 +511,11 @@ export default function AgentPage({ askFor, onSearch }: {
     if (event.type === "emergency") update(index, { emergency: { level: event.level, message: event.message } });
     if (event.type === "done") {
       update(index, { done: event, draft: "" });
-      if (picked.current !== index) update(index, { file: null }); // the file shown while it ran
-      if (picked.current !== null) return;
       const first = event.citations[0];
-      if (first && !isDocumentCitation(first)) void openNote(index, first.note_id, first, true);
-      else closeNote();
+      if (picked.current === null && first && !isDocumentCitation(first)) {
+        update(index, { file: null }); // the file shown while it ran
+        void openNote(index, first.note_id, first, true);
+      } else dropAutoRead(index);
     }
     if (event.type === "error") {
       update(index, { error: event.message });
@@ -521,11 +523,12 @@ export default function AgentPage({ askFor, onSearch }: {
     }
   }
 
-  // A run that ended with no answer backs up nothing: the file it opened by itself goes. One you picked stays.
+  // The file a run opened by itself goes when it ends. One you picked in this question stays.
   function dropAutoRead(index: number) {
-    if (picked.current !== null) return;
+    if (picked.current === index) return;
     update(index, { file: null });
-    closeNote();
+    if (picked.current === null) closeNote();
+    else setOpened((current) => (current?.turn === index ? null : current)); // your pick elsewhere stays open
   }
 
   async function ask(text: string) {

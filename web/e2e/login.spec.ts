@@ -85,6 +85,15 @@ test("log out everywhere with a server error does not claim you are still logged
   await expect(settingsPage(page)).toBeVisible();
 });
 
+test("a log out that timed out says what is wrong and that you may still be logged in", async ({ page }) => {
+  await api(page, true);
+  await page.route("**/api/auth/logout-all", (route) => route.fulfill({ status: 504, json: { error: "It took too long." } }));
+  await page.goto("/");
+  await settings(page).click();
+  await page.getByRole("button", { name: "Log out everywhere" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Logging out could not be confirmed, so you may still be logged in. It took too long.");
+});
+
 test("a log out that loses the connection, and finishes on another page, still says so", async ({ page }) => {
   await api(page, true);
   let drop = () => {};
