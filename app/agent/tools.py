@@ -47,7 +47,8 @@ class Tool:
     # A read that sometimes needs the user's OK first: given the checked arguments, True = ask.
     confirm_if: Callable[[Any], bool] | None = None
     # Before asking for that OK: raises when the call can't work, so the model gets the error instead.
-    check_first: Callable[[Any], None] | None = None
+    # Returns the arguments as they will run, which is what the user is shown.
+    check_first: Callable[[Any], BaseModel] | None = None
     # After the user's OK: what the page shows instead of the raw result, as (plain sentence, details).
     # askDatabase: "4 notes about knee." with the SQL and rows folded under it.
     confirmed: Callable[[Any], tuple[str, str]] | None = None
@@ -426,8 +427,8 @@ def ask_database(args: AskDatabaseArgs, user_id: str) -> str:
     return format_result(run_query(args.sql, user_id), hint_for=user_id)
 
 
-def check_database_query(args: AskDatabaseArgs, user_id: str) -> None:
-    check_query(args.sql, user_id)
+def check_database_query(args: AskDatabaseArgs, user_id: str) -> AskDatabaseArgs:
+    return AskDatabaseArgs(sql=check_query(args.sql, user_id), confidence=args.confidence)
 
 
 def ask_database_confirmed(args: AskDatabaseArgs, user_id: str) -> tuple[str, str]:

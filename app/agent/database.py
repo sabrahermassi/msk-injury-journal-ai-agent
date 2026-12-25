@@ -99,7 +99,8 @@ def nulls_last(sql: str) -> str:
 
 ONE_AGGREGATE = re.compile(r"^SELECT\s+(?:max|min|count|avg|sum)\s*\([^()]*\)(?:\s+AS\s+\w+)?\s+FROM\s", re.IGNORECASE)
 SEVERAL_ROWS = re.compile(r"\b(?:GROUP\s+BY|UNION|INTERSECT|EXCEPT)\b", re.IGNORECASE)
-LAST_ORDER_BY = re.compile(r"\s+ORDER\s+BY\s+[\w\s,]+?(?=\s+LIMIT\s+\d+$|$)", re.IGNORECASE)
+# An OFFSET or FETCH changes the result, so an ORDER BY with one after it is left for Postgres to refuse.
+LAST_ORDER_BY = re.compile(r"\s+ORDER\s+BY\s+(?:(?!\b(?:LIMIT|OFFSET|FETCH)\b)[\w\s,])+?(?=\s+LIMIT\s+\d+$|$)", re.IGNORECASE)
 
 
 def without_useless_order(sql: str) -> str:
@@ -161,10 +162,10 @@ def checked_query(model_sql: str, user_id: str) -> Iterator[tuple[psycopg.Connec
             raise UnsafeQueryError(f"the database refused the query: {safe_reason(error)}") from None
 
 
-def check_query(model_sql: str, user_id: str) -> None:
-    """Refuse a query the database can't run, before the user is asked to run it."""
-    with checked_query(model_sql, user_id):
-        pass
+def check_query(model_sql: str, user_id: str) -> str:
+    """Refuse a query the database can't run, before the user is asked to run it. Returns the SQL that will run."""
+    with checked_query(model_sql, user_id) as (_, runs_as, _columns):
+        return runs_as
 
 
 def run_query(model_sql: str, user_id: str) -> QueryResult:

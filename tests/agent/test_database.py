@@ -310,6 +310,19 @@ def test_the_real_tool_checks_a_query_before_asking(notes_count: int) -> None:
      "SELECT count(*) FROM journal GROUP BY body_part ORDER BY body_part"),
     ("SELECT max(severity) FROM journal WHERE text = 'order by date'",
      "SELECT max(severity) FROM journal WHERE text = 'order by date'"),
+    ("SELECT count(*) AS n FROM journal ORDER BY n LIMIT 1 OFFSET 1",
+     "SELECT count(*) AS n FROM journal ORDER BY n LIMIT 1 OFFSET 1"),
+    ("SELECT count(*) AS n FROM journal ORDER BY n OFFSET 1", "SELECT count(*) AS n FROM journal ORDER BY n OFFSET 1"),
+    ("SELECT count(*) AS n FROM journal ORDER BY n FETCH FIRST 1 ROW ONLY",
+     "SELECT count(*) AS n FROM journal ORDER BY n FETCH FIRST 1 ROW ONLY"),
 ])
 def test_an_order_by_that_does_nothing_is_dropped(sql: str, expected: str) -> None:
     assert without_useless_order(sql) == expected
+
+
+@needs_db
+def test_the_check_gives_back_the_query_that_will_run(notes_count: int) -> None:
+    checked = ask_database_tool(USER).check_first
+    assert checked is not None
+    args = checked(AskDatabaseArgs(sql="SELECT max(note_date) FROM journal ORDER BY note_date;"))
+    assert isinstance(args, AskDatabaseArgs) and args.sql == "SELECT max(note_date) FROM journal"

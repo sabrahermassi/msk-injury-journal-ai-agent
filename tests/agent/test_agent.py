@@ -1786,9 +1786,10 @@ def test_the_search_failed_message_does_not_come_back_once_search_works() -> Non
 
 
 def test_a_query_the_database_refuses_is_not_offered_to_run() -> None:
-    def check(args: Any) -> None:
+    def check(args: Any) -> Any:
         if "ORDER BY" in args.sql:
             raise ValueError("the query is not valid")
+        return args.model_copy(update={"sql": args.sql + " LIMIT 1"})
 
     tool = TOOLS.get("askDatabase")
     registry = ToolRegistry("test-user")
@@ -1798,5 +1799,5 @@ def test_a_query_the_database_refuses_is_not_offered_to_run() -> None:
                       tool_call("askDatabase", sql="SELECT max(note_date) FROM journal"))
     result = run_agent("When was my last note?", registry, chat=model)
     assert result.stop_reason == "needs_confirmation" and result.pending is not None
-    assert result.pending.arguments["sql"] == "SELECT max(note_date) FROM journal"
+    assert result.pending.arguments["sql"] == "SELECT max(note_date) FROM journal LIMIT 1"  # what will run is shown
     assert result.steps[0].status == "error"

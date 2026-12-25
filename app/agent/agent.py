@@ -1118,8 +1118,14 @@ def run_agent(
                     continue
                 check_first = registry.get(name).check_first
                 if check_first is not None:
-                    def check_call(check: Callable[[Any], None] = check_first, args: BaseModel = checked) -> str:
-                        check(args)
+                    runs_as: list[BaseModel] = []
+
+                    def check_call(
+                        check: Callable[[Any], BaseModel] = check_first,
+                        args: BaseModel = checked,
+                        out: list[BaseModel] = runs_as,
+                    ) -> str:
+                        out.append(check(args))
                         return ""
 
                     try:
@@ -1129,6 +1135,7 @@ def run_agent(
                             raise
                         add_step(ToolStep(name, arguments, error_result(name, error), "error", 0.0))
                         continue
+                    checked = runs_as[0]
                 if writes and not said_it(arguments, f"{said}\n{ran_so_far()}"):  # asked to save, never said what
                     add_step(ToolStep(name, arguments, NOT_SAID.format(name=name), "error", 0.0))
                     if call is calls[-1] and asked < MAX_CLARIFICATIONS:  # every call has its result: ask now
