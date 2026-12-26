@@ -55,7 +55,7 @@ agent uses.
 - **Save**: the box on the New entry page sends the text to `POST /api/notes` → Python `POST /notes`, the same ingest as
   before. The language model reads the body part, severity and date. Saving the same text twice keeps one
   note, and the page says "already saved".
-- **Confirm or fix**: the page then shows the fields it read. **Looks right**, the main button, closes them.
+- **Confirm or fix**: the page says the note is saved and shows the fields it read. **Done**, the main button, closes them and says so again; after a change it reads **Discard changes**.
   **Save fixes** turns on only after a change, and sends all three to `PUT /api/notes/:id/fields` → Python `PUT /notes/{id}/fields`. An empty field means unknown
   (null). A wrong field would otherwise end up silently in the filters, counts and timeline.
 - **Checks** (Zod, then Python again): body part up to 100 characters, no NUL; severity a whole number 1–10;

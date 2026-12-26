@@ -76,18 +76,21 @@ test("an answer that failed its checks leads to a search for the same words", as
   await expect(page.locator(".results .note-text").filter({ visible: true })).toHaveText("Made-up knee note.");
 });
 
-test("after saving, Looks right is the main choice until a field changes", async ({ page }) => {
+test("after saving, Done is the main choice until a field changes", async ({ page }) => {
   await fakes(page);
   await page.route("**/api/notes", (route) => route.fulfill({ json: { note_id: 7, created: true } }));
   await page.goto("/");
   await page.getByRole("button", { name: "New entry" }).click();
   await page.getByRole("textbox", { name: "New note" }).fill("Made-up note.");
   await page.getByRole("button", { name: "Save note" }).click();
-  await expect(page.getByRole("button", { name: "Looks right" })).not.toHaveClass("secondary");
+  await expect(page.getByRole("button", { name: "Done" })).not.toHaveClass("secondary");
   await expect(page.getByRole("button", { name: "Save fixes" })).toBeDisabled();
   await page.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
-  await expect(page.getByRole("button", { name: "Looks right" })).toHaveClass("secondary");
+  await expect(page.getByRole("button", { name: "Discard changes" })).toHaveClass("secondary");
+  await expect(page.getByRole("button", { name: "Done" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save fixes" })).toBeEnabled();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByText("✓ Note saved. You can find it under Latest entries.")).toBeVisible();
 });
 
 test("Search lists the latest notes before any search, and again after an empty one", async ({ page }) => {
@@ -165,12 +168,12 @@ test("editing the note just saved, in the list, closes its check form", async ({
   await page.getByRole("button", { name: "New entry" }).click();
   await page.getByRole("textbox", { name: "New note" }).fill("Made-up note.");
   await page.getByRole("button", { name: "Save note" }).click();
-  await expect(page.getByRole("button", { name: "Looks right" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
   await page.getByRole("button", { name: "Edit details" }).click();
   const inList = page.locator(".results .confirm");
   await inList.getByRole("slider", { name: "Pain level", exact: true }).fill("6");
   await inList.getByRole("button", { name: "Save fixes" }).click();
-  await expect(page.getByRole("button", { name: "Looks right" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Done" })).toHaveCount(0);
 });
 
 test("View all drops an earlier search", async ({ page }) => {

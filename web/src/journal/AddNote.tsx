@@ -81,7 +81,9 @@ export default function AddNote({
 
       {error && <p className="error">{error}</p>}
       <Fold open={message !== ""}>
-        <p className="saved-message">{message}</p>
+        <p className="note-saved" role="status">
+          {message}
+        </p>
       </Fold>
 
       {lost && !deleted.has(lost.id) && (
@@ -93,18 +95,24 @@ export default function AddNote({
       <Fold open={saved !== null}>
         {saved !== null && (
           <>
-            <p className="saved-message">Check the details below before you add another note.</p>
+            <p className="note-saved" role="status">
+              {saved.created ? "✓ Note saved" : "✓ This note was already saved"}
+            </p>
+            {text.trim() !== "" && <p className="saved-message">Finish with the details below to save another note.</p>}
             <CheckFields
               key={saves}
               noteId={saved.id}
               initial={saved.fields}
               created={saved.created}
-              onSkip={() => setSaved(null)}
+              onSkip={() => {
+                setSaved(null);
+                setMessage("✓ Note saved. You can find it under Latest entries.");
+              }}
               onSaved={onEdited}
               onLost={(message) => setLost({ id: saved.id, text: saved.text, message })}
               onFixed={() => {
                 setSaved(null);
-                setMessage("Fixes saved.");
+                setMessage("✓ Note saved with your fixes. You can find it under Latest entries.");
                 onChanged();
               }}
             />

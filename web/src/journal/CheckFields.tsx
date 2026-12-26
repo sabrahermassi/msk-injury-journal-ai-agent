@@ -109,7 +109,7 @@ export default function CheckFields({
   return (
     <div className="confirm" ref={form}>
       <p>
-        {created !== undefined && `${created ? "Saved." : "This note was already saved."} ${fieldsLoaded ? "Are these details right? " : ""}`}
+        {fieldsLoaded && created !== undefined && "Details we read (optional to fix). "}
         {fieldsLoaded && "Fix any that are wrong; leave one empty if it isn't known."}
       </p>
       {fieldsError && (
@@ -151,7 +151,7 @@ export default function CheckFields({
           </button>
         )}
         <button type="button" className={changed || created === undefined ? "secondary" : undefined} disabled={fixing} onClick={onSkip}>
-          {created === undefined ? "Cancel" : fieldsLoaded ? "Looks right" : "Skip"}
+          {created === undefined ? "Cancel" : !fieldsLoaded ? "Skip" : changed ? "Discard changes" : "Done"}
         </button>
       </div>
     </div>
