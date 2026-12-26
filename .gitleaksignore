@@ -32,3 +32,5 @@ aa7fc43b672567f7e513465e7dd4a975c826fa4d:eval/redesign/results/pdf-golden-before
 fa39e35cf0701b26db6aa5e3986e11cc5b5f6d16:eval/redesign/results/pdf-golden-20261225-2325.json:generic-api-key:84
 # The same made-up PDF's SHA-256, in the result file of the wrong agent answers fix.
 8bf445408b3fa083b3cf05dc7608c64540be5e18:eval/redesign/results/pdf-golden-20261225-2244.json:generic-api-key:84
+# The same made-up PDF's SHA-256, in the result file of the review fixes to the wrong answers fix.
+94d9f5163dabdae73cb483d4b3e23a0b7d233ab2:eval/redesign/results/pdf-golden-20261226-0055.json:generic-api-key:84
