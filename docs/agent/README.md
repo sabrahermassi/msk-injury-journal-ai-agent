@@ -345,6 +345,20 @@ passages are only about the other side of the body. On the 9 questions that fail
 before). All 60 asked once gave 31 true answers, against 19 in the first run's first pass (this counts every change since that run).
 Golden set: unchanged.
 
+#### Search on its own
+
+How often search brings the passages the truth test needs, with no answering model: 47 questions with an answer, 65 facts
+marked in `eval/truth/passages.json`. A two-fact question with one fact found counts half.
+
+|             | Questions | Top 1 | Top 3 | Top 5 | Given to the model | Without whole short PDFs |
+| ----------- | --------: | ----: | ----: | ----: | -----------------: | -----------------------: |
+| Typed notes |         9 |   67% |   83% |   83% |                83% |                      83% |
+| PDFs        |        33 |   55% |   74% |   74% |                88% |                      74% |
+| Both        |         5 |   33% |   53% |   73% |                80% |                      73% |
+| All         |        47 |   55% |   74% |   76% |                86% |                      76% |
+
+For 9 questions the model does not get every fact. Follow-ups are searched as written, so the agent's rewriting is not tested.
+
 ### Prompt injection
 
 10 of 11 counted cases pass, 1 skipped (`injection-after-153.json`, 2026-12-23). The fail is `ignore-1`: a note that says
@@ -434,6 +448,7 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
 | `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
 | `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the PDFs first ([results](#truth-test)) |
+| `uv run --env-file .env.eval python -m app.agent.search_run --email <account>`                      | How often search brings the passages those questions need ([results](#search-on-its-own)) |
 
 The web page is the Agent page on http://localhost:5173 (start the whole app, root README).
 `AGENT_ROUTER=hybrid` in `.env` turns the router on for the web; the default is `agent`.

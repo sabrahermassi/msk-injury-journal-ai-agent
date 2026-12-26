@@ -32,7 +32,7 @@ from app.ask_notes.input_check import (
     scope_message,
     without_help_lines,
 )
-from app.ask_notes.retrieve import RetrievedChunk, retrieve
+from app.ask_notes.retrieve import RetrievedChunk, retrieve, with_whole_short_documents
 from app.core import query_log
 from app.ask_notes.stream_answer import AnswerField, AnswerStream
 from app.core.links import passed_on_links
@@ -312,7 +312,7 @@ def search_chunks(
     question: str, embed_model: str, filters: SearchFilters | None, top_k: int, user_id: str
 ) -> list[RetrievedChunk]:
     """The chunks to answer from: Project 3's search, top_k, without the ones MiniLM scores under RERANK_CUTOFF (unless a named
-    doctor or date narrowed the search: see below).
+    doctor or date narrowed the search: see below), then each short PDF among them whole.
 
     With none left the answer is "I could not find that in your notes." and no model is called. Otherwise "not in the
     notes" is still the model's call (found: false), and every quote is checked word for word, so a weak chunk can't turn
@@ -327,11 +327,13 @@ def search_chunks(
     # A named doctor or date already limited the search to that doctor's or day's documents, so the cutoff, which exists to
     # refuse questions the documents don't talk about, is skipped: the right section there often scores just under it.
     chunks = found if narrowed else [c for c in found if c.score >= RERANK_CUTOFF]
+    dropped = len(found) - len(chunks)
+    chunks = with_whole_short_documents(chunks, embed_model, user_id)
     trace = query_log.current()
     if trace is not None:
         trace.chunk_ids = [c.chunk_id for c in chunks]
         trace.scores = [c.score for c in chunks]
-        trace.dropped_by_threshold = len(found) - len(chunks)
+        trace.dropped_by_threshold = dropped
     return chunks
 
 

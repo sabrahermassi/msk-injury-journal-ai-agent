@@ -2,6 +2,7 @@
 
 import re
 from datetime import date
+from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -139,4 +140,47 @@ def retrieve(
             page=row[11], section_title=row[12], title=row[13], doctor=row[14],
         )
         for row in rows
+    ]
+
+
+# A short PDF is cut into pieces of one heading each (50 to 150 characters in the made-up ones), so search can find its title
+# and miss the finding two pieces down. 1500 keeps five such PDFs well inside the model's context.
+SHORT_DOCUMENT_CHARS = 1500
+SHORT_DOCUMENTS_SQL = """
+SELECT c.id, c.document_id, c.position, c.text, d.body_part, d.doc_date, c.page, c.section_title, d.original_name, d.doctor
+FROM chunks c
+JOIN documents d ON d.id = c.document_id
+WHERE d.user_id = %(user_id)s
+  AND c.embed_model = %(embed_model)s
+  AND d.id = ANY(%(ids)s)
+  AND (SELECT sum(length(x.text)) FROM chunks x WHERE x.document_id = d.id AND x.embed_model = %(embed_model)s) <= %(chars)s
+ORDER BY c.document_id, c.position
+"""
+
+
+def with_whole_short_documents(chunks: list[RetrievedChunk], embed_model: str, user_id: str) -> list[RetrievedChunk]:
+    """The chunks, then the rest of each short PDF among them. Added at the end: in reading order, title pieces pushed
+    the right passage out of the first 5 and the PDF golden run's recall fell from 0.92 to 0.83."""
+    ids = sorted({chunk.document_id for chunk in chunks if chunk.document_id is not None})
+    if not ids:
+        return chunks
+    params = {"user_id": user_id, "embed_model": embed_model, "ids": ids, "chars": SHORT_DOCUMENT_CHARS}
+    with connect(read_limits=True) as conn:
+        rows = conn.execute(SHORT_DOCUMENTS_SQL, params).fetchall()
+    whole: dict[int, list[tuple[Any, ...]]] = {}
+    for row in rows:
+        whole.setdefault(row[1], []).append(row)
+    given = {hit.chunk_id for hit in chunks}
+    best: dict[int, float] = {}
+    for hit in chunks:
+        if hit.document_id in whole:
+            best.setdefault(hit.document_id, hit.score)
+    return chunks + [
+        RetrievedChunk(
+            chunk_id=row[0], document_id=row[1], position=row[2], text=row[3], score=score, body_part=row[4],
+            severity=None, note_date=row[5], page=row[6], section_title=row[7], title=row[8], doctor=row[9],
+        )
+        for document_id, score in best.items()
+        for row in whole[document_id]
+        if row[0] not in given
     ]
