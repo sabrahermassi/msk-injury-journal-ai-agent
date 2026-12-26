@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from app.agent.agent import (
     ECHOED,
+    about_the_user,
     EMPTY_NUDGE,
     FAILED_CHECK,
     GAVE_UP,
@@ -1990,3 +1991,45 @@ def test_a_very_long_list_of_body_parts_still_fits_asknotes() -> None:
                                  "foot", "toe", "heel", "groin", "jaw", "eye")) + " " + "and more " * 50
     assert len(said) > 1_000
     AskNotesArgs(question=for_ask_notes(said))
+
+
+def lookup_registry(has_pdfs: bool) -> ToolRegistry:
+    registry = ToolRegistry("test-user", has_pdfs=lambda: has_pdfs)
+    registry.register(Tool("askNotes", "ask", AskNotesArgs, lambda args: "Answer: 11 October 2024."))
+    registry.register(Tool("askDatabase", "count", AskNotesArgs, lambda args: "1 row: 5"))
+    return registry
+
+
+@pytest.mark.parametrize(
+    ("question", "has_pdfs", "tool"),
+    [
+        ("When was my shoulder operation?", True, "askNotes"),
+        ("When was my shoulder operation?", False, "askDatabase"),
+        ("How many knee notes do I have?", True, "askDatabase"),
+        ("Which body part do I write about most often?", True, "askDatabase"),
+        ("When was that?", True, "askDatabase"),
+        ("What date do the clinic notes give for my operation?", True, "askNotes"),
+    ],
+)
+def test_with_pdfs_a_date_question_is_not_looked_up_in_typed_notes_alone(question: str, has_pdfs: bool, tool: str) -> None:
+    model = FakeModel(tool_call("askDatabase", question="x"), text("Done."))
+    result = run_agent(question, lookup_registry(has_pdfs), chat=model)
+
+    assert [step.tool for step in result.steps] == [tool]
+
+
+@pytest.mark.parametrize("question, about_me", [
+    ("What dose of codeine was I given?", True),
+    ("What did the scan of my right cuff find?", True),
+    ("What is a normal dose of codeine?", False),
+    ("Help me debug my Python code", False),
+])
+def test_my_own_medicine_or_scan_is_about_the_user(question: str, about_me: bool) -> None:
+    assert about_the_user(question) is about_me
+
+
+def test_my_own_scan_called_off_topic_is_searched_by_code() -> None:
+    model = FakeModel(text(OUT_OF_SCOPE), text("I could not find that in your notes."))
+    result = run_agent("What did the scan of my right cuff find?", lookup_registry(has_pdfs=False), chat=model)
+    assert [step.tool for step in result.steps] == ["askNotes"]
+    assert result.answer != OUT_OF_SCOPE

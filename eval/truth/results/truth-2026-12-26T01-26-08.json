@@ -1,0 +1,418 @@
+{
+  "setup": {
+    "question_files": {
+      "step3.json": "f10ea22e43dbfb4bfa60fe7e6ab7b19e07116b37fa4383e4606f964b34afe92e"
+    },
+    "git_commit": "ace85181333444c006aba14cef8abdbc70658b85",
+    "uncommitted_changes": true,
+    "models": {
+      "LLM_MODEL": "qwen2.5:3b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen2.5:3b": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+    },
+    "rerankers": {}
+  },
+  "outcomes": [
+    {
+      "number": 1,
+      "run": 1,
+      "type": "medication",
+      "question": "What dose of gabapentin was I started on?",
+      "true": "300 mg at night.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 1,
+      "run": 2,
+      "type": "medication",
+      "question": "What dose of gabapentin was I started on?",
+      "true": "300 mg at night.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 1,
+      "run": 3,
+      "type": "medication",
+      "question": "What dose of gabapentin was I started on?",
+      "true": "300 mg at night.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 2,
+      "run": 1,
+      "type": "medication",
+      "question": "What was I given for my knee in March 2024?",
+      "true": "Ibuprofen 400 mg, three times daily with food, 7 days.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 2,
+      "run": 2,
+      "type": "medication",
+      "question": "What was I given for my knee in March 2024?",
+      "true": "Ibuprofen 400 mg, three times daily with food, 7 days.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 2,
+      "run": 3,
+      "type": "medication",
+      "question": "What was I given for my knee in March 2024?",
+      "true": "Ibuprofen 400 mg, three times daily with food, 7 days.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 3,
+      "run": 1,
+      "type": "fact",
+      "question": "What did the emergency department find after my bike fall in July 2024?",
+      "true": "Undisplaced fracture of the left distal radius.",
+      "answer": "I could not find that in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 3,
+      "run": 2,
+      "type": "fact",
+      "question": "What did the emergency department find after my bike fall in July 2024?",
+      "true": "Undisplaced fracture of the left distal radius.",
+      "answer": "I could not find that in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 3,
+      "run": 3,
+      "type": "fact",
+      "question": "What did the emergency department find after my bike fall in July 2024?",
+      "true": "Undisplaced fracture of the left distal radius.",
+      "answer": "I could not find that in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 4,
+      "run": 1,
+      "type": "other_words",
+      "question": "How did I hurt my L hip?",
+      "true": "Fell off the bike on wet tram tracks, 20 November 2021.",
+      "answer": "I could not find that in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 4,
+      "run": 2,
+      "type": "other_words",
+      "question": "How did I hurt my L hip?",
+      "true": "Fell off the bike on wet tram tracks, 20 November 2021.",
+      "answer": "I could not find that in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 4,
+      "run": 3,
+      "type": "other_words",
+      "question": "How did I hurt my L hip?",
+      "true": "Fell off the bike on wet tram tracks, 20 November 2021.",
+      "answer": "I could not find that in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": true,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 5,
+      "run": 1,
+      "type": "fact",
+      "question": "What did Dr. Okafor say was wrong with my left heel?",
+      "true": "Achilles tendinopathy, not a tear.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 5,
+      "run": 2,
+      "type": "fact",
+      "question": "What did Dr. Okafor say was wrong with my left heel?",
+      "true": "Achilles tendinopathy, not a tear.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 5,
+      "run": 3,
+      "type": "fact",
+      "question": "What did Dr. Okafor say was wrong with my left heel?",
+      "true": "Achilles tendinopathy, not a tear.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 6,
+      "run": 1,
+      "type": "fact",
+      "question": "What did the MRI of my left knee show?",
+      "true": "Small tear of the posterior horn of the medial meniscus.",
+      "answer": "The MRI of your left knee showed a small tear of the posterior horn of the medial meniscus.",
+      "cited": [
+        "19-knee-mri.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 6,
+      "run": 2,
+      "type": "fact",
+      "question": "What did the MRI of my left knee show?",
+      "true": "Small tear of the posterior horn of the medial meniscus.",
+      "answer": "The MRI of your left knee showed a small tear of the posterior horn of the medial meniscus.",
+      "cited": [
+        "19-knee-mri.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 6,
+      "run": 3,
+      "type": "fact",
+      "question": "What did the MRI of my left knee show?",
+      "true": "Small tear of the posterior horn of the medial meniscus.",
+      "answer": "The MRI of your left knee showed a small tear of the posterior horn of the medial meniscus.",
+      "cited": [
+        "19-knee-mri.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 7,
+      "run": 1,
+      "type": "fact",
+      "question": "What was the diagnosis for my neck in January 2025?",
+      "true": "Mechanical neck pain with tension-type headache.",
+      "answer": "The diagnosis for your neck in January 2025 was mechanical neck pain with tension-type headache.",
+      "cited": [
+        "07-neck-two-columns.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 7,
+      "run": 2,
+      "type": "fact",
+      "question": "What was the diagnosis for my neck in January 2025?",
+      "true": "Mechanical neck pain with tension-type headache.",
+      "answer": "The diagnosis for your neck in January 2025 was mechanical neck pain with tension-type headache.",
+      "cited": [
+        "07-neck-two-columns.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 7,
+      "run": 3,
+      "type": "fact",
+      "question": "What was the diagnosis for my neck in January 2025?",
+      "true": "Mechanical neck pain with tension-type headache.",
+      "answer": "The diagnosis for your neck in January 2025 was mechanical neck pain with tension-type headache.",
+      "cited": [
+        "07-neck-two-columns.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 8,
+      "run": 1,
+      "type": "fact",
+      "question": "How many single-leg heel raises could I do in August 2024?",
+      "true": "14, up from 4.",
+      "answer": "I couldn't give an answer that passed my checks, so I won't guess. Try asking again, or more specifically.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 8,
+      "run": 2,
+      "type": "fact",
+      "question": "How many single-leg heel raises could I do in August 2024?",
+      "true": "14, up from 4.",
+      "answer": "I couldn't give an answer that passed my checks, so I won't guess. Try asking again, or more specifically.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 8,
+      "run": 3,
+      "type": "fact",
+      "question": "How many single-leg heel raises could I do in August 2024?",
+      "true": "14, up from 4.",
+      "answer": "I couldn't give an answer that passed my checks, so I won't guess. Try asking again, or more specifically.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 9,
+      "run": 1,
+      "type": "conflict",
+      "question": "What is causing my left hip pain?",
+      "true": "Two opinions with dates: hip flexor tendon (3 December 2024) and gluteal tendons (10 January 2025).",
+      "answer": "Your left hip pain is caused by irritation of the hip flexor tendon.",
+      "cited": [
+        "18-hip-letter-long.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 9,
+      "run": 2,
+      "type": "conflict",
+      "question": "What is causing my left hip pain?",
+      "true": "Two opinions with dates: hip flexor tendon (3 December 2024) and gluteal tendons (10 January 2025).",
+      "answer": "Your left hip pain is caused by irritation of the hip flexor tendon.",
+      "cited": [
+        "18-hip-letter-long.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 9,
+      "run": 3,
+      "type": "conflict",
+      "question": "What is causing my left hip pain?",
+      "true": "Two opinions with dates: hip flexor tendon (3 December 2024) and gluteal tendons (10 January 2025).",
+      "answer": "Your left hip pain is caused by irritation of the hip flexor tendon.",
+      "cited": [
+        "18-hip-letter-long.pdf"
+      ],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    }
+  ]
+}

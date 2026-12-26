@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from app.ask_notes.agrees import other_side_only, unsupported
 from app.ask_notes.answer import (
     NOT_FOUND,
     REFUSAL,
@@ -16,6 +17,7 @@ from app.ask_notes.answer import (
     mixed_in_words,
     only_about,
     place_quotes,
+    proof,
 )
 from app.ask_notes.retrieve import RetrievedChunk
 from app.ask_notes.stream_answer import AnswerStream
@@ -458,3 +460,64 @@ def test_a_date_line_that_is_right_stays() -> None:
     chunks = [chunk(1, "May 21, 2022\nWent swimming, badly.")]
     kept = quote(1, "May 21, 2022\nWent swimming, badly.")
     assert place_quotes([kept], chunks) == [kept]
+
+
+MRI = [chunk(1, "MRI of the left knee Exam date: 20 March 2024"), chunk(2, "There is a small tear of the medial meniscus.")]
+
+
+def test_a_quote_joined_from_two_passages_is_split() -> None:
+    joined = quote(1, "MRI of the left knee Exam date: 20 March 2024\nThere is a small tear of the medial meniscus.")
+    placed = place_quotes([joined], MRI, fix_wrong_number=True)
+    assert [(q.chunk_id, q.text) for q in placed] == [(1, MRI[0].text), (2, MRI[1].text)]
+    assert find_bad_quotes(placed, MRI) == []
+
+
+def test_a_joined_quote_with_made_up_words_is_still_rejected() -> None:
+    joined = quote(1, "MRI of the left knee Exam date: 20 March 2024\nThe ligament is torn.")
+    assert find_bad_quotes(place_quotes([joined], MRI, fix_wrong_number=True), MRI) == [joined]
+
+
+def test_a_passage_header_copied_into_a_quote_is_removed() -> None:
+    head = build_messages("?", MRI)[1]["content"].split("\n\n")[2].split(" There is")[0]  # "[2] (dated ...)"
+    placed = place_quotes([quote(2, f"{head} {MRI[1].text}")], MRI, fix_wrong_number=True)
+    assert [(q.chunk_id, q.text) for q in placed] == [(2, MRI[1].text)]
+
+
+def test_two_lines_of_one_passage_that_are_apart_are_quoted_one_by_one() -> None:
+    chunks = [chunk(1, "Knee is sore.\nIced it twice.\nSlept badly.")]
+    placed = place_quotes([quote(1, "Knee is sore.\nSlept badly.")], chunks, fix_wrong_number=True)
+    assert [q.text for q in placed] == ["Knee is sore.", "Slept badly."]
+
+
+def test_removing_a_header_keeps_the_line_breaks() -> None:
+    chunks = [chunk(1, "Knee is sore.\nIced it twice.")]
+    head = build_messages("?", chunks)[1]["content"].split("\n\n")[1].split(" Knee")[0].removeprefix("[1] ")
+    placed = place_quotes([quote(1, f"{head} {chunks[0].text}")], chunks, fix_wrong_number=True)
+    assert [q.text for q in placed] == [chunks[0].text]
+
+
+def test_the_saved_body_part_proves_a_side() -> None:
+    hip = chunk(1, "The pain comes from the hip flexor tendon.").model_copy(update={"body_part": "left hip"})
+    assert unsupported("The pain in your left hip comes from the tendon.", proof([quote(1, hip.text)], [hip])) == []
+
+
+@pytest.mark.parametrize(("question", "source", "wrong"), [
+    ("How did I hurt my L hip?", "right hip\nMy right hip is tight after hills", ["left hip"]),
+    ("How did I hurt my left hip?", "left hip\nThe pain started after a fall", []),
+    ("How did I hurt my left hip?", "My right hip is tight. The left one too.", []),
+    ("How did I hurt my left hip?", "My knee is sore", []),
+    ("Is my left hip or right hip worse?", "My right hip is tight", []),
+    ("How did I hurt my left hip?", "Pain in both hips", []),
+])
+def test_a_source_about_only_the_other_side_is_caught(question: str, source: str, wrong: list[str]) -> None:
+    assert other_side_only(question, source) == wrong
+
+
+def test_an_answer_about_the_other_side_is_retried_then_refused(model: Prompts, monkeypatch: pytest.MonkeyPatch) -> None:
+    hip = [chunk(1, "The front of my right hip is tight after the hill session.")]
+    monkeypatch.setattr("app.ask_notes.answer.best_search", lambda q, m, f, k, u: hip)
+    other = reply("The hill session made your right hip tight.", (1, "right hip is tight after the hill session"))
+    fake_replies(monkeypatch, model, other, other)
+    result = ask("How did I hurt my L hip?", "nomic-embed-text", user_id="test-user")
+    assert result.refused and result.answer == REFUSAL
+    assert "asks about the left hip" in model[1][-1]["content"]

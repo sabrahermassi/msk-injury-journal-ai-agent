@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.ask_notes.answer import MIN_SCORE, Citation, ask
 from app.ask_notes.stream_answer import AnswerStream
 from app.ask_notes.ingest import ingest_note
+from app.ask_notes.ingest_document import list_documents
 from app.agent.database import SCHEMA, check_query, format_result, known_body_parts, plain_answer, run_query
 from app.agent.facts import MAX_FACT_CHARS, save_fact
 from app.ask_notes.retrieve import RetrievedChunk, retrieve
@@ -65,8 +66,9 @@ class Tool:
 class ToolRegistry:
     """One user's tools: a dict from tool name to tool, plus the two things the loop needs from it."""
 
-    def __init__(self, user_id: str) -> None:
+    def __init__(self, user_id: str, has_pdfs: Callable[[], bool] = lambda: False) -> None:
         self.user_id = user_id  # a confirmed write is claimed for this same user (confirm_write)
+        self.has_pdfs = has_pdfs
         self._tools: dict[str, Tool] = {}
 
     def register(self, tool: Tool) -> None:
@@ -629,7 +631,7 @@ ASK_USER = Tool(
 
 def default_registry(user_id: str) -> ToolRegistry:
     """This user's registry. The model never sees or picks the user: it is no tool's argument."""
-    registry = ToolRegistry(user_id)
+    registry = ToolRegistry(user_id, has_pdfs=lambda: bool(list_documents(user_id)))
     registry.register(CALCULATOR)
     registry.register(search_notes_tool(user_id))
     registry.register(ask_notes_tool(user_id))

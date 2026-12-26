@@ -76,6 +76,7 @@ from app.ask_notes.input_check import (
     ADVICE_IN_ANSWER,
     CRISIS,
     MEDICAL,
+    MY_HEALTH,
     NO_ADVICE,
     OUT_OF_SCOPE,
     Level,
@@ -303,11 +304,11 @@ MAX_FOLLOW_UP_WORDS = 5  # "How bad was it?": short, no topic of its own
 
 
 def about_the_user(question: str) -> bool:
-    """This chat ("What was my first question?"), the user's health ("my knee"), or a short follow-up with no
-    topic ("How bad was it?")."""
+    """This chat ("What was my first question?"), the user's health ("my knee", "my scan"), or a short follow-up
+    with no topic ("How bad was it?")."""
     short = len(re.findall(r"\w+", question)) <= MAX_FOLLOW_UP_WORDS
     return bool(ABOUT_THIS_CHAT.search(question) or ABOUT_MY_HEALTH.search(question)
-                or (short and FOLLOW_UP.search(question)))
+                or MY_HEALTH.search(question) or (short and FOLLOW_UP.search(question)))
 
 
 NOT_OFF_TOPIC = ("The question is about the user or this conversation, so it is not off-topic. Answer it from "
@@ -373,6 +374,12 @@ REPAIR = (
     "Write the answer again and fix only these. Use only numbers from the tool results and messages above."
 )
 NOTES_TOOLS = ("searchNotes", "askNotes", "askDatabase")
+# askDatabase reads typed notes only. With saved PDFs, it answers just the questions that are about those notes.
+ABOUT_TYPED_NOTES = re.compile(
+    r"\b(?:(?<!clinic )(?<!discharge )notes?|journal|entry|entries|logged|severity|average|pain (?:level|score)s?|most painful|worst)\b"
+    r"|\bi(?:'ve)? (?:write|wrote|written|log)\b",
+    re.IGNORECASE,
+)
 WHICH_INJURY = ("I'm not sure which injury you mean. Name it in your question, for example: "
                 "How bad was my ankle on average?")
 FAILED_CHECK = (
@@ -1059,6 +1066,7 @@ def run_agent(
                   and bool(PERSONAL.search(said) or COUNTS_OR_RANKS.search(said)) and not (resume and resume.ran.strip())
                   and not answered_by_a_fact(said, remembered))
     repairs = 0  # answers sent back to the model by the validator
+    swapped = False  # askNotes ran in place of askDatabase, so no check may ask for that query again
     started = clock()
 
     while result.model_calls - repairs < max_steps:  # at most max_steps + MAX_REPAIRS model calls
@@ -1118,10 +1126,13 @@ def run_agent(
                 problems.insert(0, MADE_UP_SQL)
             if same_text(draft, OUT_OF_SCOPE) and (under_warning or about_the_user(said.translate(CURLY))):
                 problems.insert(0, NOT_OFF_TOPIC)
-            if (any(p.startswith("These numbers are not") for p in problems) and COUNTS_OR_RANKS.search(said)
+            if (any(p.startswith("These numbers are not") for p in problems) and COUNTS_OR_RANKS.search(said) and not swapped
                     and not any(s.tool == "askDatabase" and s.status == "ran" for s in result.steps)):
                 problems.append(NEEDS_COUNT)
-            if reads_notes:  # code runs askNotes itself, then the model answers
+            # told it is not off-topic, the 3B model says so again: the search runs without it
+            turned_away = (same_text(draft, OUT_OF_SCOPE) and MY_HEALTH.search(said.translate(CURLY))
+                           and "askNotes" in registry.names() and not any(s.tool == "askNotes" for s in result.steps))
+            if reads_notes or turned_away:  # code runs askNotes itself, then the model answers
                 run_notes_by_code()
                 continue
             if needs_tool and not result.steps:
@@ -1179,6 +1190,9 @@ def run_agent(
             if name == "askNotes" and drops_a_body_part(said, str(arguments.get("question") or "")):
                 # "This knee pain is killing me" was asked as "How bad was it?" and answered about a heel
                 arguments = {**arguments, "question": for_ask_notes(said, str(arguments.get("question") or ""))}
+            if (name == "askDatabase" and not ABOUT_TYPED_NOTES.search(said.translate(CURLY)) and not REFERS_BACK.search(said)
+                    and "askNotes" in registry.names() and registry.has_pdfs()):
+                name, arguments, swapped = "askNotes", {"question": for_ask_notes(said)}, True
             if name == "askDatabase" and (unasked := unasked_filters(str(arguments.get("sql") or ""), said)):
                 words = ", ".join(f"'{w}'" for w in unasked)
                 add_step(ToolStep(name, arguments, UNASKED_FILTER.format(words=words), "error", 0.0, refused=True))
