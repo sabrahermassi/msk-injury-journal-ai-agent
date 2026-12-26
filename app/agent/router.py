@@ -21,6 +21,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import AsyncIterator, Callable, Coroutine
@@ -213,6 +214,9 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
             result.answer, result.stop_reason, result.citations = FAILED_CHECK, "failed_check", []
             remembered = for_memory(result.answer, result.stop_reason)
         if result.stop_reason == "answered":
+            # after another lookup too, the quoted notes may not be what the answer rests on
+            if [s.tool for s in result.steps if s.status == "ran"] == ["askNotes"]:
+                result.answer = with_note_dates(question, result.answer, result.citations)
             remembered = with_sources(remembered, result.citations)
     except Exception:
         if paused is not None:  # the run failed, not the user: keep the question so a retry still answers it
@@ -248,6 +252,27 @@ def answer(question: str, conversation: Conversation, emit: Any, user_id: str, c
     else:
         keep_reply()
     return result
+
+
+# not every "when": "What hurts when I run?" asks for no date
+ASKS_WHEN = re.compile(r"^\W*(?:(?:and|so) )?when\b|\bwhen\W*$|\bsince when\b|\b(?:come|came) back\b", re.IGNORECASE)
+FULL_DATE = re.compile(r"\b\d{4}\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}\b",
+                       re.IGNORECASE)
+MAX_DATES = 3  # more than this and the list says less than the Sources panel
+
+
+def with_note_dates(question: str, answer: str, citations: list[Citation]) -> str:
+    """The quoted notes' and documents' dates, when the user asks when and the answer gives no date: "You went back in January"."""
+    if not ASKS_WHEN.search(question) or FULL_DATE.search(answer) or answer in (NOT_FOUND, REFUSAL, ADVICE_IN_ANSWER, NOTES_UNSEARCHED, *REFUSALS):
+        return answer
+    notes = sorted({c.note_date for c in citations if c.document_id is None and c.note_date})
+    documents = sorted({c.doc_date for c in citations if c.document_id is not None and c.doc_date})
+    if not 0 < len(notes) + len(documents) <= MAX_DATES:
+        return answer
+    sources = " and ".join(f"your {kind}{'s' if len(days) > 1 else ''} of "
+                           + " and ".join(f"{day:%B} {day.day}, {day.year}" for day in days)
+                           for kind, days in (("note", notes), ("document", documents)) if days)
+    return f"{answer} (From {sources}.)"
 
 
 def with_sources(remembered: str, citations: list[Citation]) -> str:

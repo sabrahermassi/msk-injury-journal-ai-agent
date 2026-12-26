@@ -273,7 +273,10 @@ def searched_for(sql: str) -> str:
 
 NOTHING_FOUND = "Nothing in your journal matches. Try naming a body part, or search your journal for your own words."
 # rows can match with that field left empty, so this does not say that no note matched
-NO_VALUE = "Your journal has no value for that. Try naming a body part, or search your journal for your own words."
+NO_VALUE = ("I couldn't get a value for that from your journal. Try asking for one thing at a time, naming a body part, "
+            "or search your journal for your own words.")
+# column names the database makes up, as the user reads them
+COLUMN_LABELS = {"?column?": "Result", "avg": "Average", "max": "Highest", "min": "Lowest", "count": "Count", "sum": "Total"}
 
 
 def shown(value: Any) -> str:
@@ -301,7 +304,8 @@ def plain_answer(result: QueryResult) -> str:
             return f"{notes}."
         if value is None:  # max() or avg() over no rows, or over rows where the field is empty
             return NO_VALUE
-        name = result.columns[0].replace("_", " ").capitalize()
+        column = result.columns[0]
+        name = COLUMN_LABELS.get(column, column.replace("_", " ").capitalize())
         return f"{name}: {shown(value)}"
     found = f"{len(result.rows)} result{'' if len(result.rows) == 1 else 's'}"
     header = f"{found} (the first {ROW_LIMIT}):" if result.more else f"{found}:"

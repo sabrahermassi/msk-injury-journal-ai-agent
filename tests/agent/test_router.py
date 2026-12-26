@@ -26,8 +26,10 @@ from app.agent.agent import (
     ToolStep,
     run_with_timeout,
 )
-from app.ask_notes.answer import AskResult, Citation
-from app.ask_notes.input_check import CRISIS, MEDICAL, OUT_OF_SCOPE
+from app.agent.memory import NOTES_UNSEARCHED
+from app.agent.router import with_note_dates
+from app.ask_notes.answer import NOT_FOUND, AskResult, Citation
+from app.ask_notes.input_check import ADVICE_IN_ANSWER, CRISIS, MEDICAL, OUT_OF_SCOPE
 from app.agent import chat as chat_module
 from app.agent import tools
 from app.agent.chat import LEFT_PENDING, NOT_SAVED
@@ -1131,3 +1133,44 @@ def test_leaving_the_stream_marks_the_run_as_stopped(monkeypatch: pytest.MonkeyP
 
     asyncio.run(leave_after_the_first_step())
     assert seen == [True]
+
+
+@pytest.mark.parametrize(("question", "answer", "added"), [
+    ("Did my back pain come back?", "It was a 4 out of 10.", " (From your note of December 13, 2022.)"),
+    ("When did I go back to running?", "In January.", " (From your note of December 13, 2022.)"),
+    ("When did it start?", "On December 13, 2022.", ""),
+    ("What helped my back?", "Heat.", ""),
+    ("What hurts when I run?", "The knee.", ""),
+    ("SHOULDER PAIN WHEN", "It was lifting.", " (From your note of December 13, 2022.)"),
+])
+def test_a_when_question_gets_the_quoted_note_date(question: str, answer: str, added: str) -> None:
+    quoted = Citation(note_id=1, chunk_id=1, start=0, end=4, quote="Back", note_date=date(2022, 12, 13))
+    assert with_note_dates(question, answer, [quoted]) == answer + added
+
+
+@pytest.mark.parametrize(("tools_run", "dated"), [(["askNotes"], True), (["askNotes", "askDatabase"], False)])
+def test_note_dates_are_added_only_when_asknotes_alone_ran(tools_run: list[str], dated: bool,
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    def agent(question: str, registry: ToolRegistry, **options: Any) -> AgentResult:
+        quoted = Citation(note_id=1, chunk_id=1, start=0, end=4, quote="Back", note_date=date(2022, 12, 13))
+        tools._citations.get().append(quoted)  # type: ignore[union-attr]
+        steps = [ToolStep(name, {}, "ok", "ran", 0.0) for name in tools_run]
+        return AgentResult("In winter.", "answered", 2, steps=steps)
+
+    monkeypatch.setattr(agent_router, "run_agent", agent)
+    answer = ask("When did it start?", str(uuid.uuid4()))[-1]["answer"]
+    assert ("December 13, 2022" in answer) is dated
+
+
+@pytest.mark.parametrize("fixed", [NOT_FOUND, ADVICE_IN_ANSWER, NOTES_UNSEARCHED])
+def test_a_fixed_message_gets_no_note_date(fixed: str) -> None:
+    quoted = Citation(note_id=1, chunk_id=1, start=0, end=4, quote="Back", note_date=date(2022, 12, 13))
+    assert with_note_dates("When did it start?", fixed, [quoted]) == fixed
+
+
+def test_a_documents_date_is_not_called_a_note() -> None:
+    mri = Citation(document_id=4, chunk_id=2, quote="MRI", page=1, doc_date=date(2023, 3, 2))
+    note = Citation(note_id=1, chunk_id=1, start=0, end=4, quote="Back", note_date=date(2022, 12, 13))
+    assert with_note_dates("When was my MRI?", "In spring.", [mri]) == "In spring. (From your document of March 2, 2023.)"
+    assert with_note_dates("When was my MRI?", "In spring.", [mri, note]) == (
+        "In spring. (From your note of December 13, 2022 and your document of March 2, 2023.)")

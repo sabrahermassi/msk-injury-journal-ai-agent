@@ -144,3 +144,9 @@ def test_a_long_run_of_spaces_before_a_body_part() -> None:
     assert check_body_part(f"came{gap}x{gap}back from a run, knee sore", None, hurts=True) == "knee"
     assert check_body_part(f"came{gap}back, knee sore", None, hurts=True) == "knee"
     assert check_body_part(f"on the other{gap}hand, knee sore", None, hurts=True) == "knee"
+
+
+@pytest.mark.parametrize(("saved", "expected"), [("l hip", "left hip"), ("R. wrist", "right wrist"), ("lower back", "lower back"),
+                                                 ("l spine", "l spine"), ("L 4", "l 4")])
+def test_a_short_side_is_written_out(saved: str, expected: str) -> None:
+    assert check_body_part("It hurts, pain 3: hip, wrist, lower back, l spine, L 4.", saved, True) == expected

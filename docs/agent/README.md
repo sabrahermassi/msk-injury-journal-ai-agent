@@ -79,6 +79,15 @@ flowchart TB
   notes, code runs askNotes with the question at once; otherwise the model is asked once more, and a second
   empty reply stops the run. The steps say "empty reply, ran askNotes", "empty reply, asked again" or
   "empty reply again, stopped", and the log keeps how many tokens the model wrote (no text), to find why.
+- **When code steps in**: askNotes gets your own words when the model's rewording drops a body part you
+  named. A count or ranking made up without a tool, in a chat with earlier messages, is asked again without
+  them (saved facts are kept). A refused query on a question that counts nothing is answered by askNotes. A
+  follow-up like "How bad was it?" or "What helped that one?" keeps the chat in the first case and is not
+  searched on its own in the second.
+- **Dates on "when" answers**: an answer to "when…" or "did it come back" that gives no date gets the dates of
+  the notes and documents it quotes, added by code (at most three, and only when askNotes was the one lookup).
+- **Medical warning with nothing found**: the page shows the warning alone, without "I could not find that in
+  your notes." or the search button under it.
 - **askDatabase filters**: a text filter in the SQL (`'%ankle%'`) must be a word of your newest message.
   One copied from an earlier question is refused and the model writes the query again. Dates and numbers
   are not checked ("March 2026" is written `'2026-03-01'`). To list a month's notes, the tool's description
@@ -177,7 +186,7 @@ holds the user's earlier questions, so a name from one of those passes.
 
 Two queries are sent back before they run: one that filters on a word you didn't use, and one single average for a question about
 "better" or "worse", which needs the pain by date. The answer to a query rounds an average to one decimal, and says
-"Your journal has no value for that" when there is no value.
+"I couldn't get a value for that from your journal" when there is no value.
 
 ## Clarifying questions in detail
 

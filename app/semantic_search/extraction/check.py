@@ -151,6 +151,9 @@ def first_part(text: str) -> str | None:
     return None
 
 
+SHORT_SIDE = re.compile(r"^([lr])\.? (?!spine|\d)")  # "L spine" and "L 4" are the lower spine, not the left
+
+
 def check_body_part(text: str, saved: str | None, hurts: bool) -> str | None:
     """What the text supports, never more:
     - one "left knee" in the text wins;
@@ -160,6 +163,8 @@ def check_body_part(text: str, saved: str | None, hurts: bool) -> str | None:
     A note that does not state a pain level (hurts) gets a body part only if the model gave one:
     "left wrist extension exercises" is not an injury."""
     kept = plain(saved) if saved and saved.strip() else None
+    if kept:  # "l hip" and "left hip" were counted as two places
+        kept = SHORT_SIDE.sub(lambda m: "left " if m[1] == "l" else "right ", kept)
     fill = kept is not None or hurts
     phrases = {f"{m[1].lower()} {plain(m[2])}" for m in SIDE_PART.finditer(text)}
     if len(phrases) == 1 and fill:

@@ -87,8 +87,10 @@ from app.ask_notes.input_check import (
     without_help_lines,
     undoes_warning,
 )
-from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED
+from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED, facts_only
 from app.agent.tools import (
+    GOING_BACK,
+    MAX_QUESTION_CHARS,
     NOT_ANSWERED,
     ReadsGate,
     ToolRegistry,
@@ -851,6 +853,36 @@ def unasked_filters(sql: str, said: str) -> list[str]:
     return found
 
 
+def parts_said(said: str) -> list[str]:
+    """The body parts the user named. "Did it come back?" names none."""
+    return list(dict.fromkeys(part.lower() for part in BODY_PART.findall(GOING_BACK.sub(" ", said))))
+
+
+def drops_a_body_part(said: str, rewritten: str) -> bool:
+    """True if the model's rewording lost a body part the user named."""
+    return any(part.removesuffix("s") not in rewritten.lower() for part in parts_said(said))
+
+
+MAX_PARTS_CHARS = 200  # many body parts in one question must not fill askNotes' limit
+
+
+def for_ask_notes(said: str, rewritten: str = "") -> str:
+    """The user's words, or when too long for askNotes, a shorter question that still names their body parts."""
+    if len(said) <= MAX_QUESTION_CHARS:
+        return said
+    parts = ", ".join(parts_said(said))
+    tail = f" ({parts[:MAX_PARTS_CHARS]})" if parts else ""
+    return (rewritten or said)[:MAX_QUESTION_CHARS - len(tail)] + tail
+
+
+# Words that lean on an earlier message: "the worst one", "of those", "What was the highest?"
+REFERS_BACK = re.compile(
+    r"\b(?:it|its|that|those|these|them|one|ones|same|then)\b|(?<!are )(?<!is )(?<!were )(?<!was )\bthere\b|\bthis\b(?! (?:year|month|week)\b)"
+    r"|^\W*(?:and|so|but|what about|how about)\b|\bthe (?:worst|highest|lowest|first|last|most|least)\W*$",
+    re.IGNORECASE,
+)
+
+
 def run_agent(
     question: str,
     registry: ToolRegistry,
@@ -999,13 +1031,14 @@ def run_agent(
         """Code runs askNotes with the question, as if the model had called it."""
         emit({"type": "check", "round": repairs + 1, "problems": [RAN_ASK_NOTES]})
         clear_draft()
+        arguments = {"question": for_ask_notes(said)}
         result.messages[-1] = {"role": "assistant", "content": "",
-                               "tool_calls": [{"function": {"name": "askNotes", "arguments": {"question": said}}}]}
+                               "tool_calls": [{"function": {"name": "askNotes", "arguments": arguments}}]}
         tool_started = clock()
         # after a clarifying question, `said` is the question with the reply ("How is my knee?\n
         # My left knee"); `question` alone would be the reply only
-        content, status = run_tool("askNotes", {"question": said})
-        add_step(ToolStep("askNotes", {"question": said}, content, status, round(clock() - tool_started, 3)))
+        content, status = run_tool("askNotes", arguments)
+        add_step(ToolStep("askNotes", arguments, content, status, round(clock() - tool_started, 3)))
 
     advised = False  # an answer or a question of this run already gave medical advice
 
@@ -1098,6 +1131,12 @@ def run_agent(
             emit({"type": "check", "round": repairs + 1, "problems": problems})
             # decided only when the run would end: until then the repairs may get a failed query run again
             if unsearched() and (not problems or repairs >= MAX_REPAIRS):
+                # "When did I get back from the ski trip?" went to a query that was refused: the notes can still answer it
+                if (not COUNTS_OR_RANKS.search(said) and not REFERS_BACK.search(said)  # "it" alone can't be searched
+                        and not broke() and "askNotes" in registry.names()
+                        and not any(s.tool == "askNotes" for s in result.steps)):
+                    run_notes_by_code()
+                    continue
                 clear_draft()
                 filtered = any(s.refused and s.result != TOO_MANY_CALLS for s in result.steps)
                 if filtered and not broke() and not BODY_PART.search(said) and asked < MAX_CLARIFICATIONS:
@@ -1122,6 +1161,12 @@ def run_agent(
                 result.stop_reason = "failed_check"
                 return result
             repairs += 1
+            if (repairs == 1 and resume is None and history and needs_tool and not result.steps and COUNTS_OR_RANKS.search(said)
+                    and not REFERS_BACK.search(said)):
+                # In a long chat the 3B model counted from memory and made up the query; asked alone it ran the real one
+                result.messages[1:1 + len(history)] = facts_only(history)
+                result.messages.pop()  # the made-up draft
+                continue
             result.messages.append({"role": "user", "content": REPAIR.format(problems="\n".join(problems))})
             continue
 
@@ -1131,6 +1176,9 @@ def run_agent(
             if number > MAX_CALLS_PER_REPLY:
                 add_step(ToolStep(name, arguments, TOO_MANY_CALLS, "error", 0.0, refused=True))
                 continue
+            if name == "askNotes" and drops_a_body_part(said, str(arguments.get("question") or "")):
+                # "This knee pain is killing me" was asked as "How bad was it?" and answered about a heel
+                arguments = {**arguments, "question": for_ask_notes(said, str(arguments.get("question") or ""))}
             if name == "askDatabase" and (unasked := unasked_filters(str(arguments.get("sql") or ""), said)):
                 words = ", ".join(f"'{w}'" for w in unasked)
                 add_step(ToolStep(name, arguments, UNASKED_FILTER.format(words=words), "error", 0.0, refused=True))

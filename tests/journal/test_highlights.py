@@ -61,6 +61,13 @@ def test_a_quote_that_is_not_word_for_word_is_dropped() -> None:
     assert attempt.kept == [] and attempt.dropped == 1
 
 
+def test_a_wrong_date_line_is_never_shown_in_a_highlight() -> None:
+    picks = parse(reply(item(1, "helped", "May 21, 2022\nI iced it for 20 minutes.")))
+    assert picks is not None
+    attempt = check(picks, [passage(1, "I iced it for 20 minutes.")])
+    assert [h.quote for h in attempt.kept] == ["I iced it for 20 minutes."]
+
+
 def test_a_wrong_note_number_is_mended_when_one_note_holds_the_words() -> None:
     attempt = check(parse(reply(item(2, "treatment", "I iced it for 20 minutes."))) or [], CHUNKS)
     assert [h.note_id for h in attempt.kept] == [10] and attempt.dropped == 0
