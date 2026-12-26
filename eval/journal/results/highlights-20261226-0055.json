@@ -1,0 +1,133 @@
+{
+  "injuries": 10,
+  "labelled_sentences": 48,
+  "found": 33,
+  "recall": 0.688,
+  "right_tag_of_found": 21,
+  "items_shown": 43,
+  "items_dropped": 3,
+  "could_not_check": 0,
+  "seconds_mean": 3.3,
+  "seconds_max": 4.9,
+  "model": "qwen2.5:3b",
+  "made_with": {
+    "question_files": {
+      "eval/journal/highlights.json": "4cdc8254a715b27efcf152fdc1db241f94561bed53970ffa890c4de03ed9f78a"
+    },
+    "git_commit": "05d815b175bc778e0a02ab148b20d312ac5d13dc",
+    "uncommitted_changes": false,
+    "models": {
+      "LLM_MODEL": "qwen2.5:3b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen2.5:3b": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+    },
+    "rerankers": {}
+  },
+  "per_injury": [
+    {
+      "body_part": "knee",
+      "status": "ok",
+      "labelled": 6,
+      "found": 2,
+      "right_tag": 2,
+      "shown": 3,
+      "dropped": 0,
+      "seconds": 2.0
+    },
+    {
+      "body_part": "ankle",
+      "status": "ok",
+      "labelled": 4,
+      "found": 3,
+      "right_tag": 3,
+      "shown": 5,
+      "dropped": 0,
+      "seconds": 3.6
+    },
+    {
+      "body_part": "lower back",
+      "status": "ok",
+      "labelled": 4,
+      "found": 4,
+      "right_tag": 3,
+      "shown": 6,
+      "dropped": 0,
+      "seconds": 4.4
+    },
+    {
+      "body_part": "shoulder",
+      "status": "ok",
+      "labelled": 5,
+      "found": 4,
+      "right_tag": 3,
+      "shown": 5,
+      "dropped": 0,
+      "seconds": 3.5
+    },
+    {
+      "body_part": "wrist",
+      "status": "ok",
+      "labelled": 4,
+      "found": 3,
+      "right_tag": 1,
+      "shown": 3,
+      "dropped": 0,
+      "seconds": 2.1
+    },
+    {
+      "body_part": "hamstring",
+      "status": "ok",
+      "labelled": 5,
+      "found": 4,
+      "right_tag": 3,
+      "shown": 4,
+      "dropped": 1,
+      "seconds": 3.5
+    },
+    {
+      "body_part": "achilles",
+      "status": "ok",
+      "labelled": 4,
+      "found": 2,
+      "right_tag": 1,
+      "shown": 3,
+      "dropped": 0,
+      "seconds": 2.3
+    },
+    {
+      "body_part": "elbow",
+      "status": "ok",
+      "labelled": 5,
+      "found": 3,
+      "right_tag": 2,
+      "shown": 4,
+      "dropped": 0,
+      "seconds": 3.0
+    },
+    {
+      "body_part": "neck",
+      "status": "ok",
+      "labelled": 5,
+      "found": 5,
+      "right_tag": 2,
+      "shown": 5,
+      "dropped": 0,
+      "seconds": 3.6
+    },
+    {
+      "body_part": "hip",
+      "status": "ok",
+      "labelled": 6,
+      "found": 3,
+      "right_tag": 1,
+      "shown": 5,
+      "dropped": 2,
+      "seconds": 4.9
+    }
+  ]
+}
