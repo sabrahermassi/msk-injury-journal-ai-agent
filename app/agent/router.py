@@ -262,14 +262,17 @@ MAX_DATES = 3  # more than this and the list says less than the Sources panel
 
 
 def with_note_dates(question: str, answer: str, citations: list[Citation]) -> str:
-    """The quoted notes' dates, when the user asks when and the answer gives no date: "You went back in January"."""
-    if not ASKS_WHEN.search(question) or FULL_DATE.search(answer) or answer in (NOT_FOUND, REFUSAL):
+    """The quoted notes' and documents' dates, when the user asks when and the answer gives no date: "You went back in January"."""
+    if not ASKS_WHEN.search(question) or FULL_DATE.search(answer) or answer in (NOT_FOUND, REFUSAL, ADVICE_IN_ANSWER, NOTES_UNSEARCHED, *REFUSALS):
         return answer
-    days = sorted({day for c in citations if (day := c.doc_date if c.document_id is not None else c.note_date)})
-    if not days or len(days) > MAX_DATES:
+    notes = sorted({c.note_date for c in citations if c.document_id is None and c.note_date})
+    documents = sorted({c.doc_date for c in citations if c.document_id is not None and c.doc_date})
+    if not 0 < len(notes) + len(documents) <= MAX_DATES:
         return answer
-    listed = " and ".join(f"{day:%B} {day.day}, {day.year}" for day in days)
-    return f"{answer} (From your note{'s' if len(days) > 1 else ''} of {listed}.)"
+    sources = " and ".join(f"your {kind}{'s' if len(days) > 1 else ''} of "
+                           + " and ".join(f"{day:%B} {day.day}, {day.year}" for day in days)
+                           for kind, days in (("note", notes), ("document", documents)) if days)
+    return f"{answer} (From {sources}.)"
 
 
 def with_sources(remembered: str, citations: list[Citation]) -> str:

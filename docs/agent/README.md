@@ -81,10 +81,11 @@ flowchart TB
   "empty reply again, stopped", and the log keeps how many tokens the model wrote (no text), to find why.
 - **When code steps in**: askNotes gets your own words when the model's rewording drops a body part you
   named. A count or ranking made up without a tool, in a chat with earlier messages, is asked again without
-  them. A refused query on a question that counts nothing is answered by askNotes, except for a follow-up
-  like "How bad was it?", which gets "which injury?".
+  them (saved facts are kept). A refused query on a question that counts nothing is answered by askNotes. A
+  follow-up like "How bad was it?" or "What helped that one?" keeps the chat in the first case and is not
+  searched on its own in the second.
 - **Dates on "when" answers**: an answer to "when…" or "did it come back" that gives no date gets the dates of
-  the notes it quotes, added by code (at most three).
+  the notes and documents it quotes, added by code (at most three, and only when askNotes was the one lookup).
 - **Medical warning with nothing found**: the page shows the warning alone, without "I could not find that in
   your notes." or the search button under it.
 - **askDatabase filters**: a text filter in the SQL (`'%ankle%'`) must be a word of your newest message.

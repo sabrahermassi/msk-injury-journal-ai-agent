@@ -1955,9 +1955,38 @@ def test_a_question_too_long_for_asknotes_keeps_the_body_part() -> None:
     assert for_ask_notes(said).endswith("(knee)")
 
 
-@pytest.mark.parametrize("question", ["What was the worst one?", "What was the highest?", "How many of those were bad?"])
+@pytest.mark.parametrize("question", ["What was the worst one?", "What was the highest?", "How many of those were bad?", "What was my worst pain then?"])
 def test_a_follow_up_count_keeps_the_chat(question: str) -> None:
     history = [{"role": "user", "content": "How many knee notes do I have?"}, {"role": "assistant", "content": "10 notes."}]
     model = FakeModel(*[text("The worst was 8.")] * 4)
     result = run_agent(question, ToolRegistry("tester"), chat=model, history=history)
     assert result.messages[1]["content"] == history[0]["content"]
+
+
+def test_a_count_asked_again_without_the_chat_keeps_the_saved_facts() -> None:
+    memory = Memory()
+    memory.said_earlier = ["My knee hurts"]
+    history = memory.context(["My surgery was on 3 May 2022"])
+    model = FakeModel(*[text("There are 3.")] * 4)
+    result = run_agent("How many notes are since my surgery?", ToolRegistry("tester"), chat=model, history=history)
+    kept = result.messages[1]["content"]
+    assert "3 May 2022" in kept and "My knee hurts" not in kept
+    assert result.messages[2]["content"] == "How many notes are since my surgery?"
+
+
+def test_a_wider_follow_up_after_a_refused_query_is_not_searched_alone() -> None:
+    ran: list[str] = []
+    registry = ask_notes_registry(ran)
+    registry.register(TOOLS.get("askDatabase"))
+    model = FakeModel(tool_call("askDatabase", **ANKLE_QUERY), *[text("Ice.")] * 4)
+    run_agent("What helped that one?", registry, chat=model, history=ANKLE_HISTORY)
+    assert ran == []
+
+
+def test_a_very_long_list_of_body_parts_still_fits_asknotes() -> None:
+    said = " ".join(f"{side} {part}" for side in ("left", "right", "upper", "lower")
+                    for part in ("head", "neck", "shoulder", "arm", "elbow", "wrist", "hand", "finger", "thumb", "spine",
+                                 "chest", "rib", "hip", "leg", "thigh", "hamstring", "knee", "shin", "calf", "ankle",
+                                 "foot", "toe", "heel", "groin", "jaw", "eye")) + " " + "and more " * 50
+    assert len(said) > 1_000
+    AskNotesArgs(question=for_ask_notes(said))

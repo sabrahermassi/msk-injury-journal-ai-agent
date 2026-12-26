@@ -78,6 +78,19 @@ def quoted(text: str) -> str:
 
 
 FACTS_HEADER = "Facts the user asked you to remember:"  # the agent reads them back
+EARLIER_SAID = "Earlier in this conversation the user said, in their own words:"
+EARLIER_SUMMARY = "Summary of your earlier answers:"
+EARLIER_WAITING = "Your earlier answers, not summarized yet:"
+AFTER_FACTS = tuple(f"\n\n{part}" for part in (EARLIER_SAID, EARLIER_SUMMARY, EARLIER_WAITING, MEMORY_END))
+
+
+def facts_only(history: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+    """The remembered facts of Memory.context() without the chat: [] when it holds none."""
+    body = str(history[0].get("content", "")) if history else ""
+    if not body.startswith(f"{MEMORY_START}\n\n{FACTS_HEADER}\n"):
+        return []
+    end = min((at for part in AFTER_FACTS if (at := body.find(part)) >= 0), default=len(body))
+    return [{"role": "user", "content": f"{body[:end]}\n\n{MEMORY_END}"}]
 
 class Memory:
     def __init__(self, summarize: SummarizeFn | None = None, window: int = RECENT_MESSAGES) -> None:
@@ -98,13 +111,13 @@ class Memory:
             parts.append(f"{FACTS_HEADER}\n{lines}")
         if self.said_earlier:
             lines = "\n".join(f"- {quoted(line)}" for line in self.said_earlier)
-            parts.append(f"Earlier in this conversation the user said, in their own words:\n{lines}")
+            parts.append(f"{EARLIER_SAID}\n{lines}")
         if self.summary:
-            parts.append(f"Summary of your earlier answers: {quoted(self.summary)}")
+            parts.append(f"{EARLIER_SUMMARY} {quoted(self.summary)}")
         waiting = [m["content"][:MAX_LINE_CHARS] for m in self.unsummarized if m["role"] == "assistant"]
         if waiting:  # left the window after an emergency reply, not in the summary yet
             lines = "\n".join(f"- {quoted(line)}" for line in waiting)
-            parts.append(f"Your earlier answers, not summarized yet:\n{lines}")
+            parts.append(f"{EARLIER_WAITING}\n{lines}")
         if not parts:
             return list(self.recent)
         body = "\n\n".join([MEMORY_START, *parts, MEMORY_END])

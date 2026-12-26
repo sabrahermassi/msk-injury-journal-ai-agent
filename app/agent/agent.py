@@ -87,7 +87,7 @@ from app.ask_notes.input_check import (
     without_help_lines,
     undoes_warning,
 )
-from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED
+from app.agent.memory import FACTS_HEADER, NOTES_UNSEARCHED, facts_only
 from app.agent.tools import (
     GOING_BACK,
     MAX_QUESTION_CHARS,
@@ -863,18 +863,21 @@ def drops_a_body_part(said: str, rewritten: str) -> bool:
     return any(part.removesuffix("s") not in rewritten.lower() for part in parts_said(said))
 
 
+MAX_PARTS_CHARS = 200  # many body parts in one question must not fill askNotes' limit
+
+
 def for_ask_notes(said: str, rewritten: str = "") -> str:
     """The user's words, or when too long for askNotes, a shorter question that still names their body parts."""
     if len(said) <= MAX_QUESTION_CHARS:
         return said
     parts = ", ".join(parts_said(said))
-    tail = f" ({parts})" if parts else ""
+    tail = f" ({parts[:MAX_PARTS_CHARS]})" if parts else ""
     return (rewritten or said)[:MAX_QUESTION_CHARS - len(tail)] + tail
 
 
 # Words that lean on an earlier message: "the worst one", "of those", "What was the highest?"
 REFERS_BACK = re.compile(
-    r"\b(?:it|its|that|those|these|them|one|ones|same)\b|\bthis\b(?! (?:year|month|week)\b)"
+    r"\b(?:it|its|that|those|these|them|one|ones|same|then)\b|(?<!are )(?<!is )(?<!were )(?<!was )\bthere\b|\bthis\b(?! (?:year|month|week)\b)"
     r"|^\W*(?:and|so|but|what about|how about)\b|\bthe (?:worst|highest|lowest|first|last|most|least)\W*$",
     re.IGNORECASE,
 )
@@ -1129,7 +1132,7 @@ def run_agent(
             # decided only when the run would end: until then the repairs may get a failed query run again
             if unsearched() and (not problems or repairs >= MAX_REPAIRS):
                 # "When did I get back from the ski trip?" went to a query that was refused: the notes can still answer it
-                if (not COUNTS_OR_RANKS.search(said) and not FOLLOW_UP.search(said)  # "it" alone can't be searched
+                if (not COUNTS_OR_RANKS.search(said) and not REFERS_BACK.search(said)  # "it" alone can't be searched
                         and not broke() and "askNotes" in registry.names()
                         and not any(s.tool == "askNotes" for s in result.steps)):
                     run_notes_by_code()
@@ -1161,7 +1164,7 @@ def run_agent(
             if (repairs == 1 and resume is None and history and needs_tool and not result.steps and COUNTS_OR_RANKS.search(said)
                     and not REFERS_BACK.search(said)):
                 # In a long chat the 3B model counted from memory and made up the query; asked alone it ran the real one
-                del result.messages[1:1 + len(history)]
+                result.messages[1:1 + len(history)] = facts_only(history)
                 result.messages.pop()  # the made-up draft
                 continue
             result.messages.append({"role": "user", "content": REPAIR.format(problems="\n".join(problems))})
