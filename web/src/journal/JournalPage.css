@@ -34,6 +34,12 @@
   font-size: var(--text-secondary);
 }
 
+.note-saved {
+  margin: 12px 0 0;
+  color: var(--success);
+  font-weight: 600;
+}
+
 /* After saving: confirm or fix the fields the model read. */
 .confirm {
   margin-top: 14px;

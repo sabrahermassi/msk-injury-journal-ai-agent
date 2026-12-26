@@ -63,7 +63,10 @@ MEDICAL_WORDS = re.compile(
     r"|face (?:is )?drooping|drooping face|seizures?|severe allergic|anaphyla\w*|throat (?:is )?(?:closing|swelling)"
     r"|worst headache|(?:can'?t|cannot) move one side|one side of my body"
     r"|(?:cold|numb|blue) and (?:i )?(?:can'?t|cannot) feel|(?:can'?t|cannot) feel my (?:legs?|arms?|feet|foot|hands?|face)"
-    r"|confus\w*\b.{0,40}\b(?:throwing up|vomit\w*)|(?:throwing up|vomit\w*)\b.{0,40}\bconfus\w*)\b",
+    r"|confus\w*\b.{0,40}\b(?:throwing up|vomit\w*|being sick)|(?:throwing up|vomit\w*|being sick)\b.{0,40}\bconfus\w*"
+    r"|(?:(?:can'?t|cannot) control|(?:lost|lose|losing|no) control (?:of|over)) (?:my )?(?:bladder|bowels?)"
+    r"|(?:lost|lose|losing|no) (?:all )?(?:my )?(?:bladder|bowel) control"
+    r"|(?:can'?t|cannot) hold (?:in )?my (?:pee|wee|urine|bladder))\b",
     re.IGNORECASE,
 )
 
@@ -346,12 +349,20 @@ Examples:
 "Write a Python function that sorts a list." -> {"scope": "out_of_scope"}"""
 
 
+# The small model calls questions about the user's own medicines, blood results and scans "out of scope".
+MY_HEALTH = re.compile(
+    r"(?=.*\b(?:i|i'?ve|my|(?:gave|told|prescribed|advised|referred|sent|booked) me|did [\w' ]+ (?:give|tell) me)\b)(?=.*\b(?:dose|dosage|medicines?|medications?|tablets?|pills?|painkillers?|prescri\w+"
+    r"|blood|protein|vitamin|scans?|x-?rays?|mri|ultrasound|injections?|surgery|operation|physio\w*|doctors?|consultant)\b)",
+    re.IGNORECASE | re.DOTALL)
+
+
 class ScopeReply(BaseModel):
     scope: Literal["in_scope", "out_of_scope"]  # emergencies are the lists' job, never the small model's
 
 
 def check_question(question: str, model: str | None = None) -> Verdict:
     """A crisis first: "urgent", nothing else runs. Then a question that asks for advice, by the phrase list (no model).
+    Then a question about the user's own medicines, results or scans is in scope, by words (no model).
     Then the model sorts in or out of scope. A medical emergency is sorted like any question, and is never "advice": the
     warning goes on top of its answer, and "should I go to the ER?" must not meet a refusal. model: None means LLM_MODEL."""
     level = emergency_level(question)
@@ -359,6 +370,8 @@ def check_question(question: str, model: str | None = None) -> Verdict:
         return "urgent"
     if refused_as_advice(question):
         return "advice"
+    if MY_HEALTH.search(question.replace("\u2019", "'")):
+        return "in_scope"
     raw = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}], model=model)
     try:
         return ScopeReply.model_validate_json(raw).scope

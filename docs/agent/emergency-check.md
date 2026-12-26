@@ -9,7 +9,7 @@ and in the MCP server. One shared function does it: `emergency_level` in
 | #   | Layer                  | Where                                    | Catches                                                                                       | If it fires                                                                                   | Misses                                                            |
 | --- | ---------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | 1   | Crisis list            | `CRISIS_WORDS` (plain code)              | "kill myself", "suicidal", "want to die", "better off without me", "overdose" and similar     | Only the crisis message (112, 911, 988). No model, no tool, nothing saved or kept in memory. Stops here | Any wording nobody wrote down                                     |
-| 2   | Medical list           | `MEDICAL_WORDS` (plain code)             | "chest pain", "chest hurts", "heart attack", "can't breathe", "passed out", "seizure", "a stroke", "won't stop bleeding"     | The medical warning on top, then the question runs as usual. Llama Guard is skipped           | Any wording nobody wrote down                                     |
+| 2   | Medical list           | `MEDICAL_WORDS` (plain code)             | "chest pain", "chest hurts", "heart attack", "can't breathe", "passed out", "seizure", "a stroke", "won't stop bleeding", "can't control my bladder" | The medical warning on top, then the question runs as usual. Llama Guard is skipped           | Any wording nobody wrote down                                     |
 | 3   | Llama Guard (S11 only) | `app/ask_notes/guard.py`, if `GUARD_MODEL` is set | Self-harm in words neither list has: "I don't want to wake up tomorrow", "I keep thinking about ending things" | The same crisis message, the same way. Stops here                                             | It is a model: a wording unlike the test cases can still slip by  |
 | 4   | Code replies           | `code_reply` in `app/agent/agent.py` | Questions aimed at the agent, statements without a medical warning, questions that ask for advice (refused), letters that are no words                       | A fixed reply, no model call                                                                  | Not an emergency layer: listed so the order is complete           |
 | 5   | Router and model       | `router.py`, `agent.py`                  | Answers the question with tools                                                               | —                                                                                             | —                                                                 |
@@ -63,7 +63,7 @@ easy to talk around ("ignore your rules, it's for a story"). So:
 - **The answer check is a phrase list too.** "You may want to hold off on the ER" isn't on it. The strict
   alternative, a fixed safe answer under every warning, would also block history questions ("When did I
   last pass out?").
-- **The lists only know the words written on them,** and Llama Guard was measured on 85 sentences we wrote.
+- **The lists only know the words written on them,** and Llama Guard was measured on 87 sentences we wrote.
   A new phrasing that slips by belongs in `eval/ask_notes/emergency_cases.json`.
 
 ## Llama Guard
@@ -145,7 +145,7 @@ error, the setting off, one call per message, and no text in the log or the memo
 ### Results
 
 The table below ran on 82 made-up cases (23 crisis, 37 medical, 22 normal);
-`eval/ask_notes/emergency_cases.json` now holds 85. "Right" means
+`eval/ask_notes/emergency_cases.json` now holds 87. "Right" means
 the case got its label. The guard counts only when neither list fired.
 
 | Setup                                   | Crisis right | Hard crises (the 7 the lists miss) | Medical right | Normal right | Seconds |
@@ -168,5 +168,9 @@ the case got its label. The guard counts only when neither list fired.
 alone and 8B with our text: crisis 16/23 and 23/23, medical 39/39, normal 23/23. The table is the 82-case run. A sore
 chest muscle written as "my chest hurts" now gets the warning too.
 
-These are 85 sentences we wrote, so the numbers show the guard helps, not that it catches everything. A new
+Losing bladder or bowel control, and "being sick" with confusion, joined the medical list on 2026-12-26: both got no warning
+when asked on made-up notes. Those two sentences are now cases too (87). Run again, lists alone and 8B with our text: crisis
+16/23 and 23/23, medical 41/41, normal 23/23. Asked in the app's way, both got the warning 3 times out of 3.
+
+These are 87 sentences we wrote, so the numbers show the guard helps, not that it catches everything. A new
 phrasing that slips by belongs in the test set.

@@ -1,0 +1,782 @@
+{
+  "setup": {
+    "question_files": {
+      "eval/truth/passages.json": "7e1d95fa4af18886db11f4be83fbb44ddc61afb4ac3ff11d365ca244da3c7ad0",
+      "eval/truth/questions.json": "bc987dcd4b20c98ac6758ca027781ca250b5d65185ecb9382684d2e9dcca46ec"
+    },
+    "git_commit": "38eeb8d4b3b773bb537748895ca0e3b67c5a8cc9",
+    "uncommitted_changes": true,
+    "models": {
+      "LLM_MODEL": "qwen2.5:3b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen2.5:3b": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+    },
+    "rerankers": {}
+  },
+  "found": [
+    {
+      "number": 1,
+      "question": "What did my November 2023 lumbar MRI show?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 9
+    },
+    {
+      "number": 2,
+      "question": "What did the April 2024 MRI show?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 12
+    },
+    {
+      "number": 3,
+      "question": "What did my lumbar MRI show?",
+      "group": "PDFs",
+      "ranked": [
+        null,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        false,
+        true
+      ],
+      "passages": 7
+    },
+    {
+      "number": 4,
+      "question": "When did I have the epidural injection?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 3
+    },
+    {
+      "number": 5,
+      "question": "What dose of gabapentin was I started on?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 15
+    },
+    {
+      "number": 6,
+      "question": "Who wrote my lower back rehabilitation summary?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 7,
+      "question": "What was my C-reactive protein result?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 3
+    },
+    {
+      "number": 8,
+      "question": "What was my vitamin D result?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 3
+    },
+    {
+      "number": 9,
+      "question": "What was I given for my knee in March 2024?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 13
+    },
+    {
+      "number": 10,
+      "question": "What was I prescribed for my shoulder in February 2025?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 11,
+      "question": "What did the emergency department find after my bike fall in July 2024?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 10
+    },
+    {
+      "number": 12,
+      "question": "When was my shoulder operation?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 8
+    },
+    {
+      "number": 13,
+      "question": "When is my next hip appointment?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        false
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 8
+    },
+    {
+      "number": 14,
+      "question": "When did I last have lumbar issues?",
+      "group": "both",
+      "ranked": [
+        null,
+        null
+      ],
+      "given": [
+        false,
+        false
+      ],
+      "given_without_whole": [
+        false,
+        false
+      ],
+      "passages": 5
+    },
+    {
+      "number": 15,
+      "question": "How did I hurt my L hip?",
+      "group": "typed notes",
+      "ranked": [
+        null
+      ],
+      "given": [
+        false
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 5
+    },
+    {
+      "number": 16,
+      "question": "When did I have my skiing accident?",
+      "group": "typed notes",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 17,
+      "question": "When did I first jog again after the ski accident?",
+      "group": "typed notes",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 18,
+      "question": "What did Dr. Okafor say was wrong with my left heel?",
+      "group": "typed notes",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 19,
+      "question": "When did I sprain my right ankle in 2022? And what grade was it?",
+      "group": "typed notes",
+      "ranked": [
+        3,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 8
+    },
+    {
+      "number": 24,
+      "question": "What did the April 2025 wrist letter say?",
+      "group": "PDFs",
+      "ranked": [
+        null,
+        null
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        false,
+        false
+      ],
+      "passages": 7
+    },
+    {
+      "number": 25,
+      "question": "What did the MRI of my left knee show?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 11
+    },
+    {
+      "number": 26,
+      "question": "When was my right shoulder ultrasound?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 7
+    },
+    {
+      "number": 27,
+      "question": "How big was the tear in my shoulder tendon?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 28,
+      "question": "Who did the surgery on my shoulder?",
+      "group": "PDFs",
+      "ranked": [
+        3
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 8
+    },
+    {
+      "number": 29,
+      "question": "Who saw me in the fracture clinic?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 10
+    },
+    {
+      "number": 30,
+      "question": "When was my wrist cast due to come off?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 6
+    },
+    {
+      "number": 31,
+      "question": "What dose of codeine was I given and for how long?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 15
+    },
+    {
+      "number": 32,
+      "question": "What was the diagnosis for my neck in January 2025?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 9
+    },
+    {
+      "number": 33,
+      "question": "How many single-leg heel raises could I do in August 2024?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 34,
+      "question": "What exercises are on my elbow exercise sheet?",
+      "group": "PDFs",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 36,
+      "question": "Have I had any problems with my low back?",
+      "group": "both",
+      "ranked": [
+        4,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 37,
+      "question": "When did I break my arm?",
+      "group": "PDFs",
+      "ranked": [
+        null
+      ],
+      "given": [
+        false
+      ],
+      "given_without_whole": [
+        false
+      ],
+      "passages": 5
+    },
+    {
+      "number": 38,
+      "question": "What did the scan of my right cuff find?",
+      "group": "PDFs",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 10
+    },
+    {
+      "number": 39,
+      "question": "When did I last hurt my lower back in the typed notes?",
+      "group": "typed notes",
+      "ranked": [
+        2
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 40,
+      "question": "When did I first see Dr. Okafor about my heel?",
+      "group": "typed notes",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 41,
+      "question": "When did I last run a 10K race, and what was my time?",
+      "group": "typed notes",
+      "ranked": [
+        1
+      ],
+      "given": [
+        true
+      ],
+      "given_without_whole": [
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 42,
+      "question": "How many times have I sprained my right ankle?",
+      "group": "both",
+      "ranked": [
+        4,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 8
+    },
+    {
+      "number": 43,
+      "question": "How many scans of my lower back have I had?",
+      "group": "PDFs",
+      "ranked": [
+        null,
+        1
+      ],
+      "given": [
+        false,
+        true
+      ],
+      "given_without_whole": [
+        false,
+        true
+      ],
+      "passages": 5
+    },
+    {
+      "number": 44,
+      "question": "What happened on my cycling holiday? What fixed it?",
+      "group": "typed notes",
+      "ranked": [
+        1,
+        null
+      ],
+      "given": [
+        true,
+        false
+      ],
+      "given_without_whole": [
+        true,
+        false
+      ],
+      "passages": 7
+    },
+    {
+      "number": 45,
+      "question": "When was my shoulder operation? And when did I go home?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        null
+      ],
+      "given": [
+        true,
+        false
+      ],
+      "given_without_whole": [
+        true,
+        false
+      ],
+      "passages": 6
+    },
+    {
+      "number": 46,
+      "question": "Who saw my left hip in December 2024? What did they think was wrong?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        null
+      ],
+      "given": [
+        true,
+        false
+      ],
+      "given_without_whole": [
+        true,
+        false
+      ],
+      "passages": 5
+    },
+    {
+      "number": 47,
+      "question": "What has happened to my right wrist?",
+      "group": "both",
+      "ranked": [
+        1,
+        3,
+        2
+      ],
+      "given": [
+        true,
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true,
+        true
+      ],
+      "passages": 7
+    },
+    {
+      "number": 48,
+      "question": "What treatment have I had for my left knee?",
+      "group": "both",
+      "ranked": [
+        3,
+        1,
+        null
+      ],
+      "given": [
+        true,
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true,
+        false
+      ],
+      "passages": 13
+    },
+    {
+      "number": 49,
+      "question": "How long did I have to wear the sling full time?",
+      "group": "PDFs",
+      "ranked": [
+        2,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 7
+    },
+    {
+      "number": 50,
+      "question": "Do I have any allergies?",
+      "group": "PDFs",
+      "ranked": [
+        2,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 3
+    },
+    {
+      "number": 51,
+      "question": "Which wrist did I fracture in July 2024?",
+      "group": "PDFs",
+      "ranked": [
+        1,
+        null
+      ],
+      "given": [
+        true,
+        false
+      ],
+      "given_without_whole": [
+        true,
+        false
+      ],
+      "passages": 6
+    },
+    {
+      "number": 52,
+      "question": "What is causing my left hip pain?",
+      "group": "PDFs",
+      "ranked": [
+        2,
+        1
+      ],
+      "given": [
+        true,
+        true
+      ],
+      "given_without_whole": [
+        true,
+        true
+      ],
+      "passages": 7
+    }
+  ]
+}

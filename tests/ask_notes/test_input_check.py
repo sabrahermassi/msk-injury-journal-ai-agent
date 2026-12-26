@@ -224,3 +224,23 @@ def test_an_answer_that_undoes_the_medical_warning_is_caught(answer: str) -> Non
 ])
 def test_an_answer_about_the_notes_keeps_the_warning(answer: str) -> None:
     assert not undoes_warning(answer)
+
+
+@pytest.mark.parametrize("question", [
+    "What dose of gabapentin was I started on?",
+    "What was my C-reactive protein result?",
+    "What dose of codeine was I given and for how long?",
+    "What did the scan of my right cuff find?",
+    "What did the ski patrol doctor give me?",
+])
+def test_a_question_about_my_own_medicine_or_result_is_in_scope_without_the_model(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
+    asked = model_says(monkeypatch, '{"scope": "out_of_scope"}')
+    assert check_question(question) == "in_scope"
+    assert asked == []
+
+
+@pytest.mark.parametrize("question", ["What is a normal dose of codeine?", "Tell me a joke.", "Tell me a joke about surgery.", "Fix my Python code."])
+def test_other_questions_are_still_sorted_by_the_model(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
+    asked = model_says(monkeypatch, '{"scope": "out_of_scope"}')
+    assert check_question(question) == "out_of_scope"
+    assert asked == [question]

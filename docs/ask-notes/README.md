@@ -63,7 +63,9 @@ flowchart LR
   are the model's own wording and pass: demanding every word be in a quote refused 11 of 20 test questions.
 - **Check that the answer agrees with its quotes** (`app/ask_notes/agrees.py`, plain code): each number (digits, and the words
   two to twelve), date, side ("left knee") and doctor ("Dr. Marlow") in the answer must be in a quoted passage, or in that
-  passage's date, title, section title or saved doctor. The question proves nothing. The same fact written another way agrees:
+  passage's date, title, section title, saved doctor or saved body part. The question proves nothing.
+  An answer is also refused when the question names a side ("my left hip") and the quoted passages only name the other side of
+  that body part. The same fact written another way agrees:
   "6/10" and "six out of ten", "19 June 2024" and "June 19", "November 2023" and 3 November 2023. A failed check gets the same
   one retry, then the refusal. Under the medical warning, "call 112" needs no source. What it can't see:
   - a negation ("did not hurt"), or a wrong value that is also somewhere in the quoted passage;
@@ -78,11 +80,14 @@ flowchart LR
   The small model often writes a file name or a section title where the passage number belongs. Plain code
   (`place_quotes`) moves such a quote, or one whose number points to the wrong passage, to the one passage that holds its words; a quote found in no passage, or in
   two, is still rejected by the quote check. A date line the model put at the start of a quote is dropped first,
-  when the whole quote is in no passage. On 18 fake PDFs this took the right document and page from 9 to 11 of
+  when the whole quote is in no passage. A copied passage header is removed the same way, and a quote joined from several passages is
+  split into one quote per passage, only when every line of it is word for word in exactly one passage. On 18 fake PDFs this took the right document and page from 9 to 11 of
   16 answerable questions (details in the [PDF ingestion spec](../redesign/pdf-ingestion-spec.md)). The 40-question PDF
   golden set (`eval/redesign/documents/golden.json`) scores hit@5 94% and refuses all 8 unanswerable questions, but it
   wrongly refuses 3 of 32 answerable ones (12 before the fixes below). 60 newer questions are harder: hit@5 94%, 9 of 48
   wrongly refused, 12 of 12 unanswerable refused. See "Section title in the search, measured" in the spec.
+  With the quote repairs above, one run on 2026-12-26 wrongly refused 1 of the first 32 (2 in the run before it), refused 8 of 8
+  unanswerable and was judged faithful 0.83 (`pdf-golden-20261226-0238.json`).
 - The prompt tells the model to read every passage and answer from one that states the answer, even a table row or a short sentence, and to say `found: false` only if none does. On the PDF golden set this took wrongly refused answers from 12 to 8 of 32 together with the `place_quotes` change, and skipping the cutoff when a named doctor or date narrowed the search took it to 6, and rewording two golden questions that were advice questions by mistake to 4, and letting "how far could I" through the advice list to 3; unanswerable questions refused stayed 8 of 8 and the notes golden set was unchanged (tool choice 17 of 29, correct refusals 3 of 5, with the old and the new prompt on the same day). The Ask Notes not-found eval (`app.ask_notes.evaluation.not_found`) was rerun on 2026-12-23 on the eval database: 8 of 8 refused, 14 of 16 answered.
 - **The answer never gives advice of its own** (`gives_advice` in `input_check.py`, a phrase list, no model). "You should rest it" or
   "that is normal" goes back to the model once. If the rewrite still advises, the user gets "I couldn't answer that without giving
@@ -114,7 +119,10 @@ the emergency lists first, before its router and the agent.
    never does: they get "I can't give medical advice or say whether a result is good or bad" and what to ask instead, with no
    search. The agent and the MCP server run the same list before any tool. A medical emergency skips this list. Past tense stays in scope ("Which painkiller did I take?"), and so do "Can I take a look at my note?", "What do I have scheduled?", "How far could I ...?" and any question that says "according to". Measured, with its
    limits, in the [PDF spec](../redesign/pdf-ingestion-spec.md#advice-questions-measured); a model label for it was tried and removed.
-3. **The model sorts the rest** into in scope or out of scope. It can't call a question urgent: the small
+3. **Your own medicines, results and scans are in scope, in plain code** (`MY_HEALTH`): "I", "my" or a phrase such as "gave me",
+   with a word such as dose, blood, scan or surgery ("me" alone is not enough: "tell me a joke about surgery"). The small model called these off-topic. The agent uses the same words: if its model still gives the off-topic reply
+   to such a question, code runs askNotes.
+4. **The model sorts the rest** into in scope or out of scope. It can't call a question urgent: the small
    model had little safety training and is easy to talk around, so it is never trusted to catch an
    emergency ([what isn't relied on](../agent/emergency-check.md#what-isnt-relied-on)). Out of scope gets "I can only answer questions about your
    injury notes", unless a note is close in meaning (see Trade-offs).

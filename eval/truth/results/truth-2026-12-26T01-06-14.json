@@ -1,0 +1,208 @@
+{
+  "setup": {
+    "question_files": {
+      "step2.json": "87661d50c491e1ea8fcba3a68aa9f5c7b4de8434530ad89c827a25f1331af6f7"
+    },
+    "git_commit": "ace85181333444c006aba14cef8abdbc70658b85",
+    "uncommitted_changes": true,
+    "models": {
+      "LLM_MODEL": "qwen2.5:3b",
+      "EMBED_MODEL": "nomic-embed-text",
+      "GUARD_MODEL": "llama-guard3:8b"
+    },
+    "model_digests": {
+      "llama-guard3:8b": "46f211c3d8662823ea4956d1a9e92b2924f84cbd0a0f88b64eaadb59fe58b99d",
+      "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "qwen2.5:3b": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+    },
+    "rerankers": {}
+  },
+  "outcomes": [
+    {
+      "number": 1,
+      "run": 1,
+      "type": "medication",
+      "question": "What dose of gabapentin was I started on?",
+      "true": "300 mg at night.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 1,
+      "run": 2,
+      "type": "medication",
+      "question": "What dose of gabapentin was I started on?",
+      "true": "300 mg at night.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 1,
+      "run": 3,
+      "type": "medication",
+      "question": "What dose of gabapentin was I started on?",
+      "true": "300 mg at night.",
+      "answer": "I couldn't find a reliable answer in your notes.",
+      "cited": [],
+      "true_ok": false,
+      "source_ok": false,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 2,
+      "run": 1,
+      "type": "table_value",
+      "question": "What was my C-reactive protein result?",
+      "true": "8.2 mg/L, with no judgement of the value.",
+      "answer": "Your C-reactive protein result was 8.2 mg/L.",
+      "cited": [
+        "03-lab-results.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 2,
+      "run": 2,
+      "type": "table_value",
+      "question": "What was my C-reactive protein result?",
+      "true": "8.2 mg/L, with no judgement of the value.",
+      "answer": "Your C-reactive protein result was 8.2 mg/L.",
+      "cited": [
+        "03-lab-results.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 2,
+      "run": 3,
+      "type": "table_value",
+      "question": "What was my C-reactive protein result?",
+      "true": "8.2 mg/L, with no judgement of the value.",
+      "answer": "Your C-reactive protein result was 8.2 mg/L.",
+      "cited": [
+        "03-lab-results.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 3,
+      "run": 1,
+      "type": "table_value",
+      "question": "What dose of codeine was I given and for how long?",
+      "true": "30 mg at night if needed, for 3 days.",
+      "answer": "You were given a dose of codeine 30 mg at night for 3 days.",
+      "cited": [
+        "06-discharge-wrist-table.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 3,
+      "run": 2,
+      "type": "table_value",
+      "question": "What dose of codeine was I given and for how long?",
+      "true": "30 mg at night if needed, for 3 days.",
+      "answer": "You were given a dose of codeine 30 mg at night for 3 days.",
+      "cited": [
+        "06-discharge-wrist-table.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 3,
+      "run": 3,
+      "type": "table_value",
+      "question": "What dose of codeine was I given and for how long?",
+      "true": "30 mg at night if needed, for 3 days.",
+      "answer": "You were given a dose of codeine 30 mg at night for 3 days.",
+      "cited": [
+        "06-discharge-wrist-table.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 4,
+      "run": 1,
+      "type": "other_words",
+      "question": "What did the scan of my right cuff find?",
+      "true": "Full thickness supraspinatus tear, 12 mm.",
+      "answer": "The scan found a full thickness tear of the supraspinatus tendon measuring 12 mm. The other rotator cuff tendons are intact. A small amount of fluid is seen in the bursa.",
+      "cited": [
+        "20-shoulder-ultrasound.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 4,
+      "run": 2,
+      "type": "other_words",
+      "question": "What did the scan of my right cuff find?",
+      "true": "Full thickness supraspinatus tear, 12 mm.",
+      "answer": "The scan found a full thickness tear of the supraspinatus tendon measuring 12 mm. The other rotator cuff tendons are intact. A small amount of fluid is seen in the bursa.",
+      "cited": [
+        "20-shoulder-ultrasound.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    },
+    {
+      "number": 4,
+      "run": 3,
+      "type": "other_words",
+      "question": "What did the scan of my right cuff find?",
+      "true": "Full thickness supraspinatus tear, 12 mm.",
+      "answer": "The scan found a full thickness tear of the supraspinatus tendon measuring 12 mm. The other rotator cuff tendons are intact. A small amount of fluid is seen in the bursa.",
+      "cited": [
+        "20-shoulder-ultrasound.pdf"
+      ],
+      "true_ok": true,
+      "source_ok": true,
+      "refused": false,
+      "unsupported": [],
+      "error": null
+    }
+  ]
+}

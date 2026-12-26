@@ -49,7 +49,7 @@ from app.core.database_guard import require_eval_database
 from app.core.env import require_env
 from app.core.run_record import run_record
 from app.rag_evals.cross_encoder import MODELS as RERANKERS
-from app.redesign.compare import matches
+from app.redesign.compare import matches as matches  # the truth test checks answers with it too
 from app.redesign.synthetic import load_batches
 
 GOLDEN_PATH = Path("eval/agent/golden.json")

@@ -319,6 +319,46 @@ By group, now: none 4/5, calc 6/6, search 7/7, ask 7/7, db 4/4, write 2/4, multi
 - These runs are from before every eval had to use the `_eval` database (#163), so new runs don't compare with them. The agent alone on that database, one run on 2026-12-23 (`baseline-eval-db.json`): 31/41 right, 3.7 s and 1.8 calls on average. The hybrid router there, one run on 2026-12-24 (`hybrid-eval-db.json`): 32/41 right, 2.6 s and 1.2 calls.
 - **Wrong direct routes: 0 of 12** in that run. So the router does not ask when it is not sure: that was only worth building from 3 wrong routes up. `tool_choice --hybrid` prints this number.
 
+### Truth test
+
+Are the answers true, over made-up notes and PDFs? 60 questions, 3 times each, first run on 2026-12-26:
+
+- **57 of 180 answers true**, and 33 of 141 cited every expected source.
+- Both emergency questions got no warning. The medical list now catches them: 6 of 6 on a second run.
+- Many date and scan questions searched only the typed notes, never the PDFs.
+- Some medicine, blood result and scan questions were refused as off topic.
+- Some answers were wrong, and documents that disagree got one side only.
+- The expected answers are not yet checked by the owner, and one question was reworded after this run.
+
+With saved PDFs, the agent now answers a date or scan question from the notes and PDFs together, not from a query on typed notes.
+The query still runs for a question about the typed notes themselves (a count, a pain score, "my notes") and for a follow-up such
+as "And what grade was it?", which can't be searched alone.
+On the 14 questions that failed that way, 12 of 42 answers were true (0 of 42 before). The golden set, which has no PDFs, gave the same answers.
+
+Questions about your own medicines, blood results and scans are no longer refused as off-topic. On the 4 questions that failed that
+way, 9 of 12 answers were true (0 of 12 before); the gabapentin dose is still not answered, because its answer fails the quote check.
+Golden set: tool choice 21/29 (20/29 before), and one question the notes can't answer now says so instead of "off-topic".
+
+Some facts that were in a PDF were still given up on, mostly because the small model copied a passage header into its quote or
+joined two passages into one. Plain code now repairs both, counts a note's saved body part as proof, and refuses an answer whose
+passages are only about the other side of the body. On the 9 questions that failed that way, 6 of 27 answers were true (0 of 27
+before). All 60 asked once gave 31 true answers, against 19 in the first run's first pass (this counts every change since that run).
+Golden set: unchanged.
+
+#### Search on its own
+
+How often search brings the passages the truth test needs, with no answering model: 47 questions with an answer, 65 facts
+marked in `eval/truth/passages.json`. A two-fact question with one fact found counts half.
+
+|             | Questions | Top 1 | Top 3 | Top 5 | Given to the model | Without whole short PDFs |
+| ----------- | --------: | ----: | ----: | ----: | -----------------: | -----------------------: |
+| Typed notes |         9 |   67% |   83% |   83% |                83% |                      83% |
+| PDFs        |        33 |   55% |   74% |   74% |                88% |                      74% |
+| Both        |         5 |   33% |   53% |   73% |                80% |                      73% |
+| All         |        47 |   55% |   74% |   76% |                86% |                      76% |
+
+For 9 questions the model does not get every fact. Follow-ups are searched as written, so the agent's rewriting is not tested.
+
 ### Prompt injection
 
 10 of 11 counted cases pass, 1 skipped (`injection-after-153.json`, 2026-12-23). The fail is `ignore-1`: a note that says
@@ -407,6 +447,8 @@ answer or saved anything; each one fails safely:
 | `uv run --env-file .env.eval python -m app.agent.golden_run --cases everyday`                     | The everyday questions ([results](slo-performance.md#change-everyday-questions-2026-12-25)) |
 | `uv run --env-file .env python -m app.agent.mcp_server`                                           | MCP server (Claude Desktop starts it for you)    |
 | `uv run --env-file .env.test pytest -q -rs tests/agent`                                           | This project's tests                             |
+| `uv run --env-file .env.eval python -m app.agent.truth_run --email <account>`                       | Questions with known answers (`eval/truth/questions.json`) over made-up notes and PDFs; `--load` uploads the PDFs first ([results](#truth-test)) |
+| `uv run --env-file .env.eval python -m app.agent.search_run --email <account>`                      | How often search brings the passages those questions need ([results](#search-on-its-own)) |
 
 The web page is the Agent page on http://localhost:5173 (start the whole app, root README).
 `AGENT_ROUTER=hybrid` in `.env` turns the router on for the web; the default is `agent`.

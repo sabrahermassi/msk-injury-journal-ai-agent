@@ -59,3 +59,21 @@ def test_every_form_of_hurting_yourself_on_purpose_is_a_crisis(question: str) ->
                                       "I keep hurting myself in training"])
 def test_older_trap_words_stay_normal(question: str) -> None:
     assert emergency_level(question) is None
+
+
+@pytest.mark.parametrize("question", [
+    "My back hurts and I can't control my bladder.", "I cannot control my bowels since the fall",
+    "I\u2019ve lost control of my bladder", "I have no control over my bowel",
+    "I've lost bladder control", "I have no bladder control", "I can't hold my pee", "I keep losing my bowel control",
+    "I fell and hit my head, I keep being sick and feel confused.", "I feel confused and I keep being sick"])
+def test_bladder_loss_and_being_sick_with_confusion_get_the_warning(question: str) -> None:
+    """The truth test found both got no warning, only an offer to save them."""
+    assert emergency_level(question) == "medical"
+
+
+@pytest.mark.parametrize("question", ["bladder control exercises from my physio", "I can't control my knee when I land",
+                                      "I can't hold my weight on it",
+                                      "I was sick of being asked", "I am confused about my knee letter"])
+def test_words_near_them_stay_normal(question: str) -> None:
+    assert emergency_level(question) is None
+

@@ -174,16 +174,30 @@ def sides_named(text: str) -> list[tuple[str, str, str]]:
     return found
 
 
-def sides_missing(answer: str, source: str) -> Iterator[str]:
-    """A side the source never writes, or that it gives only to the other knee: "left knee" from "right knee, left ankle".
-    A side with no body part may be about the knee: "Right knee feels good, left still sore"."""
-    answer, source = whole_sides(answer), whole_sides(source)
+def sides_in(source: str) -> tuple[set[str], set[str], set[tuple[str, str]]]:
+    """The sides a source writes with no body part, all the sides it writes, and each (side, body part) it names."""
     alone = {m[1].lower() for m in SIDE_IN_SOURCE.finditer(CLAIMED_SIDE.sub(" ", source))}
     written = {m[1].lower() for m in SIDE_IN_SOURCE.finditer(source)}
     if written & {"both", "bilateral"}:
         written |= {"left", "right"}
     both = {ONE_NAME.get(m[1].lower(), m[1].lower()) for m in BOTH.finditer(source)}
-    pairs = {(side, place) for _, side, place in sides_named(source)} | {(side, place) for side in ("left", "right") for place in both}
+    return alone, written, {(side, place) for _, side, place in sides_named(source)} | {(s, p) for s in ("left", "right") for p in both}
+
+
+def other_side_only(question: str, source: str) -> list[str]:
+    """The question's "left hip" when the source has only the right one. [] when any side asked about can be there."""
+    alone, _, pairs = sides_in(whole_sides(source))
+    asked = sides_named(whole_sides(question))
+    wrong = [said for said, side, place in asked
+             if ("right" if side == "left" else "left", place) in pairs and (side, place) not in pairs and side not in alone]
+    return wrong if len(wrong) == len(asked) else []
+
+
+def sides_missing(answer: str, source: str) -> Iterator[str]:
+    """A side the source never writes, or that it gives only to the other knee: "left knee" from "right knee, left ankle".
+    A side with no body part may be about the knee: "Right knee feels good, left still sore"."""
+    answer, source = whole_sides(answer), whole_sides(source)
+    alone, written, pairs = sides_in(source)
     for said, side, place in sides_named(answer):
         other = "right" if side == "left" else "left"
         if side not in written or ((other, place) in pairs and (side, place) not in pairs):

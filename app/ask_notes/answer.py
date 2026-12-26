@@ -17,7 +17,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.ask_notes.agrees import unsupported
+from app.ask_notes.agrees import other_side_only, unsupported
 from app.ask_notes.best_search import RERANK_CUTOFF, best_search
 from app.ask_notes.exact_path import with_exact_filters
 from app.ask_notes.input_check import (
@@ -32,7 +32,7 @@ from app.ask_notes.input_check import (
     scope_message,
     without_help_lines,
 )
-from app.ask_notes.retrieve import RetrievedChunk, retrieve
+from app.ask_notes.retrieve import RetrievedChunk, retrieve, with_whole_short_documents
 from app.core import query_log
 from app.ask_notes.stream_answer import AnswerField, AnswerStream
 from app.core.links import passed_on_links
@@ -163,16 +163,45 @@ def without_date_line(quote: Quote, chunks: list[RetrievedChunk]) -> Quote:
     return quote.model_copy(update={"text": rest}) if rest else quote
 
 
+def without_label(quote: Quote, chunks: list[RetrievedChunk]) -> Quote:
+    """The quote without a passage's "(document ..., page 1)" header, which the model copies in front of its words."""
+    for chunk in chunks:
+        head = r"\s+".join(map(re.escape, f"({passage_label(chunk)})".split()))
+        found = re.search(head, quote.text)
+        rest = quote.text[found.end():].strip() if found else ""
+        if len(rest) >= 5:  # cut from the original text, so the words still match the note line for line
+            return quote.model_copy(update={"text": rest})
+    return quote
+
+
+def split_across_passages(quote: Quote, chunks: list[RetrievedChunk]) -> list[Quote]:
+    """A quote the model joined from several lines, as one quote per line. Only when every line of it is word for word
+    in exactly one passage: otherwise it stays whole and is rejected."""
+    if any(normalize(quote.text) in normalize(chunk.text) for chunk in chunks):
+        return [quote]
+    split: list[Quote] = []
+    for line in filter(str.strip, quote.text.splitlines()):
+        text = normalize(line)
+        holders = [number for number, chunk in enumerate(chunks, start=1) if text in normalize(chunk.text)]
+        if len(text) < 5 or len(holders) != 1:
+            return [quote]
+        split.append(Quote(chunkId=holders[0], text=line.strip()))
+    return split if len(split) > 1 else [quote]
+
+
 def place_quotes(quotes: list[Quote], chunks: list[RetrievedChunk], fix_wrong_number: bool = False) -> list[Quote]:
     """A quote that points to no passage (a title in place of the number, or a number that is out of range) is moved to the
     one passage that holds its words. With fix_wrong_number, so is a quote whose number points to a passage that does not
-    hold its words (the small model often writes 1 for every quote): Ask turns this on. The doctor summary highlights do
+    hold its words (the small model often writes 1 for every quote), a copied passage header is removed, and a quote joined from
+    several passages is split: Ask turns this on. The doctor summary highlights do
     not: there a quote from another note than the one named must be dropped. Two passages with the same words, or none,
     leave it as it is: find_bad_quotes then rejects it. This never accepts a quote that is not word for word in a passage:
     the check after it is unchanged."""
     placed = []
+    quotes = [without_date_line(quote, chunks) for quote in quotes]
+    if fix_wrong_number:
+        quotes = [part for quote in quotes for part in split_across_passages(without_label(quote, chunks), chunks)]
     for quote in quotes:
-        quote = without_date_line(quote, chunks)
         text = normalize(quote.text)
         pointed = chunks[quote.chunk_id - 1].text if 1 <= quote.chunk_id <= len(chunks) else None
         if text and (pointed is None or (fix_wrong_number and text not in normalize(pointed))):
@@ -250,9 +279,10 @@ def mixed_in_words(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk
 
 def proof(quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
     """What the answer's facts must come from: the quoted passages, each with its date, title, section and saved doctor.
+    The saved body part counts too: a passage about "left hip" often says only "the pain".
     Not the question: "What did Dr. Smith say?" doesn't make Dr. Smith the one who said it."""
     used = [chunks[n - 1] for n in sorted({q.chunk_id for q in quotes})]
-    return "\n".join(part for c in used for part in (dated(c.note_date), c.title, c.section_title, c.doctor, c.text) if part)
+    return "\n".join(part for c in used for part in (dated(c.note_date), c.title, c.section_title, c.body_part, c.doctor, c.text) if part)
 
 
 def without_pages(answer: str, quotes: list[Quote], chunks: list[RetrievedChunk]) -> str:
@@ -282,7 +312,7 @@ def search_chunks(
     question: str, embed_model: str, filters: SearchFilters | None, top_k: int, user_id: str
 ) -> list[RetrievedChunk]:
     """The chunks to answer from: Project 3's search, top_k, without the ones MiniLM scores under RERANK_CUTOFF (unless a named
-    doctor or date narrowed the search: see below).
+    doctor or date narrowed the search: see below), then each short PDF among them whole.
 
     With none left the answer is "I could not find that in your notes." and no model is called. Otherwise "not in the
     notes" is still the model's call (found: false), and every quote is checked word for word, so a weak chunk can't turn
@@ -297,11 +327,13 @@ def search_chunks(
     # A named doctor or date already limited the search to that doctor's or day's documents, so the cutoff, which exists to
     # refuse questions the documents don't talk about, is skipped: the right section there often scores just under it.
     chunks = found if narrowed else [c for c in found if c.score >= RERANK_CUTOFF]
+    dropped = len(found) - len(chunks)
+    chunks = with_whole_short_documents(chunks, embed_model, user_id)
     trace = query_log.current()
     if trace is not None:
         trace.chunk_ids = [c.chunk_id for c in chunks]
         trace.scores = [c.score for c in chunks]
-        trace.dropped_by_threshold = len(found) - len(chunks)
+        trace.dropped_by_threshold = dropped
     return chunks
 
 
@@ -458,7 +490,7 @@ def answer_from_chunks(
     question: str, chunks: list[RetrievedChunk], stream: AnswerStream | None = None, model: str | None = None
 ) -> AskResult:
     """Ask the model to answer from these chunks, check every quote, that the answer's numbers, dates, sides and doctors are in the
-    quoted passages, and that it gives no medical advice of its own.
+    quoted passages, that they aren't about the other side from the one asked, and that it gives no medical advice of its own.
     Retry once, then refuse.
 
     Its own function so Project 3 can answer from the chunks of any search mode and judge the answers.
@@ -486,10 +518,11 @@ def answer_from_chunks(
             warned = medical_warning_shown(question)
             stated = without_help_lines(result.answer) if warned else result.answer
             wrong = [] if bad else unsupported(without_pages(stated, result.quotes, chunks), proof(result.quotes, chunks))
+            side = [] if bad else other_side_only(question, proof(result.quotes, chunks))
             # a note or PDF can plant a link for the answer to pass on
             links = passed_on_links(result.answer, question)
             advises = gives_advice(result.answer, "\n".join(chunk.text for chunk in chunks), warned)
-            if not bad and not extra and not wrong and not links and not advises:
+            if not bad and not extra and not wrong and not side and not links and not advises:
                 citations = make_citations(result.quotes, chunks)
                 answered = AskResult(answer=result.answer, citations=citations, refused=False)
                 return log_result(answered, "passed" if attempt == 1 else "retried")
@@ -502,6 +535,9 @@ def answer_from_chunks(
                 problem = "These quotes are not word for word in their passage: " + "; ".join(
                     f'[{q.chunk_id}] "{q.text}"' for q in bad
                 )
+            elif side:
+                problem = (f"The question asks about the {', '.join(side)}, but the passages you quoted are about the other side. "
+                           "Quote a passage about the side asked about, or return found false.")
             elif extra:
                 problem = (f"The answer uses facts from a passage you didn't quote ({', '.join(extra)}). Quote the "
                            "sentence from that passage too, or leave those facts out.")
